@@ -46,7 +46,7 @@ public class GatewayConfig implements Serializable {
         cloudMqttPort  = Integer.parseInt(env("CLOUD_MQTT_PORT", "1883"));
         mqttDataTopic  = env("MQTT_DATA_TOPIC", "iot-data");
         flushIntervalSec = Integer.parseInt(env("FLUSH_INTERVAL_SEC", "60"));
-        windowList     = parseIntList(env("GATEWAY_WINDOWS", "1,5,10,15,30"));
+        windowList     = parseIntList(env("GATEWAY_WINDOWS", "1,5,10,15,20,30"));
         metricsPort    = Integer.parseInt(env("METRICS_PORT", "9091"));
         topologyName   = env("TOPOLOGY_NAME", "fog-gateway-" + gatewayId);
         queueDir       = env("QUEUE_DIR", "/var/fog-queue");

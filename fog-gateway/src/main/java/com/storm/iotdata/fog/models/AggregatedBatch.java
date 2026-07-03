@@ -12,7 +12,7 @@ import java.util.List;
 public class AggregatedBatch {
     public String gatewayId;
     public long flushTimestamp;   // epoch ms of this flush
-    public int windowSizeMin;     // window size in minutes (1, 5, 10, 15, 30)
+    public int windowSizeMin;     // window size in minutes (1, 5, 10, 15, 20, 30)
     public List<AggregatedRecord> deviceRecords;
 
     public AggregatedBatch() {}

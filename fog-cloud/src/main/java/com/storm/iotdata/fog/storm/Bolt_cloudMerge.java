@@ -144,7 +144,7 @@ public class Bolt_cloudMerge extends BaseRichBolt {
         triggerCount++;
         long now = System.currentTimeMillis();
 
-        // Process all gateway windows (1, 5, 10, 15, 30)
+        // Process all gateway windows (1, 5, 10, 15, 20, 30)
         for (int w : config.getGatewayWindows()) {
             Map<String, double[]> devAcc = accumulators.get(w);
             if (devAcc.isEmpty()) continue;

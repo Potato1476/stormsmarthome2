@@ -178,7 +178,7 @@ Topology gateway: `Spout_mqtt → Bolt_ingest`
 `Bolt_ingest` thực hiện:
 1. Subscribe MQTT topic `iot-data`
 2. Parse JSON payload: `{house_id, household_id, device_id, value, event_ts}`
-3. Cập nhật 5 accumulator (ConcurrentHashMap) theo 5 time-window: 1, 5, 10, 15, 30 phút — **mỗi accumulator lưu (count, sum)** — không lưu raw data
+3. Cập nhật 6 accumulator (ConcurrentHashMap) theo 6 time-window: 1, 5, 10, 15, 20, 30 phút — **mỗi accumulator lưu (count, sum)** — không lưu raw data (cloud suy ra thêm 60, 120 ⇒ tổng 8 cửa sổ, khớp hệ Monolithic gốc)
 4. Flush mỗi 60s: serialize toàn bộ accumulator → JSON → GZIP → MQTT publish topic `fog-data` lên cloud
 5. **Store-and-Forward:** nếu MQTT publish fail → ghi batch vào `queue.jsonl` trên disk
 

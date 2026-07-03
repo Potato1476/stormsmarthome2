@@ -7,7 +7,7 @@
 #   1. Bơm N reading value=V cho 1 device (house/hh/plug) TRONG CÙNG 1 giây
 #      ⇒ tất cả rơi vào CÙNG slice của MỌI cửa sổ ⇒ kỳ vọng count=N, avg=V.
 #   2. Chờ flush (≥FLUSH_SEC) + cloud merge, rồi query fog_device_data.
-#   3. So sánh từng cửa sổ (sliceGap ∈ 1,5,10,15,30) với count=N, avg=V.
+#   3. So sánh từng cửa sổ (sliceGap ∈ 1,5,10,15,20,30) với count=N, avg=V.
 #   4. Idempotency: COUNT(*) − COUNT(DISTINCT pk) PHẢI = 0 (không dòng trùng).
 #
 # Dùng (8GW đang chạy: house 1 ⇒ gw-01):
@@ -26,7 +26,7 @@ LOCAL_MQTT_CONTAINER="${LOCAL_MQTT_CONTAINER:-local-mqtt}"
 CLOUD_MYSQL="${CLOUD_MYSQL:-cloud-mysql}"; DB="${DB:-iotdata_fog}"
 DB_USER="${DB_USER:-user1}"; DB_PASS="${DB_PASS:-Uet123}"
 TOPIC="${TOPIC:-iot-data}"
-WINDOWS="${WINDOWS:-1 5 10 15 30}"
+WINDOWS="${WINDOWS:-1 5 10 15 20 30}"
 
 TS=$(date +%s)   # cùng 1 giây cho cả N reading ⇒ cùng slice
 echo "[verify] Bơm $N reading value=$VALUE → house=$HOUSE hh=$HOUSEHOLD plug=$PLUG ts=$TS topic=$TOPIC"

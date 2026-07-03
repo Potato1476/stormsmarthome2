@@ -7,7 +7,9 @@
 > Bắn data từ `~/iot-data-publisher`. Kết quả lưu `results/remeasure/`.
 >
 > ⚖️ **NGUYÊN TẮC CÔNG BẰNG (bắt buộc, khớp với hệ Mono):**
-> - **Cùng tập cửa sổ** hai hệ: `1,5,10,15,30,60,120` (Fog: gateway tạo 1,5,10,15,30; cloud suy ra 60,120).
+> - **Cùng tập cửa sổ** hai hệ: **8 cửa sổ GỐC** `1,5,10,15,20,30,60,120` — đúng danh sách
+>   mặc định của repo mono gốc, KHÔNG bỏ cửa sổ nào (Fog: gateway tạo `1,5,10,15,20,30`;
+>   cloud suy ra `60,120`). Cập nhật 2026-07-03: đã thêm window 20 vào gateway + cloudMerge.
 > - **Cùng có forecast**: `FORECAST_ENABLED=true` (đã thêm vào cloud — parity với Bolt\_forecast của Mono).
 > - **Cùng loại EC2 cloud** với Mono (vd cùng t3.large hoặc cùng t3.small) — thống nhất trước khi đo.
 > - **Đo n=5 lần** mỗi kịch bản, lấy mean±std. **Không** loại lần "xấu".
@@ -55,7 +57,7 @@ Kiểm tra forecast bật: `ssh -i $K ec2-user@$CLOUD_IP "docker logs cloud-topo
 > `bolts_capacity`, và **banner workload parity** từ cloud (windows + forecast + cloudMergeMode).
 ```bash
 CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem PROM=http://localhost:9090 ./tools/preflight.sh
-# parity in ra dòng:  [WORKLOAD] windows=[1,5,10,15,30,60,120] forecast=true cloudMergeMode=batched flush=60s
+# parity in ra dòng:  [WORKLOAD] windows=[1,5,10,15,20,30,60,120] forecast=true cloudMergeMode=batched flush=60s
 ```
 Sau khi data chạy được ~2 phút, kiểm chứng **tính đúng cửa sổ + idempotency** (1 lần là đủ):
 ```bash

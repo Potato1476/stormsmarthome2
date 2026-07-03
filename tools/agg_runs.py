@@ -30,6 +30,27 @@ def f(x):
         return float('nan')
 
 
+def counter_rate(points):
+    """Rate (đơn vị/giây) của counter TÍCH LUỸ từ list (epoch, value).
+
+    Chống "stat flapping": khi Storm quá tải, Storm UI/exporter thỉnh thoảng trả
+    tổng thiếu (counter sụt 1-5% rồi bật lại ~60s/lần — KHÔNG phải reset về 0,
+    đã kiểm chứng per-bolt 2026-07-03). Cách delta 2 điểm đầu-cuối kẹp max(,0)
+    cũ cho rate=0 giả ở nấc quá tải. Ở đây dùng đường bao max (cummax): chỉ tính
+    đỉnh mới, bỏ qua các cú sụt-hồi. Trả (rate, n_flaps) — n_flaps = số lần sụt,
+    để lộ bất ổn trong summary thay vì che giấu nó.
+    """
+    pts = [(e, v) for e, v in points if v == v]
+    if len(pts) < 2:
+        return float('nan'), 0
+    flaps = sum(1 for (_, a), (_, b) in zip(pts, pts[1:]) if b < a)
+    hi0 = hi = pts[0][1]
+    for _, v in pts:
+        hi = max(hi, v)
+    dur = max(pts[-1][0] - pts[0][0], 1e-9)
+    return (hi - hi0) / dur, flaps
+
+
 def cmd_step(ts_file, steps_file, skip, step_dur, mode):
     rows = []
     with open(ts_file) as fh:
@@ -45,7 +66,8 @@ def cmd_step(ts_file, steps_file, skip, step_dur, mode):
     out = csv.writer(sys.stdout)
     out.writerow(["houses", "msg_per_s", "cap_p50", "cap_p95", "cap_max",
                   "lat_p50_ms", "lat_p95_ms", "lat_max_ms", "gwcap_max",
-                  "ack_per_s", "wan_kb_per_min", "n_samples"])
+                  "spout_per_s", "fail_per_s", "ack_per_s", "ack_flaps",
+                  "tup_per_s", "wan_kb_per_min", "n_samples"])
     for houses, s, e in steps:
         seg = [x for x in rows if s + skip <= x['epoch'] <= e]
         cap = [x['cap'] for x in seg]
@@ -58,19 +80,20 @@ def cmd_step(ts_file, steps_file, skip, step_dur, mode):
             wan_kbm = round((r1 - r0) / 1024.0 / mins, 1)
         else:
             wan_kbm = float('nan')
-        # throughput: 'ack' is a CUMULATIVE counter (exporter returns all-time for
-        # every window) → rate = delta / seconds across the stable segment.
-        ackp = [(x['epoch'], x['ack']) for x in seg if x['ack'] == x['ack']]
-        if len(ackp) >= 2:
-            (ae0, a0), (ae1, a1) = ackp[0], ackp[-1]
-            ack_per_s = round(max(a1 - a0, 0) / max(ae1 - ae0, 1e-9), 1)
-        else:
-            ack_per_s = float('nan')
+        # Các counter tích luỹ → rate qua counter_rate (chống flapping).
+        # spout_per_s = msg/s hệ THỰC tiêu thụ (cùng đơn vị tải vào — throughput
+        # chính cho báo cáo). ack/tup = chỉ số nội bộ có fan-out, chỉ so tương đối.
+        ack_per_s, ack_flaps = counter_rate((x['epoch'], x['ack']) for x in seg)
+        spout_per_s, _ = counter_rate((x['epoch'], x.get('spout', float('nan'))) for x in seg)
+        fail_per_s, _ = counter_rate((x['epoch'], x.get('fail', float('nan'))) for x in seg)
+        tup_per_s, _ = counter_rate((x['epoch'], x['tup']) for x in seg)
         out.writerow([houses, houses * 10,
                       round(pct(cap, 50), 4), round(pct(cap, 95), 4), round(max([c for c in cap if c == c], default=float('nan')), 4),
                       round(pct(lat, 50), 3), round(pct(lat, 95), 3), round(max([l for l in lat if l == l], default=float('nan')), 3),
                       round(max([g for g in gwc if g == g], default=float('nan')), 4),
-                      ack_per_s, wan_kbm, len(seg)])
+                      round(spout_per_s, 1), round(fail_per_s, 2),
+                      round(ack_per_s, 1), ack_flaps,
+                      round(tup_per_s, 1), wan_kbm, len(seg)])
 
 
 def cmd_mean(out_dir, mode):

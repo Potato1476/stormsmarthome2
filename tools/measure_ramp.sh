@@ -40,18 +40,31 @@ STEPS_FILE="$OUT_DIR/steps_${MODE}_run${RUN_ID}.tsv"
 SUMMARY="$OUT_DIR/summary_${MODE}_run${RUN_ID}.csv"
 
 # ── PromQL ĐỐI XỨNG: cùng biểu thức/aggregation cho cả hai hệ ────────────────
-#   capacity   : max(bolts_capacity)        — bolt nghẽn nhất (gauge 0..1), SLO #1
-#   latency    : max(bolts_execute_latency) — exec latency (ms) của bolt nghẽn nhất.
-#                LÝ DO không dùng topology_stats_complete_latency: topology của thầy
-#                phát tuple KHÔNG anchor ⇒ acker-based complete_latency & acked = 0
-#                ở MỌI window (đã kiểm chứng). bolts_execute_latency là gauge, luôn
-#                có giá trị, đối xứng cả mono/fog. (Độ trễ so sánh CHÉO kiến trúc =
-#                e2e_first_write từ DB qua latency_report.sh — không phụ thuộc acking.)
-#   throughput : sum(bolts_acked) — ĐẾM TÍCH LUỸ (exporter trả all-time cho mọi
-#                window) ⇒ agg_runs tính RATE = delta/giây. Có fan-out (giải thích ở báo cáo).
-CAP_EXPR='max(bolts_capacity)'
+#   ⚠️ TRÁO TÊN METRIC (kiểm chứng 2026-07-03 trên TSDB thật bằng công thức
+#   capacity = executed_rate × execute_latency / 1000, khớp ở cả 3 mức tải):
+#   exporter mr4x2/stormexporter:v1.2.2 tráo tên 2 metric:
+#     • metric TÊN `bolts_process_latency` chứa GIÁ TRỊ CAPACITY (gauge 0..1)
+#     • metric TÊN `bolts_capacity`       chứa GIÁ TRỊ LATENCY (ms)
+#   ⇒ CAP_EXPR dùng bolts_process_latency là ĐÚNG. ĐỪNG "sửa" thành
+#   bolts_capacity — sẽ ghi nhầm latency (idle vẫn ra 2..38, vô nghĩa).
+#   capacity   : max(<capacity thật>) — bolt nghẽn nhất (gauge 0..1), SLO #1
+#   latency    : max(bolts_execute_latency) — gauge trung bình all-time, exporter
+#                chỉ làm mới ~60s ⇒ CHỈ THAM KHẢO (bị forecast/DB-write chi phối,
+#                cỡ mẫu hiệu dụng mỗi nấc chỉ ~6). KHÔNG dùng complete_latency vì
+#                topology phát tuple không anchor. Độ trễ so sánh CHÉO kiến trúc =
+#                e2e_first_write từ DB qua latency_report.sh — không phụ thuộc acking.
+#   throughput : spout = sum(spouts_emitted) — msg/s HỆ THỰC TIÊU THỤ, cùng đơn vị
+#                với tải vào (so sánh trực tiếp). ack/tup = chỉ số nội bộ có fan-out
+#                (~28 ack / ~20 emit mỗi msg với 8 cửa sổ) — chỉ dùng tương đối.
+#                Counter bolts_acked bị "stat flapping" khi quá tải (sụt rồi bật
+#                lại ~60s/lần) ⇒ agg_runs dùng đường bao max (cummax) để tính rate.
+#   failed     : sum(topology_stats_failed) — tuple fail/timeout, bằng chứng quá
+#                tải THẬT (không phải suy diễn từ counter flap).
+CAP_EXPR='max(bolts_process_latency)'   # = capacity thật (xem chú thích tráo tên)
 LAT_EXPR='max(bolts_execute_latency)'
 ACK_EXPR='sum(bolts_acked)'
+SPOUT_EXPR='sum(spouts_emitted)'
+FAIL_EXPR='sum(topology_stats_failed)'
 if [[ "$MODE" == fog ]]; then
   TUP_EXPR='sum(fog_gateway_tuples_processed_total)'
   GWCAP_EXPR='max(fog_gateway_bolt_capacity)'
@@ -74,14 +87,15 @@ wan_rx() {
 }
 
 # ── Sampler nền: ghi 1 dòng mỗi SAMPLE s ─────────────────────────────────────
-echo -e "epoch\tcap\tlat\tack\ttup\tgwcap\twan_rx" > "$TS_FILE"
+echo -e "epoch\tcap\tlat\tack\ttup\tgwcap\twan_rx\tspout\tfail" > "$TS_FILE"
 SAMPLER_ON=1
 sampler() {
   while [[ -f "$OUT_DIR/.sampling_${MODE}_${RUN_ID}" ]]; do
-    local e c l a t g w
+    local e c l a t g w sp fl
     e=$(date +%s); c=$(q "$CAP_EXPR"); l=$(q "$LAT_EXPR"); a=$(q "$ACK_EXPR")
     t=$(q "$TUP_EXPR"); g=$(q "$GWCAP_EXPR"); w=$(wan_rx)
-    echo -e "${e}\t${c}\t${l}\t${a}\t${t}\t${g}\t${w}" >> "$TS_FILE"
+    sp=$(q "$SPOUT_EXPR"); fl=$(q "$FAIL_EXPR")
+    echo -e "${e}\t${c}\t${l}\t${a}\t${t}\t${g}\t${w}\t${sp}\t${fl}" >> "$TS_FILE"
     sleep "$SAMPLE"
   done
 }

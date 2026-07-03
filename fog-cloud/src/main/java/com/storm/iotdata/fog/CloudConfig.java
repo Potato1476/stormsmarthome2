@@ -21,8 +21,10 @@ public class CloudConfig implements Serializable {
     private final String topologyName;
     // Windows the Cloud derives from 30-min gateway partials
     private final List<Integer> derivedWindows  = Arrays.asList(60, 120);
-    // Windows received directly from gateways
-    private final List<Integer> gatewayWindows  = Arrays.asList(1, 5, 10, 15, 30);
+    // Windows received directly from gateways.
+    // Includes 20 so the Fog system materializes the SAME 8 windows
+    // {1,5,10,15,20,30,60,120} as the original monolithic StormConfig default.
+    private final List<Integer> gatewayWindows  = Arrays.asList(1, 5, 10, 15, 20, 30);
 
     // Forecast stage (parity with monolithic Bolt_forecast). Default ON so the
     // Fog cloud performs the SAME analytical work (device/household/house forecast)

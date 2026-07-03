@@ -44,7 +44,7 @@ cat > "$OUT" <<MD
 | Storm exporter | $(ver mr4x2/stormexporter) |
 
 ## Workload parity (prompt §2.1) — đối chiếu với log khởi động cloud
-- Windows: \`[1,5,10,15,30,60,120]\` (gateway tạo 1..30, cloud suy ra 60,120)
+- Windows: \`[1,5,10,15,20,30,60,120]\` (gateway tạo 1..30 gồm cả 20, cloud suy ra 60,120)
 - Forecast: \`FORECAST_ENABLED=true\` (parity với Bolt_forecast của Mono)
 - CloudMerge mode: \`CLOUDMERGE_MODE=batched\` (đo thêm \`perrow\` cho so sánh §6.3)
 - Kiểm chứng: \`docker logs cloud-topo-submit | grep WORKLOAD\`

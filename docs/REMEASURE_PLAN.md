@@ -64,6 +64,9 @@ conf.setNumWorkers(2);
 household. Fog: gateway gửi `{1,5,10,15,30}`, cloud suy ra `{60,120}` ⇒ Fog =
 `{1,5,10,15,30,60,120}` (7, **thiếu 20**) và **không có forecast**.
 → Một phần lợi thế Fog là do **làm ít hơn**. Phải khử.
+> ✅ **ĐÃ XỬ LÝ (2026-07-03):** chốt phương án **giữ nguyên 8 cửa sổ gốc của Monolithic**
+> và thêm window 20 vào Fog (`GATEWAY_WINDOWS=1,5,10,15,20,30`, `CloudConfig.gatewayWindows`
+> thêm 20). Hai hệ nay cùng materialize `{1,5,10,15,20,30,60,120}`. Forecast đã bật cả hai.
 **Việc cần làm:**
 - **[CONFIG]** Chạy lại với **cùng tập window** hai bên. `getWindowList()` lấy từ env
   cả ở `gateway` (Monolithic) lẫn `fog-gateway`. Đặt `WINDOW_LIST` giống nhau.
