@@ -84,7 +84,6 @@ services:
       - fog_net
     volumes:
       - ./fog-cloud/storm/config/nimbus.yaml:/conf/storm.yaml
-      - ./fog-cloud/tagawarescheduler/target/tagawarescheduler-1.0.jar:/apache-storm-2.1.0/lib/tagawarescheduler-1.0.jar
       - ./fog-cloud/target/fog-cloud-1.0-jar-with-dependencies.jar:/opt/fog-cloud.jar
     ports:
       - "8080:8080"   # Storm UI

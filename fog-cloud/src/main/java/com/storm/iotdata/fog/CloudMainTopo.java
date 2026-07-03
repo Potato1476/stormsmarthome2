@@ -11,14 +11,18 @@ import org.apache.storm.topology.TopologyBuilder;
  * Cloud tier Storm topology — distributed, ultra-light.
  *
  * Topology:
- *   Spout_aggregated  ──[agg-data, shuffleGrouping]──▶  Bolt_cloudMerge (tagged "cloud")
+ *   Spout_aggregated  ──[agg-data, shuffleGrouping]──▶  Bolt_cloudMerge
  *   Spout_trigger     ──[trigger,  shuffleGrouping]──▶  Bolt_cloudMerge
  *
  * Bolt_cloudMerge runs with parallelism=1: all gateways' data flows to one instance,
  * enabling correct cross-gateway merge without distributed coordination.
  *
- * TagAwareScheduler ensures Bolt_cloudMerge is pinned to supervisors tagged "cloud".
- * (Supervisors must have supervisor.scheduler.meta.tags: cloud in their storm.yaml)
+ * Scheduling note (2026-07-03): the custom TagAwareScheduler was REMOVED. It only
+ * made sense when edge and cloud supervisors shared ONE Storm cluster and bolts
+ * had to be pinned per tier. Since the architecture split into two physically
+ * separate Storm deployments (gateways run their own instances; this cluster has
+ * a single homogeneous supervisor), placement is trivial and Storm's default
+ * scheduler is used.
  */
 public class CloudMainTopo {
 
@@ -32,9 +36,7 @@ public class CloudMainTopo {
         builder.setSpout("spout-aggregated", new Spout_aggregated(config), 1);
         builder.setSpout("spout-trigger",    new Spout_trigger(config),    1);
 
-        // Tagged "cloud" for TagAwareScheduler routing
         builder.setBolt("bolt-cloud-merge", new Bolt_cloudMerge(config), 1)
-               .addConfiguration("tags", "cloud")
                .shuffleGrouping("spout-aggregated", "agg-data")
                .shuffleGrouping("spout-trigger", "trigger");
 

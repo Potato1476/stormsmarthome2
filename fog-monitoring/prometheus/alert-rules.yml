@@ -1,0 +1,57 @@
+# ============================================================================
+# LUẬT CẢNH BÁO HẠ TẦNG (AIOps — Cải tiến 7)
+# Bổ khuyết cho lớp cảnh báo BẤT THƯỜNG DỮ LIỆU tại gateway (EWMA z-score →
+# Slack, Cải tiến 5) bằng lớp cảnh báo SỨC KHOẺ HẠ TẦNG: gateway rơi, hàng đợi
+# offline phình, cloud quá tải. Xem trạng thái: http://localhost:9090/alerts
+#
+# Ngưỡng chọn từ số đo thực nghiệm 2026-07-03 (xem BAO_CAO_TONG_HOP_MONOLITHIC):
+# fail_per_s > 50 kéo dài = chắc chắn quá tải (mono ở điểm gãy đo được ~346/s).
+# ============================================================================
+groups:
+  - name: fog-infra
+    rules:
+      # Gateway biến mất khỏi lưới giám sát (container chết, mạng đứt, Pi mất điện)
+      - alert: GatewayDown
+        expr: up{tier="gateway"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          layer: infra
+        annotations:
+          summary: "Gateway {{ $labels.gateway_id }} mất tín hiệu >30s"
+          description: "Prometheus không scrape được {{ $labels.gateway_id }}. Docker healthcheck sẽ tự restart; nếu cảnh báo kéo dài >2 phút thì hỏng ở tầng máy/mạng (Pi mất điện, WiFi rơi)."
+
+      # Hàng đợi store-and-forward phình to = cloud không nhận được batch
+      # (mất WAN hoặc cloud chết). Queue > 10 batch ≈ >10 phút mất kết nối.
+      - alert: OfflineQueueGrowing
+        expr: sum by (gateway_id) (fog_gateway_store_queue_size) > 10
+        for: 2m
+        labels:
+          severity: warning
+          layer: infra
+        annotations:
+          summary: "Queue offline của {{ $labels.gateway_id }} > 10 batch"
+          description: "Gateway đang store-and-forward (không đẩy được lên cloud). Dữ liệu KHÔNG mất nhưng cần kiểm tra WAN/cloud broker. Đĩa queue có giới hạn — xem kịch bản KB2 outage dài."
+
+      # Cloud Storm bắt đầu fail tuple = quá tải thật (bằng chứng trực tiếp,
+      # cùng metric dùng trong toàn bộ báo cáo đo đạc)
+      - alert: CloudTupleFailures
+        expr: sum(rate(topology_stats_failed[5m])) > 50
+        for: 2m
+        labels:
+          severity: critical
+          layer: infra
+        annotations:
+          summary: "Cloud Storm fail >50 tuple/s trong 5 phút"
+          description: "Cloud đang quá tải (tham chiếu: hệ mono tại điểm gãy đo được ~346 fail/s). Kiểm tra capacity bolt và tải vào."
+
+      # Exporter của cloud rơi — mù giám sát tầng cloud
+      - alert: CloudExporterDown
+        expr: up{job="cloud-storm-exporter"} == 0
+        for: 1m
+        labels:
+          severity: warning
+          layer: infra
+        annotations:
+          summary: "Mất kết nối tới storm-exporter trên cloud >1 phút"
+          description: "Không còn metrics tầng cloud (exporter chết, EC2 tắt, hoặc security group chặn cổng 8000)."

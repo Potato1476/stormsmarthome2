@@ -15,6 +15,3 @@ supervisor.slots.ports:
   - 6702
   - 6703
 
-# TagAwareScheduler metadata: route "cloud"-tagged bolts to this supervisor
-supervisor.scheduler.meta:
-  tags: "cloud,untagged"

@@ -34,13 +34,16 @@ cd ~/stormsmarthome2
 Sau bước này: `results/remeasure/{kb1a,kb1b,kb2a,kb2b,anomaly}/img` đã sẵn sàng; thư mục
 ảnh báo cáo `images/{mono,fog/*}` được làm trống để re-stage ảnh mới sau khi đo.
 
-## 0. (MỘT LẦN) Rebuild — đã có 3 thay đổi code quan trọng
+## 0. (MỘT LẦN) Rebuild — đã có 4 thay đổi code quan trọng
 > ⚠️ Bắt buộc rebuild vì đã sửa: (a) **JDBC batch-transaction** (sửa nghẽn ghi DB ⇒ 318,9%),
-> (b) **forecast ở cloud** (parity), (c) gateway giữ nguyên.
+> (b) **forecast ở cloud** (parity), (c) **thêm window 20** (8 cửa sổ parity với mono),
+> (d) **gỡ TagAwareScheduler** (2026-07-03 — vô nghĩa khi đã tách 2 cụm Storm; nimbus.yaml
+> đã bỏ `storm.scheduler`, compose đã bỏ mount jar → `up -d --build` sẽ tự recreate nimbus).
+> Nếu EC2 fog vừa stop/start: public IP có thể ĐỔI — cập nhật `CLOUD_IP` + `.env.gateway`.
 ```bash
 cd ~/stormsmarthome2
 (cd fog-gateway && mvn -q -DskipTests package)
-(cd fog-cloud && mvn -q -DskipTests package && cd tagawarescheduler && mvn -q -DskipTests package)
+(cd fog-cloud && mvn -q -DskipTests package)   # tagawarescheduler đã gỡ 2026-07-03 (vô nghĩa khi đã tách 2 cụm Storm)
 docker build -t fog-gateway:latest ./fog-gateway
 
 # redeploy CLOUD topology (jar mới có batch-transaction + forecast)

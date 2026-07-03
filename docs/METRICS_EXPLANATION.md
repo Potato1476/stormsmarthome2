@@ -51,7 +51,7 @@ Trong quá trình xử lý của một Bolt bất kỳ, Storm chia cấu trúc t
 *   **Áp dụng so sánh kiến trúc:**
     *   Tính công bằng của Scheduler: Bằng biểu đồ bar gauge, bạn có thể thấy rõ các workers điều phối (Topology tasks) đang dồn vào địa chỉ IP của Cloud? Hay dồn vào Gateway?
     *   Nếu là Cụm Monolithic: Node đó sẽ load full các slot Worker Used.
-    *   Nếu Cụm Split phối hợp với tag-aware scheduler: Khẳng định rằng thuật toán cấp phát có hoạt động, chuyển các worker phân tách cụ thể trên hai host khác nhau một cách lành mạnh thay vì để trống slot một bên.
+    *   (Ghi chú 2026-07-03: bộ lập lịch tag-aware đã được loại bỏ — kiến trúc tách 2 cụm Storm vật lý nên cụm cloud chỉ còn 1 supervisor đồng nhất, dùng scheduler mặc định.)
 
 ---
 **Tổng Kết Nhận Định:**

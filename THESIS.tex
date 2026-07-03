@@ -425,9 +425,10 @@ với Monolithic (bên cạnh một bản vá lỗi đo lường mang tính ti�
 bày chi tiết trong \Cref{ch:thietke} và kiểm chứng bằng số liệu thực nghiệm trong
 \Cref{ch:ketqua-fog,ch:sosanh}. Các cải tiến bao gồm: tích luỹ gia tăng thay cho
 fan-out, nén GZIP theo lô, cơ chế Store-and-Forward chống mất dữ liệu, phát hiện
-bất thường bằng EWMA z-score, định tuyến cảnh báo Slack theo từng nhà, bộ lập lịch
-TagAwareScheduler, ghi idempotent bằng \code{REPLACE INTO}, đơn giản hoá topology
-Cloud, và daemon Energy Optimizer tối ưu năng lượng tầng biên.
+bất thường bằng EWMA z-score, định tuyến cảnh báo Slack theo từng nhà, lớp vận hành
+tin cậy kiểu DevOps/AIOps (tự phục hồi, cảnh báo hạ tầng, CI/CD), ghi idempotent bằng
+\code{REPLACE INTO}, đơn giản hoá topology Cloud, và daemon Energy Optimizer tối ưu
+năng lượng tầng biên.
 
 \section{Cấu trúc đồ án}
 
@@ -1025,7 +1026,7 @@ tắt trước toàn bộ; các tiểu mục sau phân tích chi tiết.
 4  & Store-and-Forward & Cloud offline = 100\% mất dữ liệu & \code{queue.jsonl} + drainQueue() & \textbf{0\%} loss, 96s recovery \\
 5  & EWMA Z-score & Không có phát hiện bất thường & EWMA $\mu/\sigma$ mỗi device, alert nếu $|z|>3$ & Phát hiện anomaly tại biên \\
 6  & Slack routing & Không có cảnh báo & Webhook riêng mỗi nhà & Alert \textless 1s \\
-7  & TagAwareScheduler & Storm không bảo đảm affinity & Gán executor đúng supervisor theo tag & Ổn định assignment \\
+7  & Vận hành tin cậy & Gateway chết = mất dịch vụ đến khi can thiệp tay & Healthcheck + auto-restart + alert hạ tầng + CI & MTTR vài giây, lỗi chặn từ CI \\
 8  & REPLACE INTO & INSERT $\to$ rủi ro trùng khi retry & \code{REPLACE INTO} + composite PK & \textbf{0} dòng trùng \\
 9  & Cloud topology & 4 bolt + 8 window streams & 1 bolt (Bolt\_cloudMerge) & Cloud capacity \textbf{0\%} tại h40 \\
 10 & Energy Optimizer & Idle JVM tiêu 2--5\% CPU & Daemon \code{docker pause} GW idle \textgreater 15s, unpause \textless 50ms & CPU idle \textbf{0\%} \\
@@ -1316,42 +1317,38 @@ Cloud offline, cảnh báo an toàn vẫn được gửi (miễn gateway còn tr
 \label{fig:slack-alerts}
 \end{figure}
 
-\subsection{Cải tiến 7 --- TagAwareScheduler (gán executor theo nhãn)}
+\subsection{Cải tiến 7 --- Vận hành tin cậy: tự phục hồi, giám sát hạ tầng và CI/CD}
 
-\textbf{Vấn đề gốc.} Bộ lập lịch mặc định của Storm không bảo đảm một executor cụ
-thể được đặt trên một supervisor cụ thể; bolt tổng hợp và bolt ghi DB có thể bị
-phân tán ngẫu nhiên qua nhiều nút, làm tăng số chặng mạng và khiến mỗi lần triển
-khai cho ra một cách phân bổ khác nhau (khó tái lập thực nghiệm).
+\textbf{Vấn đề gốc.} Một hệ biên gồm nhiều gateway chạy không giám sát tại hộ dân
+không thể trông cậy vào thao tác thủ công: tiến trình có thể treo, container có thể
+chết, và lỗi chỉ lộ ra khi người dùng nhận thấy dữ liệu ngừng cập nhật. Mã nguồn hai
+tầng cũng thay đổi liên tục trong quá trình phát triển mà thiếu kiểm chứng tự động.
 
-\textbf{Cơ chế Fog.} Đồ án hiện thực hoá một \textbf{TagAwareScheduler} tuỳ biến:
-mỗi thành phần topology được gán nhãn (\code{tier=gateway} hoặc \code{tier=cloud}),
-và bộ lập lịch chỉ ánh xạ executor đến supervisor có nhãn tương ứng
-(\Cref{fig:imp-tag}). Nhờ đó \code{Bolt\_cloudMerge} luôn được ghim trên nút Cloud
-kề MySQL, còn \code{Bolt\_ingest} ở lại gateway.
+\textbf{Cơ chế Fog.} Đồ án bổ sung ba lớp vận hành theo triết lý DevOps/AIOps:
+(i)~\textit{tự phục hồi} --- mọi container gateway và cloud khai báo
+\code{healthcheck} + \code{restart: unless-stopped}; Docker tự phát hiện tiến trình
+chết/treo và khởi động lại trong vài giây, kết hợp Store-and-Forward (Cải tiến 4)
+nên dữ liệu trong thời gian phục hồi không mất;
+(ii)~\textit{giám sát hạ tầng chủ động} --- bộ luật cảnh báo Prometheus
+(\code{fog-monitoring/prometheus/alert-rules.yml}) phát hiện gateway mất tín hiệu,
+hàng đợi offline phình to, hay tỉ lệ tuple fail tăng ở cloud --- bổ khuyết cho lớp
+cảnh báo bất thường \emph{dữ liệu} (Cải tiến 5) bằng lớp cảnh báo \emph{hạ tầng};
+(iii)~\textit{CI/CD} --- GitHub Actions tự build và chạy toàn bộ unit test của cả
+hai tầng cho mỗi lần đẩy mã, chặn lỗi hồi quy trước khi triển khai.
 
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[
-  box/.style={draw, rounded corners, align=center, font=\scriptsize, minimum height=0.7cm},
-  arr/.style={-{Stealth[length=2.2mm]}, thick}
-]
-\node[box, fill=fog8Green!18] (e1) {Executor\\ tier=gateway};
-\node[box, fill=accentBlue!14, below=0.5cm of e1] (e2) {Executor\\ tier=cloud};
-\node[box, fill=boxGray, right=1.4cm of e1, yshift=-0.55cm, text width=2.0cm] (sch) {TagAware\\ Scheduler};
-\node[box, fill=fog8Green!10, right=1.6cm of sch, yshift=0.55cm] (s1) {Supervisor\\ (gateway)};
-\node[box, fill=accentBlue!8, right=1.6cm of sch, yshift=-0.55cm] (s2) {Supervisor\\ (cloud)};
-\draw[arr] (e1) -- (sch);
-\draw[arr] (e2) -- (sch);
-\draw[arr] (sch) -- node[above, font=\tiny]{match tag} (s1);
-\draw[arr] (sch) -- node[below, font=\tiny]{match tag} (s2);
-\end{tikzpicture}
-\caption{TagAwareScheduler ánh xạ executor đến supervisor cùng nhãn (tier).}
-\label{fig:imp-tag}
-\end{figure}
+\textbf{Quyết định loại bỏ TagAwareScheduler.} Phiên bản kế thừa dùng một bộ lập
+lịch Storm tuỳ biến để ghim bolt theo nhãn tầng (gateway/cloud). Cơ chế đó chỉ có ý
+nghĩa khi hai tầng \textit{dùng chung một cụm Storm}. Kiến trúc đề xuất đã tách hẳn
+thành hai hệ Storm độc lập vật lý --- cụm cloud chỉ còn một supervisor đồng nhất và
+một bolt hợp nhất duy nhất --- nên bài toán ``đặt executor đúng tầng'' không còn tồn
+tại. Đồ án loại bỏ thành phần tuỳ biến này và dùng bộ lập lịch mặc định của Storm:
+bớt một điểm bảo trì, bớt một rủi ro tương thích khi nâng cấp, và phân bổ topology
+vẫn tất định vì chỉ còn một lựa chọn đặt chỗ.
 
-\textbf{Tác động.} Việc gán cố định giảm số chặng mạng giữa các tầng và làm cho
-phân bổ topology \textit{ổn định, lặp lại được} giữa các lần triển khai --- điều
-kiện cần để các phép đo ở \Cref{ch:ketqua-fog} có thể so sánh công bằng.
+\textbf{Tác động.} Gateway hỏng tự hồi phục không cần can thiệp (MTTR từ ``khi người
+dùng nhận ra'' xuống vài giây); lỗi hạ tầng và lỗi dữ liệu được cảnh báo qua hai kênh
+độc lập; pipeline CI kiểm chứng tự động mọi thay đổi --- các thuộc tính vận hành mà
+các đồ án IoT thuần mô phỏng thường bỏ qua.
 
 \subsection{Cải tiến 8 --- Ghi idempotent với REPLACE INTO}
 

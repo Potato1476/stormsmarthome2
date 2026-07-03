@@ -1,0 +1,55 @@
+# ============================================================================
+# CI (DevOps — Cải tiến 7): build + test tự động cả hai tầng cho mỗi lần push/PR.
+# Chặn lỗi hồi quy trước khi code chạm vào gateway/cloud thật.
+# ============================================================================
+name: CI — build & test fog two-tier
+
+on:
+  push:
+    branches: ["main", "sync-8-windows"]
+  pull_request:
+
+jobs:
+  gateway:
+    name: fog-gateway (build + 18 unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+      - name: Build & test
+        run: mvn -B package
+        working-directory: fog-gateway
+      - name: Docker image builds
+        run: docker build -t fog-gateway:ci ./fog-gateway
+
+  cloud:
+    name: fog-cloud (build topology jar)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "8"
+          cache: maven
+      - name: Build
+        run: mvn -B -DskipTests package
+        working-directory: fog-cloud
+
+  compose-config:
+    name: docker compose configs hợp lệ
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate gateway compose
+        run: |
+          cp .env.gateway.example .env.gateway
+          docker compose -f docker-compose.gateway.yml --env-file .env.gateway config -q
+      - name: Validate cloud compose
+        run: |
+          cp .env.cloud.example .env.cloud
+          docker compose -f docker-compose.cloud.yml --env-file .env.cloud config -q

@@ -31,6 +31,15 @@ x-gateway-base: &gateway-base
   networks:
     - fog_net
   restart: unless-stopped
+  # Self-healing (Cải tiến 7): JVM chết/treo → cổng metrics 9091 không mở →
+  # Docker đánh dấu unhealthy và restart policy kéo container dậy trong vài giây.
+  # Dùng bash /dev/tcp vì image jre-jammy không có curl/wget.
+  healthcheck:
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9091"]
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 30s
   # MÔI TRƯỜNG A (multi-gateway): 8 gateway này thuộc profile "multi".
   #   docker compose --profile multi up -d
   # MÔI TRƯỜNG B (single-gateway): chỉ gw-single (profile "single") chạy.
@@ -212,6 +221,7 @@ services:
       - fog_net
     volumes:
       - ./fog-monitoring/prometheus/prometheus.gateway.yml:/etc/prometheus/prometheus.yml
+      - ./fog-monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
       # Giữ dữ liệu đo qua các lần restart — cần cho kịch bản chạy nhiều nấc (KB1)
       - fog_prom_data:/prometheus
     ports:

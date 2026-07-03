@@ -2,6 +2,11 @@ global:
   scrape_interval: 5s
   evaluation_interval: 5s
 
+# Luật cảnh báo HẠ TẦNG (AIOps — Cải tiến 7): gateway rơi, queue phình, cloud fail.
+# Xem cảnh báo đang bắn: http://localhost:9090/alerts
+rule_files:
+  - /etc/prometheus/alert-rules.yml
+
 scrape_configs:
 
   # ── Storm exporter của tầng CLOUD (chạy trên AWS) ─────────────────────────────

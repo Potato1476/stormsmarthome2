@@ -9,5 +9,6 @@ storm.log.dir: "/logs"
 
 storm.local.dir: "/data"
 
-# TagAwareScheduler pins Bolt_cloudMerge (tagged "cloud") to cloud supervisors
-storm.scheduler: com.edited.tagawarescheduler.TagAwareScheduler
+# Scheduler: Storm DEFAULT. TagAwareScheduler đã gỡ (2026-07-03) — chỉ có ý nghĩa
+# khi biên + cloud chung MỘT cụm Storm; nay đã tách 2 cụm vật lý, cụm này chỉ có
+# 1 supervisor đồng nhất nên scheduler tuỳ biến không còn vai trò.

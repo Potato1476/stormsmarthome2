@@ -68,10 +68,11 @@ original per-window \code{split}$\to$\code{avg}$\to$\code{sum} bolt chain is
 collapsed into a single edge bolt that maintains in-memory \emph{(count, sum)}
 accumulators with logical fan-out over five time windows, emitting nothing onto
 the network per raw reading and flushing only compact GZIP batches once per
-minute, with a disk-backed store-and-forward queue for outage tolerance. A custom
-tag-aware scheduler pins the cloud merge bolt to a cloud-labeled supervisor and
-the aggregation bolt to the gateway. We detail the architecture, the bolt-level
-processing on each tier, and the scheduling, then validate the migration on a
+minute, with a disk-backed store-and-forward queue for outage tolerance. Each tier
+runs its own independent Storm deployment, which renders the custom tier-aware
+scheduler of the inherited design unnecessary; we remove it and rely on Storm's
+default scheduler. We detail the architecture and the bolt-level
+processing on each tier, then validate the migration on a
 real Storm deployment. Our experiments start from a measured \emph{monolithic
 cloud-only} baseline---the same topology deployed entirely on the cloud---which
 over a \SI{30}{\minute} window emits $\sim$\SI{6.5}{} million and transfers
@@ -89,7 +90,7 @@ three implementation limits found by code inspection.
 
 \begin{IEEEkeywords}
 fog computing, edge computing, Apache Storm, stream processing, topology
-migration, tag-aware scheduling, MQTT, store-and-forward, smart home, IoT.
+migration, MQTT, store-and-forward, smart home, IoT.
 \end{IEEEkeywords}
 
 % ===========================================================================
@@ -139,10 +140,11 @@ are:
   over MQTT and the cloud runs a separate merge topology, with a disk-backed
   store-and-forward queue and idempotent \code{REPLACE} replay for outage
   tolerance.
-\item \textbf{A detailed account of tier-aware scheduling}
-  (Section~\ref{sec:arch-sched}): how the custom \code{TagAwareScheduler} groups
-  supervisors and operators by tag and pins the cloud merge bolt to the cloud
-  tier and the aggregation bolt to the gateway tier.
+\item \textbf{A deliberate scheduling simplification}
+  (Section~\ref{sec:arch-sched}): we show that once the tiers are split into two
+  physically separate Storm deployments, the custom \code{TagAwareScheduler}
+  inherited from the baseline no longer has a decision to make, and we remove it
+  in favor of Storm's default scheduler---one fewer bespoke component to maintain.
 \item \textbf{A measured validation} (Sections~\ref{sec:mono}--\ref{sec:kb2}) on a
   real Storm deployment that begins from a monolithic cloud-only baseline
   (quantifying its central \code{avg-1} capacity bottleneck of $14.5$) and then
@@ -182,9 +184,10 @@ acknowledgment underpin our pipeline. Because Storm's default scheduler is
 resource-unaware, smarter schedulers have been
 proposed---R-Storm~\cite{rstorm}, T-Storm~\cite{tstorm}, and
 A3-Storm~\cite{a3storm}---that place operators by resource and traffic awareness.
-Our deployment reuses a simpler \emph{tag-aware} scheduler that pins operators to
-hosts carrying a matching label; this is the placement mechanism inherited
-from~\cite{pham2021} and detailed in Section~\ref{sec:arch-sched}.
+The baseline we inherit from~\cite{pham2021} used a simpler \emph{tag-aware}
+scheduler that pins operators to hosts carrying a matching label; as
+Section~\ref{sec:arch-sched} explains, our two-deployment split makes any such
+placement mechanism unnecessary and we retire it.
 
 \textbf{Edge data reduction and IoT messaging.}
 Edge aggregation to curb WAN bandwidth is a recognized
@@ -392,28 +395,24 @@ periodic database write.}
 \label{fig:cloudtopo}
 \end{figure}
 
-\subsection{Tier-Aware Scheduling}\label{sec:arch-sched}
-Placement of operators onto tiers is delegated to the custom
-\code{TagAwareScheduler} inherited from~\cite{pham2021}, an \code{IScheduler}
-implementation invoked by Nimbus. It proceeds in three steps. (1) It groups
-supervisors by the \code{tags} entry in their scheduler metadata
-(\code{supervisor.scheduler.meta.tags} in \code{storm.yaml}); supervisors with no
-tag fall into an \emph{untagged} group. (2) It groups topology components by the
-\code{tags} field in each operator's JSON configuration, and---because Storm
-internal components such as \code{\_\_acker} are not reachable through the
-topology object---it folds those internals into the untagged group so they are
-still placed. (3) For each tag, it collects the executors that need scheduling
-and assigns them \emph{round-robin} across the available worker slots of the
-supervisors carrying that tag; if any tag has executors but no available slot,
-the entire scheduling fails atomically (avoiding a partial assignment).
+\subsection{Tier Placement Without a Custom Scheduler}\label{sec:arch-sched}
+The inherited design~\cite{pham2021} delegated operator placement to a custom
+\code{TagAwareScheduler} (an \code{IScheduler} invoked by Nimbus) that grouped
+supervisors and operators by a \code{tags} label and pinned, e.g.,
+\code{sum}/\code{forecast} bolts to cloud-labeled supervisors. That mechanism
+solved a problem that only exists when edge and cloud nodes join \emph{one}
+Storm cluster and share one scheduler.
 
-In the migrated cloud topology, \code{Bolt\_cloudMerge} carries \code{tags=cloud}
-and is therefore pinned to the supervisor whose \code{storm.yaml} declares
-\code{supervisor.scheduler.meta.tags: cloud}; the spouts and the acker remain
-untagged. This is the same tagging discipline the original used to scatter
-\code{sum}/\code{forecast} to the cloud, but here it places a \emph{single,
-self-contained} merge operator, so no per-tuple stream crosses the tier boundary
-inside Storm---the only inter-tier traffic is the MQTT batch link.
+Our migration dissolves that premise: the gateway tier runs its own
+self-contained Storm instance on each gateway, and the cloud tier is a separate
+single-supervisor cluster hosting a single merge bolt. Placement is therefore
+trivial---every component has exactly one place it can run---and the custom
+scheduler cannot make any decision the default scheduler would not. We removed
+it from the deployment (configuration, build, and nimbus classpath), which
+eliminates a bespoke component, its build dependency, and a compatibility risk
+on Storm upgrades, while keeping topology assignment deterministic by
+construction. No per-tuple stream crosses the tier boundary inside Storm; the
+only inter-tier traffic is the MQTT batch link.
 
 \subsection{Store-and-Forward and Idempotent Replay}\label{sec:arch-saf}
 Figure~\ref{fig:saf} shows the three store-and-forward phases. In steady state
@@ -1078,8 +1077,9 @@ two-tier fog+cloud architecture of two independent Storm deployments linked only
 by an MQTT batch stream. The central operator redesign collapses a per-window
 \code{split}$\to$\code{avg}$\to$\code{sum} chain into one edge bolt with in-memory
 \emph{(count, sum)} accumulators and logical fan-out, preserving the analytics
-exactly while keeping raw data at the edge; a tag-aware scheduler places the merge
-bolt on the cloud tier; and a disk-backed store-and-forward queue with idempotent
+exactly while keeping raw data at the edge; each tier runs an independent Storm
+deployment (retiring the inherited tag-aware scheduler as unnecessary); and a
+disk-backed store-and-forward queue with idempotent
 \code{REPLACE} replay decouples the edge from cloud availability. A measured
 validation showed a \SI{92}{}--\SI{93}{\percent} WAN reduction independent of
 scale, a $31.6\times$ cloud-latency advantage for distributed gateways at equal

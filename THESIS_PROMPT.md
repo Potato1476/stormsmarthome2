@@ -256,7 +256,7 @@ Trình bày dạng bảng + mô tả chi tiết mỗi cải tiến:
 | 5 | Store-and-Forward disk queue | Monolithic: cloud offline = 100% data loss | Fog: `queue.jsonl` + drainQueue() | 0% data loss, 96s recovery sau 5 phút outage |
 | 6 | EWMA Z-score anomaly detection | Không có | Bolt_ingest tính EWMA μ/σ cho mỗi device, trigger alert nếu |z|>3 | Phát hiện anomaly tại edge, không cần gửi lên cloud |
 | 7 | Per-house Slack routing | Không có alerting | Mỗi nhà có webhook Slack riêng, Bolt_ingest route đúng channel | Alert trong <1s sau khi phát hiện anomaly |
-| 8 | TagAwareScheduler | Storm mặc định không đảm bảo affinity | TagAwareScheduler gán executor của gateway đến đúng supervisor theo tag | Ổn định topology assignment, giảm network hop |
+| 8 | Vận hành tin cậy (DevOps/AIOps) | Gateway chết = mất dịch vụ tới khi can thiệp tay; code thiếu kiểm chứng tự động | Docker healthcheck + auto-restart, Prometheus alert rules hạ tầng, GitHub Actions CI build+test 2 tầng | MTTR vài giây, lỗi chặn từ CI. (TagAwareScheduler kế thừa đã LOẠI BỎ: chỉ có nghĩa khi 2 tầng chung 1 cụm Storm; nay đã tách 2 cụm vật lý) |
 | 9 | REPLACE INTO idempotent | Monolithic INSERT → duplicate risk khi retry | `REPLACE INTO` với composite PK → retry-safe | 0 duplicate row sau drain recovery |
 | 10 | Cloud topology đơn giản hóa | Monolithic: 4 bolt layers + 8 window streams | Fog: 1 bolt (Bolt_cloudMerge) | Cloud capacity 0% tại h40 steady-state |
 | 11 | **Energy Optimizer daemon** | Không có — idle JVM tiêu 2–5% CPU liên tục | Node.js daemon monitor MQTT traffic, `docker pause` GW idle >15s, `docker unpause` <50ms khi traffic quay lại (cgroups freezer) | CPU Gateway idle = **0%** (từ 2–5%); test tự động xác nhận; chỉ dùng kịch bản 8 GW |
