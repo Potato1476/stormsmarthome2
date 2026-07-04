@@ -22,6 +22,56 @@
 | CPU biên `gwcap_max` | — | 0.25% | 1.12% |
 | Cloud cap | 64% (split bolt) | ~20% (merge) | ~5% (merge) |
 
+## 2b. TẠI SAO Monolithic sập ở 20 nhà? (gốc rễ kiến trúc — câu hỏi trọng tâm)
+
+**"20 nhà" KHÔNG đặc biệt** — nó chỉ là nấc RAMP ĐẦU TIÊN vượt trần xử lý của mono.
+Trần thật của mono (tải property==1 thực) đo được:
+
+| Nấc | Tải thực (msg/s) | Mono xử lý được | fail/s | Trạng thái |
+|---:|---:|---:|---:|---|
+| 10 nhà | ~65 | ~65 (hết) | **0** | Vừa dưới trần ✅ |
+| **20 nhà** | ~127 (chào) | **~73** (nghẽn) | **346** | **Vượt trần → sập** ❌ |
+| 40 nhà | ~249 (chào) | ~61 (tệ hơn) | 543 | Quá tải sâu, throughput TỤT |
+
+→ **Trần mono ≈ 65–73 msg/s ≈ 11–12 nhà.** Nếu RAMP có nấc 15 nhà (~97 msg/s) thì mono đã sập ở đó.
+20 nhà chỉ là điểm đo đầu tiên nằm trên trần.
+
+**Gốc rễ — vì sao trần chỉ ~73 msg/s trên cùng 2 vCPU mà fog đạt hàng chục nghìn?**
+- **Mono MATERIALIZE fan-out**: mỗi message thô bị phát thành **~37.5 tuple nội bộ** (đo được:
+  2419 tuple/s ÷ 64.6 msg/s tại 10 nhà), chảy qua **32 bolt riêng** (`split/avg/sum/forecast` ×8 cửa sổ,
+  nối bằng `shuffleGrouping` — xác minh `MainTopo.java:111-138`), tất cả **tranh 2 vCPU** + ghi MySQL đồng bộ.
+  Trần ≈ **~2700 tuple nội bộ/s** trên 2 vCPU ⇒ chỉ ~73 msg/s đầu vào. Vượt ngưỡng → hàng đợi Disruptor
+  phình → tuple quá `TOPOLOGY_MESSAGE_TIMEOUT_SECS=120` → **FAIL** → spout backpressure → backlog nợ hàng chục phút.
+- **Fog LOGICAL fan-out**: mỗi message chỉ **cập nhật 16 số (count,sum)×8 cửa sổ trong RAM** — KHÔNG phát
+  tuple, KHÔNG hàng đợi liên-bolt, KHÔNG ghi DB mỗi message (`Bolt_ingest.java`: "update all window
+  accumulators in one pass, no tuple emission"). Ghi DB gộp 1 lần/60s tại cloud. Chi phí/message nhẹ hơn
+  ~**270×** ⇒ trần ~20.000 msg/s.
+
+**⇒ Đây là luận điểm trung tâm của đồ án:** cùng phần cứng 2 vCPU, mono sập ở ~73 msg/s vì *hiện thực hoá*
+fan-out thành tuple thật qua 32 bolt trên cloud; fog gánh gấp trăm lần vì *gấp* fan-out vào accumulator RAM tại biên.
+
+## 2c. So sánh TRỰC TIẾP 3 hệ tại điểm mono sập (20 nhà, ~127 msg/s)
+
+| @ 20 nhà | Monolithic | Fog 8-GW | Fog 1-GW |
+|---|---:|---:|---:|
+| Xử lý (msg/s) | ~73 (nghẽn) | **127.5** | 125.6 |
+| fail/s | **346** | 0 | 0 |
+| e2e p50 (sliceGap=1) | **167s** | 13.5s | 13.6s |
+| CPU biên | — | 0.10% | 0.69% |
+
+Mono ĐÃ fail ở 20 nhà trong khi cả 2 cấu hình fog vẫn thảnh thơi (~13s). Đây là bảng "đắt" nhất cho đồ án.
+
+## 2d. 8-GW hơn 1-GW ở đâu (khi cả hai đã thắng mono)
+
+Ở tải mục tiêu 40 nhà, **1-GW và 8-GW tương đương** (throughput/latency/fail y hệt) — vì tải quá nhẹ với biên.
+8-GW hơn ở 3 điểm KHÔNG hiện qua throughput:
+1. **Dư địa 8× & trần RAM 8×** (đo được): gwcap 0.25%/gateway vs 1.12%; accumulator 1-GW giữ 40 nhà → nổ heap
+   `-Xmx384m` sớm hơn 8× → trần thật 1-GW thấp hơn 8-GW.
+2. **Bán kính sự cố 1/8** (KB-CHAOS đo): 1 gateway chết = mất 40 nhà; 1 trong 8 chết = chỉ mất 5 nhà.
+3. **Song song hạ tầng**: 8 MQTT subscriber + 8 đĩa store-and-forward (outage dài, 1-GW đầy đĩa nhanh 8×).
+
+→ 1-GW = luận điểm "đủ rẻ"; 8-GW = "mở rộng & chịu lỗi". Hai câu hỏi khác nhau.
+
 ## 3. Biểu đồ (đã vẽ lại bằng số ĐO THẬT — `img/`)
 
 - `kb1_throughput.png` — Fog co giãn tuyến tính, Mono bão hoà từ 20 nhà.
