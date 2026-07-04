@@ -47,19 +47,35 @@ for i in $(seq 1 "$KILLS"); do
   sleep "$GAP"
   VICTIM=$(targets | sort -R | head -1)
   [[ -z "$VICTIM" ]] && continue
+  STARTED_BEFORE=$(docker inspect -f '{{.State.StartedAt}}' "$VICTIM")
   T_KILL=$(date +%s)
   Q_BEFORE=$(q 'sum(fog_gateway_store_queue_size)')
-  echo "[chaos] 💀 t+$((T_KILL-START))s GIẾT $VICTIM (queue toàn cụm trước khi giết: $Q_BEFORE)" | tee -a "$LOG"
-  docker kill "$VICTIM" >/dev/null
+  echo "[chaos] 💀 t+$((T_KILL-START))s GIẾT tiến trình trong $VICTIM (queue trước khi giết: $Q_BEFORE)" | tee -a "$LOG"
+  # QUAN TRỌNG — 2 bài học QA 2026-07-04 (đã kiểm chứng thực nghiệm):
+  # 1) `docker kill`/`docker stop` KHÔNG kích restart policy (Docker coi là chủ ý
+  #    của người vận hành) → không dùng để mô phỏng crash.
+  # 2) `kill -9 1` từ BÊN TRONG container bị kernel chặn (đặc quyền PID 1 chỉ nhận
+  #    signal có handler). JVM CÓ handler SIGSEGV (fatal error → abort) ⇒ dùng
+  #    SIGSEGV để gây crash thật: tiến trình tự chết → restart policy kích hoạt.
+  docker exec "$VICTIM" kill -SEGV 1 2>/dev/null || true
 
-  # Đo MTTR: chờ container Up + healthy trở lại
-  while true; do
-    ST=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$VICTIM" 2>/dev/null || echo "gone")
-    [[ "$ST" == "running healthy" ]] && break
+  # Đo MTTR TRUNG THỰC (trần 180s, không treo): phải thấy (1) container THẬT SỰ
+  # restart (StartedAt đổi) và (2) một probe health MỚI (Start > lúc giết) pass —
+  # tránh đọc nhầm trạng thái "healthy" cũ còn sót ngay sau restart (bài học QA).
+  RECOVERED=0
+  for w in $(seq 1 90); do
+    STARTED_NOW=$(docker inspect -f '{{.State.StartedAt}}' "$VICTIM" 2>/dev/null || echo gone)
+    FRESH_OK=$(docker inspect -f '{{range .State.Health.Log}}{{.Start.Unix}} {{.ExitCode}}{{"\n"}}{{end}}' "$VICTIM" 2>/dev/null \
+      | awk -v t="$T_KILL" '$1>t && $2==0 {ok=1} END{print ok+0}')
+    if [[ "$STARTED_NOW" != "$STARTED_BEFORE" && "$FRESH_OK" == "1" ]]; then RECOVERED=1; break; fi
     sleep 2
   done
   T_UP=$(date +%s)
-  echo "[chaos] ✅ $VICTIM sống lại HEALTHY sau $((T_UP-T_KILL))s (MTTR)" | tee -a "$LOG"
+  if [[ $RECOVERED -eq 1 ]]; then
+    echo "[chaos] ✅ $VICTIM sống lại HEALTHY sau $((T_UP-T_KILL))s (MTTR)" | tee -a "$LOG"
+  else
+    echo "[chaos] ❌ $VICTIM KHÔNG hồi phục trong 180s — self-healing FAIL, điều tra ngay" | tee -a "$LOG"
+  fi
 done
 
 REMAIN=$(( START + DURATION - $(date +%s) )); (( REMAIN > 0 )) && sleep "$REMAIN"

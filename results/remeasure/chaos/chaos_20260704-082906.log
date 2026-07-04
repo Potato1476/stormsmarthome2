@@ -1,0 +1,7 @@
+[chaos] Bắt đầu: 1 lần giết ngẫu nhiên trong 30s | log: results/remeasure/chaos/chaos_20260704-082906.log
+[chaos] Gateway đang sống: gw-single 
+[chaos] 💀 t+15s GIẾT tiến trình trong gw-single (queue trước khi giết: 0)
+[chaos] ❌ gw-single KHÔNG hồi phục trong 180s — self-healing FAIL, điều tra ngay
+[chaos] ─── KẾT QUẢ ───
+[chaos] Queue store-and-forward còn tồn: 0 batch (kỳ vọng → 0 sau drain)
+[chaos] Tổng batch từng phải queue: 0 | đã drain: 0

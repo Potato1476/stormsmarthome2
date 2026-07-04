@@ -1,0 +1,3 @@
+[chaos] Bắt đầu: 1 lần giết ngẫu nhiên trong 40s | log: results/remeasure/chaos/chaos_20260704-082201.log
+[chaos] Gateway đang sống: gw-single 
+[chaos] 💀 t+20s GIẾT gw-single (queue toàn cụm trước khi giết: 0)

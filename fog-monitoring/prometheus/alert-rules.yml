@@ -10,9 +10,11 @@
 groups:
   - name: fog-infra
     rules:
-      # Gateway biến mất khỏi lưới giám sát (container chết, mạng đứt, Pi mất điện)
+      # Gateway biến mất khỏi lưới giám sát (container chết, mạng đứt, Pi mất điện).
+      # Điều kiện "từng UP trong 15 phút gần nhất" tránh cảnh báo giả cho các target
+      # thuộc profile không bật (vd chạy single thì gw-01..08 luôn down một cách hợp lệ).
       - alert: GatewayDown
-        expr: up{tier="gateway"} == 0
+        expr: up{tier="gateway"} == 0 and max_over_time(up{tier="gateway"}[15m]) == 1
         for: 30s
         labels:
           severity: critical
