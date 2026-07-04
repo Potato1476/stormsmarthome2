@@ -1,196 +1,219 @@
-# ĐO ĐẠC — HỆ FOG (quy trình "chắc chắn", chỉ việc copy-paste)
+# ĐO ĐẠC — HỆ FOG (quy trình chi tiết, copy-paste từng khối)
 
-> **Đây là bản đo lại nghiêm ngặt** (thay bản cũ) — xem lý do từng bước trong
-> [docs/REMEASURE_PLAN.md](docs/REMEASURE_PLAN.md).
-> Cloud fog (EC2): **CLOUD IP `52.74.153.60`** · key `~/.ssh/storm.pem` (đổi nếu khác).
-> Gateway + Prometheus + Grafana chạy LOCAL: Grafana http://localhost:3000, Prom :9090.
-> Bắn data từ `~/iot-data-publisher`. Kết quả lưu `results/remeasure/`.
+> **Hạ tầng:**
+> - Cloud fog (EC2): **CLOUD IP `52.74.153.60`** · key `~/.ssh/storm.pem` · Storm UI :8080 · exporter :8000
+> - Gateway + Prometheus (:9090) + Grafana (:3000, admin/admin) + fog-controller chạy **LOCAL** (Docker Desktop)
+> - Bắn data từ `~/iot-data-publisher` · Kết quả lưu `results/remeasure/`
+> - Đối chiếu hệ Mono: `~/stormsmarthome/results/remeasure/BAO_CAO_TONG_HOP_MONOLITHIC.md`
 >
-> ⚖️ **NGUYÊN TẮC CÔNG BẰNG (bắt buộc, khớp với hệ Mono):**
-> - **Cùng tập cửa sổ** hai hệ: **8 cửa sổ GỐC** `1,5,10,15,20,30,60,120` — đúng danh sách
->   mặc định của repo mono gốc, KHÔNG bỏ cửa sổ nào (Fog: gateway tạo `1,5,10,15,20,30`;
->   cloud suy ra `60,120`). Cập nhật 2026-07-03: đã thêm window 20 vào gateway + cloudMerge.
-> - **Cùng có forecast**: `FORECAST_ENABLED=true` (đã thêm vào cloud — parity với Bolt\_forecast của Mono).
-> - **Cùng loại EC2 cloud** với Mono (vd cùng t3.large hoặc cùng t3.small) — thống nhất trước khi đo.
-> - **Đo n=5 lần** mỗi kịch bản, lấy mean±std. **Không** loại lần "xấu".
-> - Dùng **một bộ đo dùng chung** `tools/measure_ramp.sh` (giống hệt Mono) → cùng hàm tổng hợp p50/p95/max, đo WAN cả hai phía.
+> ✅ **Trạng thái deploy (verify 2026-07-04):** topology `fog-cloud` **ACTIVE** trên EC2, banner
+> `[WORKLOAD] windows=[1,5,10,15,20,30,60,120] forecast=true cloudMergeMode=batched flush=60s`;
+> TagAwareScheduler đã gỡ; image `fog-gateway:latest` đã build local (có MAPE-K, mặc định TẮT);
+> stack cloud dựng lại sạch (down -v) sau sự cố ZK giữ state cũ khi EC2 restart.
 
-> 📸 **CHÍNH SÁCH ẢNH (trả lời "đo 5 lần thì chụp mấy lần, để đâu"):**
-> - **Số liệu = cả 5 lần** (mean±std, tự động từ CSV) — đây mới là số chuẩn cho báo cáo.
-> - **Ảnh Grafana = chỉ 1 lần / kịch bản**, chụp ở **run đại diện** (run có số gần
->   *median* nhất — xem bảng mean; đơn giản nhất chọn **RUN_ID=3**). Ảnh chỉ để minh hoạ.
-> - **Nơi lưu ảnh**: `results/remeasure/<kb>/img/` (vd `results/remeasure/kb1a/img/`).
-> - Vậy tổng số "bộ ảnh" = số kịch bản: **Fog có 4 bộ** (kb1a, kb1b, kb2a, kb2b).
->   Panel cần chụp mỗi kịch bản: xem `results/remeasure/README.md`.
+⚖️ **NGUYÊN TẮC CÔNG BẰNG (bắt buộc, khớp hệ Mono):**
+- **8 cửa sổ GỐC** `1,5,10,15,20,30,60,120` (gateway tạo 1–30 gồm cả 20; cloud suy ra 60,120) + **forecast bật** — banner ở trên là bằng chứng.
+- **Cùng cỡ EC2** (2 vCPU/8GB — đã verify `nproc` cả 2 máy) · **cùng bộ đo** `measure_ramp.sh`/`agg_runs.py` · **cùng publisher** SPEED=10.
+- **Đo n=5 lần**/kịch bản chuẩn, mean±std, KHÔNG loại lần "xấu".
+- **Adaptive (Cải tiến 11) phải TẮT trong mọi kịch bản chuẩn** (mặc định đã tắt) — chỉ bật ở KB-ADAPT.
+
+📏 **QUY TẮC ĐỌC SỐ phía fog** (kế thừa quy tắc mono + khác biệt):
+- **Throughput chính** = `tup_per_s` (= `fog_gateway_tuples_processed_total`) — **msg/s thô tại gateway,
+  so THẲNG với tải vào, không cần fan-out** (khác mono). `gwcap_*` = capacity bolt biên.
+- `cap_*` = capacity bolt cloud (exporter mr4x2 tráo tên — script đã bù đúng, ĐỪNG sửa).
+- `spout_per_s`/`ack_per_s` phía fog đếm **batch** ở cloud (không phải msg) — chỉ tham khảo.
+- **Latency so sánh chéo** = `e2e_first_write` từ DB (`LAT_KIND=first`); cột `lat_*` trong summary
+  và `complete_latency` chỉ tham khảo (xem BAO_CAO mono §2 để hiểu vì sao).
+- Nếu counter đóng băng/flap ở pha quá tải → đó là artifact stats (đã gặp bên mono) — đánh dấu, không trích số 0 giả.
+
+📸 **CHÍNH SÁCH ẢNH:** số liệu = cả 5 run (CSV); ảnh Grafana = 1 bộ/kịch bản ở **run đại diện (RUN 3)**,
+lưu `results/remeasure/<kb>/img/` với tên `<kb>_run3_<panel>.png`. Panel: throughput gateway,
+queue store-and-forward, capacity cloud, WAN, (adaptive: mode + flush interval).
 
 ---
 
-## 0a. (MỘT LẦN) DỌN SẠCH dữ liệu/ảnh đo cũ → tạo thư mục mới
+## 0a. (MỘT LẦN) Dọn sạch dữ liệu đo cũ
 ```bash
 cd ~/stormsmarthome2
-./tools/clean_measurements.sh          # archive an toàn (xem lệnh xoá archive ở cuối output)
-# (PURGE=1 ./tools/clean_measurements.sh  nếu muốn xoá hẳn, không giữ archive)
+PURGE=1 ./tools/clean_measurements.sh
 ```
-Sau bước này: `results/remeasure/{kb1a,kb1b,kb2a,kb2b,anomaly}/img` đã sẵn sàng; thư mục
-ảnh báo cáo `images/{mono,fog/*}` được làm trống để re-stage ảnh mới sau khi đo.
 
-## 0. (MỘT LẦN) Rebuild — đã có 4 thay đổi code quan trọng
-> ⚠️ Bắt buộc rebuild vì đã sửa: (a) **JDBC batch-transaction** (sửa nghẽn ghi DB ⇒ 318,9%),
-> (b) **forecast ở cloud** (parity), (c) **thêm window 20** (8 cửa sổ parity với mono),
-> (d) **gỡ TagAwareScheduler** (2026-07-03 — vô nghĩa khi đã tách 2 cụm Storm; nimbus.yaml
-> đã bỏ `storm.scheduler`, compose đã bỏ mount jar → `up -d --build` sẽ tự recreate nimbus).
-> Nếu EC2 fog vừa stop/start: public IP có thể ĐỔI — cập nhật `CLOUD_IP` + `.env.gateway`.
+## 0. (MỘT LẦN) Rebuild + redeploy — ✅ ĐÃ LÀM XONG 2026-07-04
+> Đã gồm: JDBC batch-transaction, forecast cloud, window 20 (8 cửa sổ), gỡ TagAwareScheduler,
+> MAPE-K (mặc định tắt). Chỉ chạy lại khối dưới nếu SỬA CODE hoặc EC2 stop/start (IP có thể ĐỔI
+> — cập nhật `CLOUD_IP` + `CLOUD_PUBLIC_IP` trong `.env.gateway`):
 ```bash
 cd ~/stormsmarthome2
-(cd fog-gateway && mvn -q -DskipTests package)
-(cd fog-cloud && mvn -q -DskipTests package)   # tagawarescheduler đã gỡ 2026-07-03 (vô nghĩa khi đã tách 2 cụm Storm)
+(cd fog-gateway && mvn -q package) && (cd fog-cloud && mvn -q -DskipTests package)
 docker build -t fog-gateway:latest ./fog-gateway
-
-# redeploy CLOUD topology (jar mới có batch-transaction + forecast)
 CLOUD_IP=52.74.153.60; K=~/.ssh/storm.pem
-rsync -avz --exclude='.git' --exclude='**/target/classes' --exclude='node_modules' -e "ssh -i $K" ./ ec2-user@$CLOUD_IP:/home/ec2-user/stormsmarthome2/
+rsync -az --exclude='.git' --exclude='**/target/classes' --exclude='node_modules' --exclude='results' -e "ssh -i $K" ./ ec2-user@$CLOUD_IP:/home/ec2-user/stormsmarthome2/
 ssh -i $K ec2-user@$CLOUD_IP 'cd stormsmarthome2 && docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d --build'
-ssh -i $K ec2-user@$CLOUD_IP 'docker exec cloud-nimbus storm kill fog-cloud -w 5 || true'; sleep 30
+ssh -i $K ec2-user@$CLOUD_IP 'docker exec cloud-nimbus storm kill fog-cloud -w 5 || true'; sleep 40
 ssh -i $K ec2-user@$CLOUD_IP 'cd stormsmarthome2 && docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d cloud-topo-submit'
+# BẮT BUỘC xác minh (bài học "deploy ảo" bên mono):
+ssh -i $K ec2-user@$CLOUD_IP 'docker exec cloud-nimbus storm list | grep fog-cloud'   # phải ACTIVE
+ssh -i $K ec2-user@$CLOUD_IP 'docker logs cloud-topo-submit 2>&1 | grep -m1 WORKLOAD' # banner 8 cửa sổ
 ```
-Kiểm tra forecast bật: `ssh -i $K ec2-user@$CLOUD_IP "docker logs cloud-topo-submit 2>&1 | grep -i forecast"`.
+> ⚠️ Nếu nimbus báo `No nimbus leader participant host found` (EC2 vừa restart, ZK giữ state cũ):
+> `docker compose -f docker-compose.cloud.yml --env-file .env.cloud down -v && ... up -d` rồi submit lại.
 
-## 0c. (MỖI PHIÊN) PREFLIGHT — kiểm chứng môi trường trước khi đo
-> Một lệnh xác nhận: jar mới, compose hợp lệ, publisher đủ data, Prometheus có
-> `bolts_capacity`, và **banner workload parity** từ cloud (windows + forecast + cloudMergeMode).
+## 0c. (MỖI PHIÊN) PREFLIGHT
 ```bash
+cd ~/stormsmarthome2
 CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem PROM=http://localhost:9090 ./tools/preflight.sh
-# parity in ra dòng:  [WORKLOAD] windows=[1,5,10,15,20,30,60,120] forecast=true cloudMergeMode=batched flush=60s
+# phải thấy: [WORKLOAD] windows=[1, 5, 10, 15, 20, 30, 60, 120] forecast=true
 ```
-Sau khi data chạy được ~2 phút, kiểm chứng **tính đúng cửa sổ + idempotency** (1 lần là đủ):
+Khi data đã chạy ~2 phút (một lần trong đời phiên): kiểm tính đúng cửa sổ + idempotency:
 ```bash
-CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem ./tools/verify_windows.sh
-# kỳ vọng mỗi cửa sổ count=60 avg=100, và "dòng trùng PK = 0"  → PASS
+CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem ./tools/verify_windows.sh   # count=60 avg=100, 0 dòng trùng
 ```
-Sinh artifact minh bạch (chống "strawman" + tái lập), lưu 1 lần/phiên:
+
+## 0d. (MỘT LẦN/PHIÊN) Artifact minh bạch — chống "strawman" + tái lập
 ```bash
 STORM_UI=http://$CLOUD_IP:8080 TOPO=fog-cloud OUT=results/remeasure/parallelism_fog_cloud.csv ./tools/gen_parallelism.sh
-SEED=42 ./tools/gen_manifest.sh          # → results/remeasure/run_manifest.md (điền seed/instance EC2)
-# điền results/remeasure/hardware_matrix.csv (instance EC2 thật — KHÔNG ép cân bằng)
+SEED=42 ./tools/gen_manifest.sh    # → results/remeasure/run_manifest.md (điền instance EC2 thật)
 ```
 
----
-
-## Tham số CHUNG cho mọi lệnh đo (đặt 1 lần mỗi terminal)
+## 1. Tham số CHUNG (chạy ở MỖI terminal mới)
 ```bash
 cd ~/stormsmarthome2
 export CLOUD_IP=52.74.153.60
 export WAN_SSH=ec2-user@$CLOUD_IP WAN_KEY=~/.ssh/storm.pem WAN_CONTAINER=cloud-mqtt
 export PROM=http://localhost:9090
 export HOUSES="1 5 10 20 40" STEP_DUR=360 SKIP=90 SAMPLE=2
-export OUT_DIR=results/remeasure
 ```
 
 ---
 
-## KB1-A — Scalability 8 GATEWAY  (chạy 5 lần)
-Bật stack 8 gateway: `./demo.sh` → bấm `b` → `0` thoát. Lặp `RUN_ID` từ 1→5:
+## KB1-A — Scalability 8 GATEWAY (5 run)
 
-**Terminal A (đo):**
-```bash
-MODE=fog RUN_ID=1 OUT_DIR=results/remeasure/kb1a ./tools/measure_ramp.sh
-```
-**Terminal B (bắn data — khi A báo "BẮN DATA NGAY"):**
-```bash
-cd ~/iot-data-publisher && STEP_DUR=360 ./ramp.sh
-```
-Giữa các lần: `./tools/reset_fog.sh`. Sau 5 lần gộp mean±std:
-```bash
-python3 tools/agg_runs.py mean results/remeasure/kb1a fog
-```
+Bật stack 8 gateway: `./demo.sh` → bấm `b` → `0` thoát. Mỗi run làm ĐỦ 6 bước:
 
-## KB1-B — Scalability 1 GATEWAY (Pi)  (chạy 5 lần)
-Bật 1 gateway: `./demo.sh` → `c`. Lặp như trên với `OUT_DIR=results/remeasure/kb1b`.
-> Sau fix JDBC, kỳ vọng cloud capacity 1-GW tại h40 **rớt từ 318,9% xuống <100%**.
-> Tìm trần biên thật (tuỳ chọn): thêm nấc `HOUSES="40 80 120"`.
+1. **Terminal A (đo):**
+   ```bash
+   MODE=fog RUN_ID=1 OUT_DIR=results/remeasure/kb1a ./tools/measure_ramp.sh
+   ```
+2. **Terminal B — CHỈ khi A in `▶▶▶ BẮN DATA NGAY`:**
+   ```bash
+   cd ~/iot-data-publisher && STEP_DUR=360 ./ramp.sh
+   ```
+3. **Ngay khi run xong — TRƯỚC KHI reset** (reset TRUNCATE DB → mất latency):
+   ```bash
+   MODE=fog LAT_KIND=first SSH_TARGET=ec2-user@$CLOUD_IP KEY=~/.ssh/storm.pem \
+     LABEL=fog_kb1a_run1 OUT_DIR=results/remeasure/kb1a ./tools/latency_report.sh
+   ```
+   *(đổi `run1` theo RUN_ID)*. **Riêng RUN 5** (hoặc run cuối): trích thêm latency theo nấc
+   TRƯỚC khi reset — chạy khối SQL ở mục "Ghi nhớ" cuối file.
+4. **Riêng RUN 3:** chụp ảnh Grafana theo 📸 (URL ghim thời gian do measure in ra), lưu `results/remeasure/kb1a/img/`.
+5. **Reset giữa các run:** `./tools/reset_fog.sh`
+6. **Sau đủ 5 run:** `python3 tools/agg_runs.py mean results/remeasure/kb1a fog`
 
-## KB2-A / KB2-B — Offline Recovery  (3 lần + 1 outage dài)
+> 🤖 **PROMPT SAU KB1-A** (dán vào chat cùng thư mục repo):
+> `Tôi đã đo xong 5 run kịch bản KB1-A (fog, 8 gateway, ramp 1→40 nhà) tại results/remeasure/kb1a/. Hãy kiểm định số liệu như đã làm với hệ mono: đối chiếu counter thô trong ts_*.tsv tìm artifact (flap/đóng băng), kiểm tra WAN tuyến tính, tup_per_s (msg/s thô tại gateway — so THẲNG tải vào, không fan-out), gwcap và cap cloud, fail_per_s, và latency e2e_first_write. Vẽ bộ biểu đồ riêng từng khía cạnh (không chồng trục) vào img/, rồi viết BAO_CAO_KB1A_FOG.md đầy đủ (bảng mean±std±CI, kiểm định PASS/artifact, so sánh trực diện với bảng RAMP mono trong BAO_CAO_TONG_HOP_MONOLITHIC.md §3: throughput có giữ 100% tới 400 msg/s không, WAN giảm bao nhiêu lần, latency nền 60s so với 48s của mono và có GIỮ PHẲNG khi mono nổ 167→779s không). TUYỆT ĐỐI không sửa logic đo; tuân thủ quy tắc đọc số ở đầu DO_DAC.md.`
+
+## KB1-B — Scalability 1 GATEWAY (5 run)
+
+Bật 1 gateway: `./demo.sh` → `c`. Lặp đúng 6 bước như KB1-A với `OUT_DIR=results/remeasure/kb1b`,
+`LABEL=fog_kb1b_runN`. Tuỳ chọn tìm trần biên thật: thêm lượt với `HOUSES="40 80 120"`.
+
+> 🤖 **PROMPT SAU KB1-B:**
+> `Tôi đã đo xong 5 run KB1-B (fog, 1 gateway gánh cả 40 nhà) tại results/remeasure/kb1b/. Kiểm định như KB1-A, rồi viết BAO_CAO_KB1B_FOG.md tập trung trả lời: một thiết bị biên đơn lẻ (mô phỏng Pi) chịu được bao nhiêu msg/s trước khi gwcap bão hoà? So sánh kb1a vs kb1b (8 GW vs 1 GW) để chỉ ra scale-out biên hoạt động thế nào, và so với mono (sập tại 200 msg/s trên cloud 2 vCPU). Nếu có lượt HOUSES="40 80 120" thì xác định trần biên. Vẽ biểu đồ so sánh 3 cấu hình (mono / fog-1GW / fog-8GW). Tuân thủ quy tắc đọc số.`
+
+## KB2-A / KB2-B — Offline Recovery (3 lần + 1 outage dài)
 ```bash
-# 8 GW (profile multi đang bật)
 for r in 1 2 3; do
   CLOUD_IP=$CLOUD_IP KEY=~/.ssh/storm.pem OUTAGE_SEC=300 \
   OUT_DIR=results/remeasure/kb2a_run$r ./tools/kb2_offline_recovery.sh
 done
-# 1 lần outage DÀI để minh hoạ giới hạn đĩa (C14):
 CLOUD_IP=$CLOUD_IP KEY=~/.ssh/storm.pem OUTAGE_SEC=1800 \
 OUT_DIR=results/remeasure/kb2a_long ./tools/kb2_offline_recovery.sh
 ```
-Lặp tương tự cho 1 GW (`./demo.sh` → `c`) vào `kb2b_run*`.
+Lặp cho 1 GW (`./demo.sh` → `c`) vào `kb2b_run*`.
 
-## Đánh giá ANOMALY (định lượng — C12)
+> 🤖 **PROMPT SAU KB2:**
+> `Tôi đã chạy xong kịch bản offline recovery (kb2a_run1-3 + kb2a_long, và kb2b_*). Hãy đọc kết quả, kiểm định logic (queue lên đúng lúc ngắt, drain sạch sau khi nối lại, 0 bản ghi trùng nhờ REPLACE INTO idempotent), tính thời gian phục hồi và tỉ lệ mất dữ liệu, viết BAO_CAO_KB2_FOG.md. Nhấn mạnh đối chiếu mono: mono mất WAN là mất TRẮNG dữ liệu (QoS0 raw không ai giữ), fog mất WAN thì store-and-forward giữ đủ — định lượng bằng số. Kiểm tra kịch bản outage dài 1800s xem giới hạn đĩa queue có lộ ra không.`
+
+## ANOMALY — đánh giá định lượng cảnh báo biên
 ```bash
-# Terminal A: thu cảnh báo có timestamp
 docker compose -f docker-compose.gateway.yml --profile multi logs -f --timestamps \
   | grep --line-buffered ' ALERT ' > results/remeasure/alerts.log &
-# Terminal B: phát luồng có nhãn (baseline + spike)
 BROKER=mqtt://localhost:1883 DURATION=600 N_SPIKES=20 HOUSES=0,1,2 \
 GT_FILE=results/remeasure/anomaly_gt.json node tools/anomaly_eval.js
-# Xong: dừng tail (kill %1) rồi chấm điểm
+# xong: kill %1
 python3 tools/anomaly_score.py results/remeasure/anomaly_gt.json results/remeasure/alerts.log 90
 ```
-→ precision / recall / F1 / FPR / độ trễ phát hiện.
 
-## KB-ADAPT — Demo vòng điều khiển tự thích ứng MAPE-K (Cải tiến 11)
+> 🤖 **PROMPT SAU ANOMALY:**
+> `Tôi đã chạy xong đánh giá anomaly (anomaly_gt.json + alerts.log + kết quả anomaly_score). Hãy kiểm định và viết BAO_CAO_ANOMALY_FOG.md: precision/recall/F1/FPR/độ trễ phát hiện của EWMA z-score tại biên, ý nghĩa với người dùng smart home (cảnh báo thiết bị <1s tại biên so với mono phải chờ dữ liệu lên cloud xử lý — mà khi quá tải cloud trễ hàng phút thì cảnh báo vô dụng). Nêu giới hạn của phương pháp đánh giá.`
 
-> Chạy SAU khi đo xong các kịch bản chuẩn (KB1/KB2 đều đo với adaptive TẮT — parity).
-> Mục tiêu: chứng minh "suy giảm có kiểm soát" — tương phản với cách mono sụp đổ.
+## KB-ADAPT — Demo vòng điều khiển MAPE-K (Cải tiến 11)
 
-1. Bật stack với adaptive: trong `.env.gateway` đặt `ADAPTIVE_FLUSH_ENABLED=true`, rồi:
+> Chạy SAU các kịch bản chuẩn. Mục tiêu: "suy giảm có kiểm soát" vs mono sụp đổ.
+
+1. Bật adaptive: trong `.env.gateway` thêm `ADAPTIVE_FLUSH_ENABLED=true`, rồi:
    ```bash
    docker compose -f docker-compose.gateway.yml --env-file .env.gateway --profile multi --profile adaptive up -d
-   docker logs -f fog-controller   # xem vòng M-A-P: vote=... → mode=...
+   docker logs -f fog-controller   # vòng M-A-P: vote=... → mode=...
    ```
-2. Bắn tải vượt trần (vd HOUSES="40 80" hoặc SPEED cao) và quan sát:
-   - Grafana/Prometheus: `fog_gateway_adaptive_mode` (0/1/2) và
-     `fog_gateway_flush_interval_effective_sec` (60→120→240) chuyển bậc;
-   - `sum(rate(topology_stats_failed[2m]))` phía cloud hạ về ~0 sau khi giãn nhịp;
-   - hạ tải → controller hạ thang từng bậc sau ~2 phút ổn định → flush về 60s.
-3. Số cho đồ án: so fail/s + độ tươi (e2e DB) giữa 2 lần chạy cùng tải: adaptive OFF vs ON.
-4. Tắt demo: bỏ `ADAPTIVE_FLUSH_ENABLED`, `docker compose ... up -d` lại (controller thuộc
-   profile `adaptive` nên không chạy nếu không gọi profile đó).
+2. Bắn tải vượt trần cloud (`HOUSES="40 80"` hoặc SPEED cao) và quan sát Prometheus:
+   `fog_gateway_adaptive_mode` (0/1/2), `fog_gateway_flush_interval_effective_sec` (60→120→240),
+   `sum(rate(topology_stats_failed[2m]))` cloud hạ sau khi giãn nhịp; hạ tải → tự về NORMAL.
+3. Chạy 2 lần cùng tải để so: adaptive OFF vs ON (fail/s + e2e latency).
+4. Tắt: bỏ env, `up -d` lại (controller thuộc profile `adaptive`, không gọi là không chạy).
 
-## Độ trễ — ĐO TÁCH BẠCH 3 LOẠI (B6, prompt §2.2)
-Ba đại lượng KHÁC bản chất — **không bao giờ trộn** trong một bảng:
-> ⚠️ Topology (cả mono lẫn fog) phát tuple **unanchored** ⇒ `storm_complete_latency` acker-based = 0.
-> Vì vậy cột `lat_*_ms` trong summary là **`bolts_execute_latency`** (độ trễ xử lý/tuple của bolt
-> nghẽn nhất — đối xứng hai hệ), và độ trễ **so sánh chính** giữa hai kiến trúc là `e2e_first_write` (DB).
-1. **`bolts_execute_latency`** (cột `lat_*` của summary) — độ trễ xử lý/tuple, đối xứng hai hệ.
-2. **`e2e_first_write`** (so sánh HỢP LỆ) — `firstWrittenAt − event_ts`, lần ghi DB ĐẦU:
-   ```bash
-   MODE=fog LAT_KIND=first SSH_TARGET=ec2-user@$CLOUD_IP KEY=~/.ssh/storm.pem ./tools/latency_report.sh
-   ```
-3. **`e2e_last_write`** (ARTIFACT — chỉ minh hoạ, do ngữ nghĩa cumulative, KHÔNG so sánh hiệu năng):
-   ```bash
-   MODE=fog LAT_KIND=last  SSH_TARGET=ec2-user@$CLOUD_IP KEY=~/.ssh/storm.pem ./tools/latency_report.sh
-   ```
-> Đây là chỗ khử "complete latency 84 s" cũ: 84 s thực ra là `e2e_last_write`. Sau tách,
-> `storm_complete_latency` và `e2e_first_write` đều nhỏ (vài giây) và nhất quán với capacity.
+> 🤖 **PROMPT SAU KB-ADAPT:**
+> `Tôi đã chạy demo KB-ADAPT (2 lần cùng tải: adaptive OFF vs ON; log fog-controller + metrics adaptive_mode/flush_interval + fail cloud + latency). Hãy kiểm định vòng MAPE-K hoạt động đúng thiết kế (leo thang sau 2 nhịp, hạ từng bậc sau 8 nhịp, không dao động), định lượng: giảm bao nhiêu % tải đỉnh/fail tại cloud, đổi lấy độ tươi giảm từ ~60s xuống bao nhiêu, và có tự phục hồi không. Viết BAO_CAO_KB_ADAPT.md với time-series mode transitions, nhấn mạnh: mono về nguyên tắc KHÔNG THỂ có cơ chế này (không có tầng đệm điều khiển được giữa cảm biến và cloud).`
 
-## Kiểm soát: per-row vs batched (xử lý con số 318,9% — prompt §6.3)
-Đo KB1-B **hai biến thể** `Bolt_cloudMerge`, báo cáo CẢ HAI:
+## KB-CHAOS — Chaos Engineering tầng biên (kiểm chứng resilience)
+
+> Phương pháp đánh giá hiện đại (họ Chaos Monkey): giết ngẫu nhiên gateway TRONG LÚC có tải,
+> đo hệ tự phục hồi. Kiểm chứng đồng thời Cải tiến 7 (self-healing) + 4 (store-and-forward).
+
 ```bash
-# (mặc định) batched — đã chạy ở KB1-B ở trên (CLOUDMERGE_MODE=batched)
-# per-row (tái hiện đường ghi cũ): kill topology cũ → submit lại với CLOUDMERGE_MODE=perrow
-ssh -i $K ec2-user@$CLOUD_IP "docker exec cloud-nimbus storm kill fog-cloud -w 5 || true"; sleep 30
-ssh -i $K ec2-user@$CLOUD_IP "cd stormsmarthome2 && CLOUDMERGE_MODE=perrow \
-  docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d cloud-topo-submit --force-recreate"
-# xác nhận: docker logs cloud-topo-submit | grep WORKLOAD  → cloudMergeMode=perrow
-# đo lại như KB1-B vào thư mục riêng:
-MODE=fog RUN_ID=1 OUT_DIR=results/remeasure/kb1b_perrow ./tools/measure_ramp.sh
-# XONG: trả lại batched (mặc định) cho mọi kịch bản khác
-ssh -i $K ec2-user@$CLOUD_IP "docker exec cloud-nimbus storm kill fog-cloud -w 5 || true"; sleep 30
-ssh -i $K ec2-user@$CLOUD_IP "cd stormsmarthome2 && docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d cloud-topo-submit --force-recreate"
+# stack multi đang chạy + đang có tải (vd đang bắn 40 nhà steady):
+CLOUD_IP=$CLOUD_IP KEY=~/.ssh/storm.pem DURATION=600 KILLS=5 ./tools/kb_chaos.sh
+# ra: results/remeasure/chaos/chaos_<ts>.log — MTTR từng lần giết + queue enqueue/drain
 ```
-→ Kết luận trung thực: "318,9% là do vòng ghi từng dòng; sau batch transaction còn «X»%."
+
+> 🤖 **PROMPT SAU KB-CHAOS:**
+> `Tôi đã chạy KB-CHAOS (log tại results/remeasure/chaos/). Hãy kiểm định và viết BAO_CAO_KB_CHAOS.md: MTTR từng lần giết gateway (kỳ vọng ≤45s nhờ healthcheck 15s×3), store-and-forward có giữ dữ liệu qua cái chết của container không (queue enqueued vs drained, completeness DB), và hệ quả với người dùng (dashboard có gián đoạn không). Đối chiếu mono: giết tiến trình Storm mono giữa tải thì mất gì? Đóng khung đây là thực hành Chaos Engineering — kiểm chứng resilience bằng thí nghiệm chủ động thay vì tin vào thiết kế.`
+
+## ENERGY — Green Computing (chạy kèm bất kỳ phiên tải ổn định nào)
+```bash
+# trong lúc hệ đang chịu tải ổn định (vd giữa 1 run KB1) — KHÔNG ảnh hưởng phép đo:
+CLOUD_IP=$CLOUD_IP KEY=~/.ssh/storm.pem DURATION=300 ./tools/energy_report.sh
+# → W trung bình mỗi tầng, kWh/tháng, kgCO2/tháng (mô hình quy đổi ghi trong script)
+```
+
+> 🤖 **PROMPT SAU ENERGY:**
+> `Tôi đã chạy energy_report (results/remeasure/energy_*.csv) trong lúc hệ fog chịu tải, và có thể chạy tương tự trên mono nếu cần đối chiếu. Hãy viết BAO_CAO_ENERGY.md: công suất/năng lượng/carbon từng tầng từ mẫu docker stats thật + mô hình quy đổi (Pi 2.7–11.6W, ~8.5W/vCPU cloud, lưới VN 0.72 kgCO2/kWh), ghép với docs/PHAN_TICH_CHI_PHI.md thành bức tranh chi phí + bền vững. Nêu rõ giới hạn mô hình quy đổi (threats to validity).`
 
 ---
 
-## CHỐT SỐ CHO BÁO CÁO
-Số chuẩn = các file `summary_fog_run*.csv` đã gộp **mean±std** bằng `agg_runs.py mean`.
-WAN lấy cột `wan_kb_per_min` (đo thật). Ảnh Grafana chỉ minh hoạ. So sánh với Mono
-dùng **cùng** `measure_ramp.sh` (xem `DO_DAC.md` repo mono).
+## 🏁 CUỐI CÙNG — Gộp thành TÀI LIỆU TỔNG HỢP FOG + SO SÁNH 2 KIẾN TRÚC
+
+> 🤖 **PROMPT TỔNG HỢP FOG** (sau khi xong mọi kịch bản trên):
+> `Tôi đã hoàn thành toàn bộ kịch bản đo hệ Fog (kb1a, kb1b, kb2, anomaly, kb-adapt, kb-chaos, energy — các báo cáo con BAO_CAO_*.md và dữ liệu trong results/remeasure/). Hãy làm đúng như đã làm với hệ mono: viết results/remeasure/BAO_CAO_TONG_HOP_FOG.md hợp nhất — bức tranh một đoạn, hạ tầng & cấu hình đã kiểm chứng, quy tắc đọc số fog, bảng số liệu chốt từng kịch bản, bảng headline được phép trích nguyên văn, danh mục bằng chứng, phụ lục threats-to-validity (mọi artifact/sự cố đã gặp và cách xử lý). Kiểm tra chéo tính nhất quán giữa các kịch bản trước khi chốt số.`
+>
+> 🤖 **PROMPT SO SÁNH CUỐI (nguyên liệu đồ án):**
+> `Bây giờ hãy ghép BAO_CAO_TONG_HOP_MONOLITHIC.md (repo stormsmarthome) với BAO_CAO_TONG_HOP_FOG.md và docs/PHAN_TICH_CHI_PHI.md thành BAO_CAO_SO_SANH_CUOI.md — tài liệu nguồn duy nhất cho đồ án: bảng so sánh từng trục (throughput/điểm gãy, độ tươi dữ liệu theo nấc, WAN, capacity 2 tầng, resilience offline+chaos, khả năng thích ứng MAPE-K, chi phí TCO + năng lượng/carbon), mỗi trục ghi rõ số hai bên + kết luận + trade-off trung thực (fog cõng 60s flush nên thua ở tải thấp; chi phí đầu tư Pi; độ phức tạp vận hành đã được bù bằng self-healing/CI). Vẽ các biểu đồ so sánh trực diện. Cuối cùng liệt kê các luận điểm chính cho slide bảo vệ kèm số dẫn chứng và nguồn file.`
+
+---
+
+## Ghi nhớ
+
+- **Ba loại độ trễ — không bao giờ trộn trong một bảng:**
+  1. `lat_*` trong summary = `bolts_execute_latency` cloud (gauge tham khảo);
+  2. **`e2e_first_write`** (`LAT_KIND=first`, `firstWrittenAt − event_ts`) = **độ trễ SO SÁNH CHÍNH** giữa 2 kiến trúc;
+  3. `e2e_last_write` (`LAT_KIND=last`) = artifact của ngữ nghĩa cumulative (row bị update liên tục) — chỉ minh hoạ, KHÔNG so hiệu năng.
+- **latency_report LUÔN chạy TRƯỚC reset_fog.sh** (reset TRUNCATE DB).
+- Trích latency theo nấc từ DB (run cuối mỗi KB, trước reset) — thay `<T0>` = `step_start` đầu tiên trong `steps_fog_runN.tsv`:
+  ```bash
+  ssh -i ~/.ssh/storm.pem ec2-user@$CLOUD_IP "docker exec cloud-mysql mysql -uuser1 -pUet123 iotdata_fog -N -B -e '
+  SELECT LEAST(4,FLOOR((event_ts/1000-<T0>)/360)) AS step, COUNT(*),
+         ROUND(AVG(updatedAt-event_ts)/1000,1), ROUND(MIN(updatedAt-event_ts)/1000,1), ROUND(MAX(updatedAt-event_ts)/1000,1)
+  FROM fog_device_data WHERE event_ts/1000>=<T0> AND sliceGap=1 GROUP BY step ORDER BY step'"
+  ```
+- Sau khi đo xong tất cả + push git: có thể TẮT cả 2 EC2 (mọi bằng chứng đã về repo).
+- Nhánh git: mono `remeasure-pipeline`, fog `sync-8-windows` — push khi đăng nhập đúng tài khoản GitHub.
