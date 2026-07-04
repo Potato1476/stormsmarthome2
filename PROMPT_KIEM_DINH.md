@@ -70,3 +70,42 @@ tốt nghiệp sẽ bị hội đồng phản biện — mọi con số sai ho�
 5. Kết: kịch bản này **chốt được chưa**, hay còn lỗ hổng gì cần đo/điều tra thêm.
 
 TUYỆT ĐỐI không thay đổi logic đo hay metric; chỉ kiểm chứng và sửa DIỄN GIẢI/SỐ TRÌNH BÀY.
+
+---
+
+# PROMPT 2 — kiểm ngay SAU MỖI RUN (bắt run lỗi sớm + so với run trước)
+
+> Dán sau khi vừa đo xong RUN thứ N (chưa reset). Thay `<KB>` = thư mục kịch bản,
+> `<N>` = số run vừa đo. Mục tiêu: run này DÙNG ĐƯỢC hay phải ĐO LẠI, và có lệch bất
+> thường so với các run trước không. Bắt lỗi tại chỗ, không đợi hết 5 run.
+
+---
+
+Đóng vai QA hoài nghi. Tôi vừa đo xong **RUN <N>** của kịch bản `<KB>`. Hãy kiểm ngay
+`results/remeasure/<KB>/` — chỉ dùng bằng chứng (ô CSV, dòng trong `ts_*.tsv`), KHÔNG suy diễn.
+Nếu chưa truy được nguyên nhân một dị thường, ghi **"CHƯA RÕ — cần xem"**, đừng bịa lý do.
+
+## A. Sanity RUN <N> (xem có đúng vật lý không)
+Đọc `summary_*_run<N>.csv` và `ts_*_run<N>.tsv`, kiểm:
+1. **fail_per_s**: fog phải = 0 mọi nấc. Khác 0 ⇒ báo ngay (quá tải bất thường / cloud lỗi).
+2. **throughput (`tup_per_s`)**: tăng ~tuyến tính theo nấc (≈ tỉ lệ cố định mỗi nhà). Gãy/lệch ⇒ nghi thiếu gateway hoặc publisher hụt.
+3. **WAN**: tăng đơn điệu theo nấc. Đứng im hoặc tụt ⇒ nghi mất kết nối/không bắn data.
+4. **Counter đơn điệu**: trong `ts_*.tsv`, các cột tup/ack/fail KHÔNG được sụt lùi (flapping) hay đứng im dài (đóng băng). Có ⇒ đánh dấu artifact.
+5. **n_samples** mỗi nấc đủ (≈ STEP_DUR/SAMPLE trừ SKIP). Thiếu nhiều ⇒ run bị gián đoạn.
+6. **Outlier cold-start**: nếu <N>=1, cẩn thận capacity/latency vọt do accumulator replay — ghi rõ nếu có.
+7. (nếu truy được DB) đếm dòng đã ghi > 0, `event_ts>0`, latency sliceGap=1 hợp lý (không âm, không hàng nghìn giây bất thường).
+
+## B. So RUN <N> với RUN <N-1> (và các run trước nếu có)
+Lập bảng cạnh nhau theo từng nấc nhà cho: `tup_per_s`, `wan_kb_per_min`, `fail_per_s`, `cap_max`.
+- **Lệch tương đối** mỗi ô = |run<N> − run<N-1>| / run<N-1>.
+- Ngưỡng nghi ngờ: `tup_per_s` hoặc `wan` lệch **> 15%** so với run trước ở cùng nấc ⇒ CỜ ĐỎ
+  (nghi: reset chưa sạch / gateway chết giữa chừng / state cũ lẫn vào / publisher khác nhịp).
+- Nếu <N>≥3: xu hướng có ổn định dần không, hay đang trôi (drift) một chiều? Trôi một chiều ⇒ nghi
+  tài nguyên máy chủ (nhiệt/throttle) hoặc rò rỉ.
+
+## C. Kết luận (bắt buộc dứt khoát)
+- **RUN <N> = DÙNG ĐƯỢC** ✅ (nêu 1-2 số chứng minh nhất quán với run trước), **hay**
+- **RUN <N> = NGHI NGỜ / ĐO LẠI** ❌ (nêu chính xác ô nào lệch bao nhiêu %, nguyên nhân nghi ngờ,
+  và việc cần làm: reset lại cho sạch / kiểm 8 gateway healthy / kiểm publisher trước khi đo lại).
+
+Chỉ nhận xét, KHÔNG sửa dữ liệu. Ngắn gọn, tập trung vào cái bất thường.
