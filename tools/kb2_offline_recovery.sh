@@ -21,12 +21,13 @@
 # ============================================================================
 set -euo pipefail
 
-CLOUD_IP="${CLOUD_IP:?Cần CLOUD_IP=<EIP fog-cloud>}"
-KEY="${KEY:?Cần KEY=~/.ssh/<key>.pem}"
-WARMUP_SEC="${WARMUP_SEC:-900}"    # 15 phút chạy bình thường trước khi outage
+CLOUD_IP="${CLOUD_IP:-52.74.153.60}"
+KEY="${KEY:-$HOME/.ssh/storm.pem}"
+WARMUP_SEC="${WARMUP_SEC:-180}"    # 3 phút chạy bình thường trước khi outage (đủ để ổn định;
+                                   # độ sâu queue lúc outage phụ thuộc chu kỳ flush × thời gian outage, KHÔNG phụ thuộc warmup)
 OUTAGE_SEC="${OUTAGE_SEC:-300}"    # 5 phút outage
-POST_SEC="${POST_SEC:-300}"        # 5 phút theo dõi sau recovery
-RECOVERY_TIMEOUT="${RECOVERY_TIMEOUT:-900}"
+POST_SEC="${POST_SEC:-120}"        # 2 phút theo dõi sau recovery (đủ để xác nhận ổn định lại)
+RECOVERY_TIMEOUT="${RECOVERY_TIMEOUT:-600}"
 PROM="${PROM:-http://localhost:9090}"
 GRAFANA="${GRAFANA:-http://localhost:3000}"
 SSH=(ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 "ec2-user@$CLOUD_IP")
@@ -34,6 +35,36 @@ OUT_DIR="${OUT_DIR:-results}"
 mkdir -p "$OUT_DIR/img"
 REPORT="$OUT_DIR/kb2_offline_$(date +%Y%m%d-%H%M%S).md"
 cd "$(dirname "$0")/.."
+
+# ── TỰ ĐỘNG bắn data (không cần terminal B, không cần Ctrl-C) ─────────────────
+# AUTO_PUBLISH=1 (mặc định): script tự khởi động send_all.sh chạy nền trong SUỐT
+# phiên rồi tự dừng khi kết thúc. AUTO_PUBLISH=0 nếu bạn muốn tự bắn ở terminal khác.
+AUTO_PUBLISH="${AUTO_PUBLISH:-1}"
+PUBLISHER_DIR="${PUBLISHER_DIR:-$HOME/iot-data-publisher}"
+PUB_SPEED="${PUB_SPEED:-10}"
+PUB_PID=""
+# Tổng thời lượng cần bắn = warmup + outage + biên phục hồi + post + đệm
+PUB_DURATION=$(( WARMUP_SEC + OUTAGE_SEC + RECOVERY_TIMEOUT + POST_SEC + 180 ))
+
+cleanup_publisher() {
+  [[ -n "$PUB_PID" ]] && kill "$PUB_PID" 2>/dev/null || true
+  # dọn mọi node publisher còn sót (an toàn, chỉ khớp đúng publisher này)
+  pkill -f "index.js.*-t iot-data" 2>/dev/null || true
+}
+trap cleanup_publisher EXIT INT TERM
+
+if [[ "$AUTO_PUBLISH" == "1" ]]; then
+  if [[ -x "$PUBLISHER_DIR/send_all.sh" ]]; then
+    echo "▶ TỰ bắn data: $PUBLISHER_DIR/send_all.sh (40 nhà × ${PUB_SPEED} msg/s, tự dừng sau ${PUB_DURATION}s)"
+    ( cd "$PUBLISHER_DIR" && BROKER_HOST=localhost SPEED="$PUB_SPEED" DURATION="$PUB_DURATION" ./send_all.sh ) \
+      >"$OUT_DIR/kb2_publisher_$(date +%H%M%S).log" 2>&1 &
+    PUB_PID=$!
+    echo "  publisher PID=$PUB_PID — script sẽ tự dừng nó khi xong."
+  else
+    echo "⚠️ Không thấy $PUBLISHER_DIR/send_all.sh — chuyển sang thủ công (hãy tự bắn data ở terminal khác)."
+    AUTO_PUBLISH=0
+  fi
+fi
 
 q() {
   curl -s --get "$PROM/api/v1/query" --data-urlencode "query=$1" \
@@ -52,13 +83,13 @@ echo ""
 echo "╔══════════════════════════════════════════════════════════════╗"
 echo "║  KB2 — Cloud Offline Recovery (Store-and-Forward test)      ║"
 echo "║                                                              ║"
-echo "║  Timeline (~30 phút):                                        ║"
-echo "║    ~15 phút  chạy bình thường (warmup)                      ║"
+echo "║  Timeline (~11 phút/run, TỰ CHẠY hết — không cần Ctrl-C):   ║"
+echo "║    ~3 phút   chạy bình thường (warmup)                      ║"
 echo "║    +5 phút   cloud-mqtt OFF (giả lập outage)                ║"
-echo "║    ~1-2 phút queue xả về 0 (recovery)                       ║"
-echo "║    +5 phút   theo dõi sau recovery                           ║"
+echo "║    ~1 phút   queue xả về 0 (recovery)                       ║"
+echo "║    +2 phút   theo dõi sau recovery                           ║"
 echo "║                                                              ║"
-echo "║  ▶▶▶ ĐẢM BẢO publisher (send_all.sh) đang chạy bên kia.    ║"
+echo "║  Publisher: TỰ khởi động & tự dừng (AUTO_PUBLISH=1).        ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 echo ""
 

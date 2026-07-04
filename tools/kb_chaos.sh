@@ -29,6 +29,26 @@ OUT_DIR="${OUT_DIR:-results/remeasure/chaos}"
 mkdir -p "$OUT_DIR"
 LOG="$OUT_DIR/chaos_$(date +%Y%m%d-%H%M%S).log"
 
+# ── TỰ bắn tải nền (không cần terminal B, không Ctrl-C) ───────────────────────
+AUTO_PUBLISH="${AUTO_PUBLISH:-1}"
+PUBLISHER_DIR="${PUBLISHER_DIR:-$HOME/iot-data-publisher}"
+PUB_SPEED="${PUB_SPEED:-10}"
+PUB_PID=""
+cleanup_publisher() {
+  [[ -n "$PUB_PID" ]] && kill "$PUB_PID" 2>/dev/null || true
+  pkill -f "index.js.*-t iot-data" 2>/dev/null || true
+}
+trap cleanup_publisher EXIT INT TERM
+if [[ "$AUTO_PUBLISH" == "1" && -x "$PUBLISHER_DIR/send_all.sh" ]]; then
+  PUB_DURATION=$(( DURATION + 120 ))   # phủ hết phiên chaos + đệm
+  echo "[chaos] ▶ TỰ bắn tải: send_all.sh (40 nhà × ${PUB_SPEED} msg/s, tự dừng sau ${PUB_DURATION}s)"
+  ( cd "$PUBLISHER_DIR" && BROKER_HOST=localhost SPEED="$PUB_SPEED" DURATION="$PUB_DURATION" ./send_all.sh ) \
+    >"$OUT_DIR/chaos_publisher_$(date +%H%M%S).log" 2>&1 &
+  PUB_PID=$!
+  echo "[chaos] publisher PID=$PUB_PID — chờ 20s cho tải ổn định trước khi giết..."
+  sleep 20
+fi
+
 q() { curl -s --get "$PROM/api/v1/query" --data-urlencode "query=$1" \
   | python3 -c "import sys,json
 try:
