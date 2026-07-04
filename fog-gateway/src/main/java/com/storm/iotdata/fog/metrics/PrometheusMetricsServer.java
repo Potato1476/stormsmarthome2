@@ -96,6 +96,14 @@ public class PrometheusMetricsServer {
         dmetric(sb, "fog_gateway_bolt_capacity", "gauge",
                 "Approximate bolt capacity (0-1 scale, based on actual avg latency)", lbl, capacity);
 
+        // Adaptive flush control loop (MAPE-K): quan sát mode + nhịp flush hiệu dụng
+        metric(sb, "fog_gateway_adaptive_mode", "gauge",
+               "Adaptive control mode: 0=NORMAL 1=DEGRADED 2=CRITICAL", lbl,
+               com.storm.iotdata.fog.AdaptiveFlushState.modeOrdinal());
+        metric(sb, "fog_gateway_flush_interval_effective_sec", "gauge",
+               "Effective flush interval after adaptive multiplier", lbl,
+               com.storm.iotdata.fog.AdaptiveFlushState.effectiveIntervalSec());
+
         return sb.toString();
     }
 

@@ -427,8 +427,9 @@ bày chi tiết trong \Cref{ch:thietke} và kiểm chứng bằng số liệu th
 fan-out, nén GZIP theo lô, cơ chế Store-and-Forward chống mất dữ liệu, phát hiện
 bất thường bằng EWMA z-score, định tuyến cảnh báo Slack theo từng nhà, lớp vận hành
 tin cậy kiểu DevOps/AIOps (tự phục hồi, cảnh báo hạ tầng, CI/CD), ghi idempotent bằng
-\code{REPLACE INTO}, đơn giản hoá topology Cloud, và daemon Energy Optimizer tối ưu
-năng lượng tầng biên.
+\code{REPLACE INTO}, đơn giản hoá topology Cloud, daemon Energy Optimizer tối ưu
+năng lượng tầng biên, và vòng điều khiển tự thích ứng MAPE-K cho phép hệ suy giảm
+có kiểm soát thay vì sụp đổ khi quá tải.
 
 \section{Cấu trúc đồ án}
 
@@ -1030,6 +1031,7 @@ tắt trước toàn bộ; các tiểu mục sau phân tích chi tiết.
 8  & REPLACE INTO & INSERT $\to$ rủi ro trùng khi retry & \code{REPLACE INTO} + composite PK & \textbf{0} dòng trùng \\
 9  & Cloud topology & 4 bolt + 8 window streams & 1 bolt (Bolt\_cloudMerge) & Cloud capacity \textbf{0\%} tại h40 \\
 10 & Energy Optimizer & Idle JVM tiêu 2--5\% CPU & Daemon \code{docker pause} GW idle \textgreater 15s, unpause \textless 50ms & CPU idle \textbf{0\%} \\
+11 & Vòng MAPE-K & Fog tĩnh ``mù'' sức khoẻ cloud & fog-controller đọc Prometheus $\to$ phát mode $\to$ gateway giãn flush $\times$1/2/4 & Suy giảm có kiểm soát, 0 mất dữ liệu \\
 \bottomrule
 \end{longtable}
 \renewcommand{\arraystretch}{1.0}
@@ -1473,6 +1475,44 @@ biệt hiệu quả ở giai đoạn tải thấp --- ví dụ nấc h10 chỉ c
 sáu gateway còn lại được pause --- tiết kiệm 12--30\% CPU máy chủ
 (\Cref{fig:energy}). Vì chỉ có ý nghĩa khi tồn tại nhiều gateway, cải tiến này chỉ
 áp dụng cho cấu hình 8 gateway.
+
+
+\subsection{Cải tiến 11 --- Vòng điều khiển tự thích ứng MAPE-K (suy giảm có kiểm soát)}
+
+\textbf{Vấn đề gốc.} Thực nghiệm trên hệ Monolithic cho thấy khi vượt trần năng
+lực, hệ không suy giảm từ từ mà \textit{gãy}: tuple bị loại bỏ hàng loạt, độ tươi
+dữ liệu rơi xuống hàng chục phút, và không có cơ chế nào tự điều tiết. Kiến trúc
+Fog tĩnh tốt hơn nhưng vẫn \textit{mù}: gateway luôn đẩy batch mỗi 60 giây bất kể
+cloud đang khoẻ hay đang ngộp.
+
+\textbf{Cơ chế Fog.} Đồ án bổ sung một vòng điều khiển tự thích ứng theo mô hình
+\textbf{MAPE-K} (Monitor--Analyze--Plan--Execute over shared Knowledge) của điện
+toán tự trị: (i)~\textit{Monitor/Analyze/Plan}: dịch vụ \code{fog-controller}
+(chạy cạnh Prometheus, ngoài data path) định kỳ đọc hai tín hiệu sức khoẻ cloud
+--- tốc độ tuple fail và capacity của bolt nghẽn nhất, ngưỡng lấy từ chính số đo
+thực nghiệm --- rồi quyết định một trong ba chế độ bằng máy trạng thái có trễ
+(leo thang sau 2 nhịp vi phạm, hạ thang từng bậc sau 8 nhịp ổn định để tránh
+dao động); (ii)~\textit{Execute}: chế độ được phát (retained) lên topic MQTT
+\code{fog-control}; \code{Spout\_trigger} của mỗi gateway nhận và giãn nhịp flush
+$\times1$/$\times2$/$\times4$ (60s $\to$ 120s $\to$ 240s). Nhờ ngữ nghĩa tích luỹ
+\emph{(count, sum)} của accumulator, việc giãn nhịp \textbf{không làm mất dữ liệu}
+--- chỉ đánh đổi độ tươi lấy sự sống còn của cloud, và tự trả lại độ tươi khi
+cloud hồi phục.
+
+\textbf{Vì sao đây là khác biệt kiến trúc.} Monolithic không thể có cơ chế tương
+đương: nguồn phát (cảm biến) không điều khiển được, còn mọi tầng xử lý đã nằm
+chung trên chính tài nguyên bị ngộp. Fog có một tầng đệm thông minh giữa cảm biến
+và cloud --- nơi duy nhất có thể thực thi quyết định điều tiết mà không vứt bỏ
+dữ liệu. Fail-safe được thiết kế tường minh: controller chết thì gateway giữ chế
+độ cuối và hệ hoạt động như fog tĩnh; toàn bộ tính năng nằm sau cờ
+\code{ADAPTIVE\_FLUSH\_ENABLED} (mặc định tắt) nên các phép đo so sánh chuẩn
+không bị ảnh hưởng.
+
+\textbf{Tác động kỳ vọng (kịch bản KB-ADAPT).} Dưới tải đột biến vượt trần cloud:
+fog tĩnh sẽ thấy fail tăng ở tầng cloud; fog thích ứng giãn nhịp flush khiến tải
+đỉnh tại cloud giảm ~50--75\%, fail về $\approx$0, đổi lại độ tươi tạm thời giảm
+từ ~60s xuống 120--240s --- một thoả hiệp \textit{đo được, có chủ đích và tự đảo
+ngược}, tương phản trực diện với cách sụp đổ không kiểm soát của Monolithic.
 
 \section{Sơ đồ triển khai phân tầng}
 

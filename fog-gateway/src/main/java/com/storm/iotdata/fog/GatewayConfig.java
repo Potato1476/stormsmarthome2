@@ -26,6 +26,10 @@ public class GatewayConfig implements Serializable {
     private final String topologyName;
     private final String queueDir;
 
+    // ── Adaptive flush control loop (MAPE-K) — mặc định TẮT để giữ parity đo đạc ──
+    private final boolean adaptiveEnabled;
+    private final String controlTopic;
+
     // ── Multi-channel alerting (Slack) + edge anomaly detection ──────────────
     private final boolean alertEnabled;
     private final String slackWebhookUrl;     // admin/default channel (catch-all fallback)
@@ -50,6 +54,9 @@ public class GatewayConfig implements Serializable {
         metricsPort    = Integer.parseInt(env("METRICS_PORT", "9091"));
         topologyName   = env("TOPOLOGY_NAME", "fog-gateway-" + gatewayId);
         queueDir       = env("QUEUE_DIR", "/var/fog-queue");
+
+        adaptiveEnabled = Boolean.parseBoolean(env("ADAPTIVE_FLUSH_ENABLED", "false"));
+        controlTopic    = env("CONTROL_TOPIC", "fog-control");
 
         slackWebhookUrl   = env("SLACK_WEBHOOK_URL", "");
         alertRoutesFile   = env("ALERT_ROUTES_FILE", "/config/alert-routes.json");
@@ -95,6 +102,9 @@ public class GatewayConfig implements Serializable {
     /** MQTT topic for publishing aggregated results to Cloud. */
     public String getAggTopic()         { return "fog/agg/" + gatewayId; }
 
+    public boolean isAdaptiveEnabled()     { return adaptiveEnabled; }
+    public String getControlTopic()        { return controlTopic; }
+
     public boolean isAlertEnabled()        { return alertEnabled; }
     public String getSlackWebhookUrl()     { return slackWebhookUrl; }
     public String getAlertRoutesFile()     { return alertRoutesFile; }
@@ -113,6 +123,7 @@ public class GatewayConfig implements Serializable {
              + " cloud=" + getCloudMqttUrl()
              + " flush=" + flushIntervalSec + "s"
              + " windows=" + windowList
+             + " adaptive=" + (adaptiveEnabled ? "ON(topic=" + controlTopic + ")" : "OFF")
              + " alerts=" + (alertEnabled ? "ON(ceiling=" + alertHardCeilingW + "W,z=" + alertZThreshold + ")" : "OFF");
     }
 }

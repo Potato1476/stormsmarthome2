@@ -59,6 +59,10 @@ x-gateway-base: &gateway-base
     MQTT_DATA_TOPIC: iot-data
     GATEWAY_WINDOWS: ${GATEWAY_WINDOWS:-1,5,10,15,20,30}
     FLUSH_INTERVAL_SEC: ${FLUSH_INTERVAL_SEC:-60}
+    # Vòng điều khiển MAPE-K (Cải tiến 11) — mặc định TẮT để giữ parity đo đạc.
+    # Demo: ADAPTIVE_FLUSH_ENABLED=true + docker compose --profile adaptive up -d
+    ADAPTIVE_FLUSH_ENABLED: ${ADAPTIVE_FLUSH_ENABLED:-false}
+    CONTROL_TOPIC: ${CONTROL_TOPIC:-fog-control}
     METRICS_PORT: "9091"
     JAVA_OPTS: ${JAVA_OPTS:--Xmx384m -XX:+UseSerialGC -Djava.awt.headless=true}
     QUEUE_DIR: /var/fog-queue
@@ -229,6 +233,25 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
+    restart: unless-stopped
+
+  # ── FOG-CONTROLLER: não M-A-P của vòng MAPE-K (Cải tiến 11) ──────────────────
+  # Poll Prometheus local → quyết định NORMAL/DEGRADED/CRITICAL (hysteresis) →
+  # publish retained lên fog-control @ cloud MQTT → gateway giãn nhịp flush.
+  # KHÔNG nằm trong data path; chỉ chạy khi bật profile "adaptive".
+  fog-controller:
+    build: ./fog-monitoring/controller
+    container_name: fog-controller
+    profiles: ["adaptive"]
+    networks:
+      - fog_net
+    environment:
+      PROM_URL: http://fog-prometheus:9090
+      CLOUD_MQTT_HOST: ${CLOUD_PUBLIC_IP:?Phai dat CLOUD_PUBLIC_IP trong .env.gateway}
+      CLOUD_MQTT_PORT: ${CLOUD_MQTT_PORT:-1883}
+      CONTROL_TOPIC: ${CONTROL_TOPIC:-fog-control}
+    depends_on:
+      - fog-prometheus
     restart: unless-stopped
 
   fog-grafana:

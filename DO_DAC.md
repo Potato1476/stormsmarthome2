@@ -135,6 +135,25 @@ python3 tools/anomaly_score.py results/remeasure/anomaly_gt.json results/remeasu
 ```
 → precision / recall / F1 / FPR / độ trễ phát hiện.
 
+## KB-ADAPT — Demo vòng điều khiển tự thích ứng MAPE-K (Cải tiến 11)
+
+> Chạy SAU khi đo xong các kịch bản chuẩn (KB1/KB2 đều đo với adaptive TẮT — parity).
+> Mục tiêu: chứng minh "suy giảm có kiểm soát" — tương phản với cách mono sụp đổ.
+
+1. Bật stack với adaptive: trong `.env.gateway` đặt `ADAPTIVE_FLUSH_ENABLED=true`, rồi:
+   ```bash
+   docker compose -f docker-compose.gateway.yml --env-file .env.gateway --profile multi --profile adaptive up -d
+   docker logs -f fog-controller   # xem vòng M-A-P: vote=... → mode=...
+   ```
+2. Bắn tải vượt trần (vd HOUSES="40 80" hoặc SPEED cao) và quan sát:
+   - Grafana/Prometheus: `fog_gateway_adaptive_mode` (0/1/2) và
+     `fog_gateway_flush_interval_effective_sec` (60→120→240) chuyển bậc;
+   - `sum(rate(topology_stats_failed[2m]))` phía cloud hạ về ~0 sau khi giãn nhịp;
+   - hạ tải → controller hạ thang từng bậc sau ~2 phút ổn định → flush về 60s.
+3. Số cho đồ án: so fail/s + độ tươi (e2e DB) giữa 2 lần chạy cùng tải: adaptive OFF vs ON.
+4. Tắt demo: bỏ `ADAPTIVE_FLUSH_ENABLED`, `docker compose ... up -d` lại (controller thuộc
+   profile `adaptive` nên không chạy nếu không gọi profile đó).
+
 ## Độ trễ — ĐO TÁCH BẠCH 3 LOẠI (B6, prompt §2.2)
 Ba đại lượng KHÁC bản chất — **không bao giờ trộn** trong một bảng:
 > ⚠️ Topology (cả mono lẫn fog) phát tuple **unanchored** ⇒ `storm_complete_latency` acker-based = 0.

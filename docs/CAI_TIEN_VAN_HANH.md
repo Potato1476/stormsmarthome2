@@ -69,5 +69,6 @@ giữ nguyên tính công bằng khi so sánh với Monolithic.
   khi model drift; retrain định kỳ tại cloud, đẩy hệ số xuống gateway qua MQTT topic cấu hình.
 - **OTA update đội gateway**: rolling restart 8 gateway theo lô kèm healthcheck gate — nâng cấp
   phần mềm biên không downtime.
-- **Autoscaling cloud theo cảnh báo**: `CloudTupleFailures` bắn webhook → scale up EC2 (hoặc
-  hạ tải bằng backpressure) — vòng AIOps khép kín.
+- ~~Autoscaling/điều tiết theo cảnh báo~~ → **ĐÃ HIỆN THỰC (Cải tiến 11)**: vòng điều khiển
+  MAPE-K khép kín — `fog-controller` đọc Prometheus, phát mode qua MQTT `fog-control`,
+  gateway giãn nhịp flush ×1/×2/×4. Xem THESIS.tex Cải tiến 11 + DO_DAC mục KB-ADAPT.
