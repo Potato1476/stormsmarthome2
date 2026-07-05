@@ -49,8 +49,14 @@ không được bịa.** Ưu tiên trung thực hơn "đẹp".
 - CSV thô: `results/remeasure/{ramp,split_sweep,steady}/summary_mono_run*.csv` (chỉ để cross-check).
 - Ảnh Grafana: `results/remeasure/*/img/{ramp,steady}_run3_*.png`.
 
-**Fog (`~/stormsmarthome2/`):**
-- `results/remeasure/kb1_summary/BAO_CAO_KB1_TONG_HOP.md` — **tổng hợp KB1 + so sánh 3 hệ + gốc rễ mono sập** (nguồn chính so sánh).
+**Fog (`~/stormsmarthome2/`) — nguồn TỔNG HỢP CUỐI (ưu tiên cao nhất):**
+- `results/remeasure/BAO_CAO_SO_SANH_CUOI.md` — **bảng so sánh 3 hệ + luận điểm cho slide** (nguồn chốt cho Ch.6).
+- `results/remeasure/BAO_CAO_TONG_HOP_FOG.md` — tổng hợp toàn bộ fog.
+- `results/remeasure/BAO_CAO_ENERGY.md` + `energy_*.csv` — năng lượng/carbon.
+- `results/remeasure/chaos/BAO_CAO_KB_CHAOS.md` — Chaos Engineering (self-healing MTTR).
+
+**Fog — báo cáo từng kịch bản:**
+- `results/remeasure/kb1_summary/BAO_CAO_KB1_TONG_HOP.md` — **tổng hợp KB1 + so sánh 3 hệ + gốc rễ mono sập**.
 - `results/remeasure/kb1a/BAO_CAO_KB1A_FOG.md` + `img/analysis_*.png` + `kb1a_run3_*.png` (Grafana).
 - `results/remeasure/kb1b/BAO_CAO_KB1B_FOG.md` + `img/` (trần biên).
 - `results/remeasure/kb2a/BAO_CAO_KB2_FOG.md` (offline recovery) + `kb2a_run*/kb2_offline_*.md` (số thô).
@@ -95,9 +101,11 @@ không được bịa.** Ưu tiên trung thực hơn "đẹp".
 ## 5. CÁC KẾT QUẢ PHẢI TRÌNH BÀY TRUNG THỰC (không tô hồng — đây là điểm cộng học thuật)
 
 1. **Tải thực = property==1 (~250 msg/s @40 nhà)**, không phải 400 danh nghĩa. Ghi rõ mọi chỗ nói "%".
-2. **Trần biên 1-GW** (KB1-B): 40 nhà = ~1.1% CPU biên → "dư địa rất lớn". Con số ngoại suy ~20.000 msg/s
-   là **cận trên CPU lý thuyết**; giới hạn thật là RAM(JVM 384MB)/MQTT/phần-cứng-Pi-thật (đo trên CPU Mac).
-   **KHÔNG viết "4.000 nhà" như sự thật.**
+2. **Trần biên 1-GW** (KB1-B): 40 nhà = ~1.1% CPU biên → "dư địa rất lớn". Container gateway ĐÃ giới hạn
+   **1 vCPU / 1 GB** (compose `deploy.limits.cpus:1.0`, xác nhận `docker inspect`, có từ 17/06 nên KB1-B
+   đo ĐÚNG dưới giới hạn này — spec giống Pi 3 về số lõi & RAM). NHƯNG 1 vCPU là **lõi x86 Mac nhanh hơn
+   lõi ARM Pi thật**, nên trần vẫn hơi lạc quan so với Pi thật. Con số ngoại suy ~20.000 msg/s là **cận trên
+   CPU lý thuyết**; giới hạn thật là RAM (JVM 384MB trong container 1GB) / MQTT. **KHÔNG viết "4.000 nhà" như sự thật.**
 3. **KB1-B chỉ 4 run** (thiếu run5; run1 đo lại). Nêu rõ trong "threats to validity".
 4. **Anomaly** (z=3.0): recall 0.80 nhưng **precision 0.17** (bão báo giả) + cooldown nuốt spike thật.
    Trình bày như **nghiên cứu độ nhạy tham số** (cần z≈5), KHÔNG như thành công.
@@ -142,32 +150,34 @@ uplink 4G −13×. Cả 2 EC2 cùng 2 vCPU/8GB.
 - **CÁCH TRẢ LỜI BẮT BUỘC:** KHÔNG tuyên bố "so sánh cùng phần cứng". Định khung lại là **so sánh
   cùng BÀI TOÁN với hai CHIẾN LƯỢC MỞ RỘNG khác nhau**: mono scale-UP (thuê cloud to hơn) vs fog
   scale-OUT (thêm thiết bị biên rẻ). Trục so sánh công bằng là **CHI PHÍ và HIỆU QUẢ/CHI PHÍ**, không
-  phải số lõi. Dựa vào `docs/PHAN_TICH_CHI_PHI.md`: mono muốn chịu tải phải lên c5.2xlarge ($286/mo)
-  còn fog giữ cloud rẻ + 8 Pi ($112 mỗi cái, một lần) → fog rẻ hơn 63% TCO. **Nói thẳng fog dùng nhiều
-  phần cứng hơn NHƯNG rẻ hơn và đó chính là luận điểm.** Phải có 1 tiểu mục riêng "Về tính công bằng
-  của phép so sánh".
+  phải số lõi. Dựa vào `docs/PHAN_TICH_CHI_PHI.md`.
+- **TRẠNG THÁI:** `BAO_CAO_SO_SANH_CUOI.md` đã định khung chi phí (CapEx/OpEx, scale-out vs scale-up) —
+  ĐÚNG hướng. NHƯNG còn THIẾU **một câu tuyên bố THẲNG**: *"Fog dùng nhiều phần cứng hơn mono (cùng cloud
+  + 8 gateway); đây KHÔNG phải so cùng phần cứng mà so cùng bài toán, trục công bằng là chi phí."* → Đồ án
+  PHẢI có tiểu mục riêng "Về tính công bằng của phép so sánh" với câu này ở đầu, rồi mới tới TCO.
 
-## 🔴 LỖ HỔNG 2 (CHÍ MẠNG) — Bất đối xứng đo latency: Mono LAST-write vs Fog FIRST-write
-- Đã kiểm code: `device_data.reg_date TIMESTAMP ... ON UPDATE CURRENT_TIMESTAMP` (`DB_store.java:101`) ⇒
-  **mono reg_date = thời điểm ghi CUỐI CÙNG** của slice. Fog `firstWrittenAt` = thời điểm ghi **ĐẦU TIÊN**
-  (`FogDB_store.java`, dùng INSERT..ON DUPLICATE KEY UPDATE để giữ first).
-- Với cửa sổ 1 phút, mỗi slice bị cập nhật liên tục → mono-last trễ hơn mono-first tới ~60s. So mono-LAST
-  với fog-FIRST là **BẤT ĐỐI XỨNG, thiên vị fog** (latency fog bị hạ thấp giả).
-- **CÁCH XỬ LÝ BẮT BUỘC (chọn 1, ghi rõ):**
-  (a) Đo lại latency fog theo `updatedAt` (LAST-write, `LAT_KIND=last`) để so **last-vs-last** đối xứng; HOẶC
-  (b) Nếu giữ số hiện tại, phải CÔNG KHAI bất đối xứng này và nêu: kết luận tải CAO vẫn vững (mono 779s so
-      với fog kể cả +60s vẫn ~78s → vẫn hơn ~10×), NHƯNG so sánh tải THẤP (mono 48s vs fog 18s) bị ảnh
-      hưởng — có thể fog-last ≈ mono ở tải thấp. **KHÔNG được ỉm.**
+## ✅ LỖ HỔNG 2 (ĐÃ BỊT — dùng số này) — Bất đối xứng latency đã sửa bằng đo last-write
+- Gốc: mono `reg_date ... ON UPDATE CURRENT_TIMESTAMP` = ghi CUỐI; fog `firstWrittenAt` = ghi ĐẦU → bất
+  đối xứng thiên vị fog. **ĐÃ đo lại fog theo last-write** (`latency_fog_last_verify_*.csv`).
+- **DÙNG SỐ ĐỐI XỨNG (last-vs-last):** Mono 779s vs **Fog ~92.5s** ở tải đỉnh → **Fog nhanh hơn ~8.4×**
+  (KHÔNG dùng 42× của first-write — đó là số thiên vị). Tải thấp: Mono 48s **nhanh hơn** Fog ~82.5s (fog cõng
+  flush 60s) — **trade-off trung thực, phải ghi rõ**. Có thể trình bày kèm số first-write [~22.5s] làm tham
+  chiếu phụ, NHƯNG headline là last-write.
+- ⚠️ Nhắc: số last-write nên lấy theo **sliceGap=1** (bản verify hiện dùng ALL-windows, p95 bị cửa sổ lớn
+  kéo lên 330s). Khi viết, ghi rõ metric = sliceGap=1 last-write.
 
 ## 🟠 LỖ HỔNG 3 — Throughput mono là ước lượng, không đo trực tiếp
 - Mono không có metric msg/s trực tiếp (chỉ topology_emitted có fan-out ~37.5). Throughput mono đã hiệu
   chỉnh về cùng gốc fog (neo 64.6 tại 10 nhà). **Bằng chứng nghẽn CHÍNH phải là `fail_per_s` và latency
   (đo trực tiếp), không phải con số throughput.** Trình bày throughput mono kèm nhãn "ước lượng".
 
-## 🟠 LỖ HỔNG 4 — Tải thực bị giới hạn bởi máy test, không phải deployment thật
+## 🟠 LỖ HỔNG 4 — Tải thực bị giới hạn bởi máy test + lõi x86 nhanh hơn Pi
 - ~250 msg/s (không phải 400 danh nghĩa) một phần vì 40 tiến trình publisher + 8 JVM gateway + broker
   chạy chung 1 MacBook → CPU phía phát bị nghẽn. Nêu rõ: thí nghiệm chạy trên 1 máy, tải là "tải mà bộ
-  phát thực giao được", không phải tải lý thuyết. Trần biên 1-GW đo trên CPU Mac, không phải Pi thật.
+  phát thực giao được", không phải tải lý thuyết.
+- **ĐÍNH CHÍNH:** gateway container ĐÃ giới hạn 1 vCPU/1GB (Pi-3 về lõi & RAM) — không phải "full Mac CPU".
+  Nhưng 1 vCPU đó là lõi **x86 nhanh hơn lõi ARM Pi thật** → trần biên vẫn hơi lạc quan; cần đo trên Pi thật
+  để chốt tuyệt đối. (Đây là lý do trần "hàng nghìn nhà" chỉ là ước lượng, không phải sự thật.)
 
 ## 🟠 LỖ HỔNG 5 — Cỡ mẫu không đồng đều
 - RAMP/STEADY mono, KB1-A fog: 5 run (mean±std). **KB1-B fog: 4 run** (thiếu run5). **Quét Parallelism:
@@ -180,10 +190,13 @@ uplink 4G −13×. Cả 2 EC2 cùng 2 vCPU/8GB.
   MAPE-K (KB-ADAPT, chỉ đo cơ chế), self-healing (KB-CHAOS nếu chạy); còn Energy Optimizer, forecast
   parity, GZIP batch... nếu chưa đo riêng thì ghi "hiện thực, chưa đánh giá định lượng độc lập".
 
-## 🟡 LỖ HỔNG 7 — Kết quả yếu đã biết (nhắc lại để chắc chắn đưa vào)
+## 🟡 LỖ HỔNG 7 — Kết quả yếu đã biết + overclaim cần sửa
 - Anomaly z=3.0: precision 0.17 (trình bày như parameter-sensitivity, đề xuất z≈5).
 - MAPE-K: trigger tự động không tái lập (metrics fog-cloud ~0) → cơ chế defense-in-depth, ít kích hoạt.
 - KB1-B trần biên: con số "nghìn nhà" chỉ là cận trên CPU lý thuyết.
+- **SỬA overclaim:** `BAO_CAO_TONG_HOP_FOG.md` viết đĩa queue "chịu **5 năm** outage" — đây là ngoại suy quá
+  đà. Dùng đúng lời báo cáo gốc KB2: "~90 KB/gateway sau 30' là **SUY RA** (không đo cỡ file); 30' chưa
+  chạm trần đĩa; ngoại suy 'nhiều tuần' là lý thuyết chưa kiểm." KHÔNG viết "5 năm".
 
 ## 🟡 LỖ HỔNG 8 — Phụ thuộc & tái lập
 - Phân tích xây trên exporter mr4x2 v1.2.2 **tráo tên metric** — đã kiểm chứng bằng công thức
