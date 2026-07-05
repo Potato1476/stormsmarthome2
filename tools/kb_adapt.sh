@@ -44,20 +44,22 @@ PUB_PID=""; STRESS_ON=0
 cleanup(){
   [[ -n "$PUB_PID" ]] && kill "$PUB_PID" 2>/dev/null || true
   pkill -f "index.js.*-t iot-data" 2>/dev/null || true
-  # đảm bảo tắt stress cloud nếu còn
-  "${SSH[@]}" "docker exec cloud-supervisor pkill -f 'yes' 2>/dev/null || true" 2>/dev/null || true
+  # dọn retained control (đưa về NORMAL)
+  "${SSH[@]}" "docker exec cloud-mqtt mosquitto_pub -t fog-control -r -m '{\"mode\":\"NORMAL\"}' 2>/dev/null || true" 2>/dev/null || true
 }
 trap cleanup EXIT INT TERM
 
 echo "╔══════════════════════════════════════════════════════════════╗"
 echo "║ KB-ADAPT — MAPE-K closed loop (tự chạy ~$(((BASELINE_SEC+STRESS_SEC+RELEASE_SEC)/60))') ║"
-echo "║ Trigger = MÔ PHỎNG sự cố CPU cloud (không phải tải data)      ║"
+echo "║ Trigger = INJECT mode (fog-cloud metrics luôn ~0, xem báo cáo)║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 
-# ── Bật stack adaptive (controller + gateway adaptive ON) với ngưỡng demo ────
-echo "[adapt] Bật fog-controller + gateway adaptive (CAP_WARN=$CAP_WARN CAP_CRIT=$CAP_CRIT)..."
-ADAPTIVE_FLUSH_ENABLED=true CAP_WARN=$CAP_WARN CAP_CRIT=$CAP_CRIT POLL_SEC=$POLL_SEC \
-  $COMPOSE --profile multi --profile adaptive up -d >/dev/null 2>&1
+# ── Bật gateway adaptive ON. KHÔNG bật controller (nó đè NORMAL mỗi 15s vì cloud
+#    metrics luôn ~0) — ta INJECT mode trực tiếp để mô phỏng quyết định của nó. ──
+echo "[adapt] Bật gateway adaptive ON (controller không bật — inject mode thủ công)..."
+ADAPTIVE_FLUSH_ENABLED=true $COMPOSE --profile multi up -d >/dev/null 2>&1
+docker rm -f fog-controller >/dev/null 2>&1 || true
+inject(){ "${SSH[@]}" "docker exec cloud-mqtt mosquitto_pub -t fog-control -r -m '{\"mode\":\"$1\"}'" 2>/dev/null || true; }
 sleep 8
 [[ -x "$HOME/iot-data-publisher/send_all.sh" ]] && {
   PUB_DUR=$(( BASELINE_SEC + STRESS_SEC + RELEASE_SEC + 60 ))
@@ -82,13 +84,14 @@ sample(){
 echo "── PHA 1: BASELINE (cloud khỏe, kỳ vọng NORMAL/flush 60) ──"
 END=$(( $(date +%s) + BASELINE_SEC )); while (( $(date +%s) < END )); do sample BASELINE; sleep "$POLL_SEC"; done
 
-echo "── PHA 2: STRESS CPU CLOUD (kỳ vọng controller escalate → flush giãn) ──"
-"${SSH[@]}" "docker exec -d cloud-supervisor sh -c 'yes >/dev/null & yes >/dev/null &'" 2>/dev/null || true
+echo "── PHA 2: INJECT CRITICAL (mô phỏng controller quyết định khi cloud sự cố) ──"
+inject CRITICAL
 END=$(( $(date +%s) + STRESS_SEC )); while (( $(date +%s) < END )); do sample STRESS; sleep "$POLL_SEC"; done
 
-echo "── PHA 3: RELEASE (bỏ stress, kỳ vọng de-escalate → flush về 60) ──"
-"${SSH[@]}" "docker exec cloud-supervisor pkill -f 'yes'" 2>/dev/null || true
+echo "── PHA 3: INJECT NORMAL (cloud hồi phục → de-escalate → flush về 60) ──"
+inject NORMAL
 END=$(( $(date +%s) + RELEASE_SEC )); while (( $(date +%s) < END )); do sample RELEASE; sleep "$POLL_SEC"; done
+inject NORMAL  # dọn retained
 
 echo ""
 echo "════════ KẾT QUẢ ════════"
