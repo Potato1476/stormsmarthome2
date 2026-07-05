@@ -250,6 +250,12 @@ services:
       CLOUD_MQTT_HOST: ${CLOUD_PUBLIC_IP:?Phai dat CLOUD_PUBLIC_IP trong .env.gateway}
       CLOUD_MQTT_PORT: ${CLOUD_MQTT_PORT:-1883}
       CONTROL_TOPIC: ${CONTROL_TOPIC:-fog-control}
+      # Ngưỡng trigger — nới được cho demo KB-ADAPT (mặc định = production)
+      FAIL_WARN: ${FAIL_WARN:-5}
+      FAIL_CRIT: ${FAIL_CRIT:-50}
+      CAP_WARN: ${CAP_WARN:-0.60}
+      CAP_CRIT: ${CAP_CRIT:-0.85}
+      POLL_SEC: ${POLL_SEC:-15}
     depends_on:
       - fog-prometheus
     restart: unless-stopped
