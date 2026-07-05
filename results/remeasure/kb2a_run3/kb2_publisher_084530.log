@@ -1,0 +1,4 @@
+[send_all] Broker=localhost:1883 | Topic=iot-data | nhà 0..39 (40 nhà) × 10 = ~400 msg/s tổng
+[send_all] Sẽ tự dừng sau 1380s (= 23 phút).
+[send_all] Đã khởi động 40 publisher. (log ở ./logs/)
+[send_all] Hoàn tất.
