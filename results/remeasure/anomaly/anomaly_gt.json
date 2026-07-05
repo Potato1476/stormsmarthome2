@@ -1,0 +1,146 @@
+{
+  "start": 1783224419,
+  "end": 1783225019,
+  "spikes": [
+    {
+      "ts": 1783224510,
+      "houseId": 1,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224594,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224635,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 1,
+      "value": 720
+    },
+    {
+      "ts": 1783224663,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 2,
+      "value": 720
+    },
+    {
+      "ts": 1783224664,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 1,
+      "value": 720
+    },
+    {
+      "ts": 1783224685,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 1,
+      "value": 720
+    },
+    {
+      "ts": 1783224687,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 1,
+      "value": 720
+    },
+    {
+      "ts": 1783224730,
+      "houseId": 1,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224764,
+      "houseId": 1,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224775,
+      "houseId": 1,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224821,
+      "houseId": 1,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224830,
+      "houseId": 0,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224869,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 2,
+      "value": 720
+    },
+    {
+      "ts": 1783224884,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224894,
+      "houseId": 0,
+      "householdId": 0,
+      "plugId": 1,
+      "value": 720
+    },
+    {
+      "ts": 1783224903,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 2,
+      "value": 720
+    },
+    {
+      "ts": 1783224950,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224953,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    },
+    {
+      "ts": 1783224963,
+      "houseId": 2,
+      "householdId": 0,
+      "plugId": 1,
+      "value": 720
+    },
+    {
+      "ts": 1783224994,
+      "houseId": 1,
+      "householdId": 0,
+      "plugId": 0,
+      "value": 720
+    }
+  ]
+}
