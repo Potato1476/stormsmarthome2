@@ -362,23 +362,11 @@ OUTAGE_SEC=1800 OUT_DIR=results/remeasure/kb2a_long CLOUD_IP=52.74.153.60 KEY=~/
 > 💡 Sau mỗi run có thể dán **PROMPT 2** (kiểm run vừa đo) — xem `PROMPT_KIEM_DINH.md`.
 > Muốn tự bắn data thủ công (không dùng auto): thêm `AUTO_PUBLISH=0` và chạy publisher ở terminal riêng.
 
----
-
-## KB2-B — Offline Recovery 1 GATEWAY (3 Run + 1 Outage Dài)
-
-Chuyển sang môi trường 1 Gateway, rồi chạy 4 lệnh (cùng dạng KB2-A, đổi `kb2a`→`kb2b`):
-```bash
-cd ~/stormsmarthome2
-docker compose -f docker-compose.gateway.yml --env-file .env.gateway --profile multi down
-docker compose -f docker-compose.gateway.yml --env-file .env.gateway --profile single up -d
-```
-```bash
-OUTAGE_SEC=300  OUT_DIR=results/remeasure/kb2b_run1 CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem ./tools/kb2_offline_recovery.sh
-OUTAGE_SEC=300  OUT_DIR=results/remeasure/kb2b_run2 CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem ./tools/kb2_offline_recovery.sh
-OUTAGE_SEC=300  OUT_DIR=results/remeasure/kb2b_run3 CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem ./tools/kb2_offline_recovery.sh
-OUTAGE_SEC=1800 OUT_DIR=results/remeasure/kb2b_long CLOUD_IP=52.74.153.60 KEY=~/.ssh/storm.pem ./tools/kb2_offline_recovery.sh
-```
-*(3 lệnh 5-phút có thể dán liền một lần — chúng chạy tuần tự tự động.)*
+> ℹ️ **KB2 chỉ đo trên 8-GW — KHÔNG cần đo 1-GW.** Store-and-forward là CÙNG một đoạn code
+> (`Bolt_ingest.java` publishOrQueue/drainQueue) bất kể số gateway; mục tiêu KB2 chỉ là *chứng
+> minh cơ chế hoạt động* (queue tăng khi mất mạng → xả sạch khi nối lại → 0 mất dữ liệu), nên
+> đo 1 lần trên 8-GW là đủ. Khác biệt 8-GW vs 1-GW về store-and-forward (rải queue trên 8 đĩa
+> vs dồn 1 đĩa) đã nêu bằng lập luận trong `kb1_summary/BAO_CAO_KB1_TONG_HOP.md §2d`.
 
 ---
 
@@ -512,7 +500,7 @@ Dưới đây là các câu lệnh dán trực tiếp vào chat AI để tự đ
 > **Prompt:** `Tôi đã đo xong 5 run KB1-B (fog, 1 gateway gánh cả 40 nhà) tại results/remeasure/kb1b/. Kiểm định như KB1-A, rồi viết BAO_CAO_KB1B_FOG.md tập trung trả lời: một thiết bị biên đơn lẻ (mô phỏng Pi) chịu được bao nhiêu msg/s trước khi gwcap bão hoà? So sánh kb1a vs kb1b (8 GW vs 1 GW) để chỉ ra scale-out biên hoạt động thế nào, và so với mono (sập tại 200 msg/s trên cloud 2 vCPU). Nếu có lượt HOUSES="40 80 120" thì xác định trần biên. Vẽ biểu đồ so sánh 3 cấu hình (mono / fog-1GW / fog-8GW). Tuân thủ quy tắc đọc số.`
 
 ### 📄 Tổng hợp KB2:
-> **Prompt:** `Tôi đã chạy xong kịch bản offline recovery (kb2a_run1-3 + kb2a_long, và kb2b_*). Hãy đọc kết quả, kiểm định logic (queue lên đúng lúc ngắt, drain sạch sau khi nối lại, 0 bản ghi trùng nhờ REPLACE INTO idempotent), tính thời gian phục hồi và tỉ lệ mất dữ liệu, viết BAO_CAO_KB2_FOG.md. Nhấn mạnh đối chiếu mono: mono mất WAN là mất TRẮNG dữ liệu (QoS0 raw không ai giữ), fog mất WAN thì store-and-forward giữ đủ — định lượng bằng số. Kiểm tra kịch bản outage dài 1800s xem giới hạn đĩa queue có lộ ra không.`
+> **Prompt:** `Tôi đã chạy xong kịch bản offline recovery trên 8-GW (kb2a_run1-3 + kb2a_long). Hãy đọc kết quả, kiểm định logic (queue lên đúng lúc ngắt, drain sạch sau khi nối lại, 0 bản ghi trùng nhờ REPLACE INTO idempotent), tính thời gian phục hồi và tỉ lệ mất dữ liệu, viết BAO_CAO_KB2_FOG.md. Nhấn mạnh đối chiếu mono: mono mất WAN là mất TRẮNG dữ liệu (QoS0 raw không ai giữ), fog mất WAN thì store-and-forward giữ đủ — định lượng bằng số. Kiểm tra kịch bản outage dài 1800s xem giới hạn đĩa queue có lộ ra không. (KB2 chỉ đo 8-GW; store-and-forward là cùng code path nên không đo 1-GW.)`
 
 ### 📄 Tổng hợp Anomaly:
 > **Prompt:** `Tôi đã chạy xong đánh giá anomaly (anomaly_gt.json + alerts.log + kết quả anomaly_score). Hãy kiểm định và viết BAO_CAO_ANOMALY_FOG.md: precision/recall/F1/FPR/độ trễ phát hiện của EWMA z-score tại biên, ý nghĩa với người dùng smart home (cảnh báo thiết bị <1s tại biên so với mono phải chờ dữ liệu lên cloud xử lý — mà khi quá tải cloud trễ hàng phút thì cảnh báo vô dụng). Nêu giới hạn của phương pháp đánh giá.`
