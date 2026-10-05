@@ -9,6 +9,13 @@ rule_files:
 
 scrape_configs:
 
+  # ── Tầng AIOps tự quan sát: mode, z-score từng tín hiệu, số incident ──────────
+  - job_name: 'fog-aiops'
+    static_configs:
+      - targets: ['fog-aiops:9109']
+        labels:
+          tier: 'aiops'
+
   # ── Storm exporter của tầng CLOUD (chạy trên AWS) ─────────────────────────────
   # KHÔNG sửa tay — chạy:  ./infrastructure/scripts/set-cloud-ip.sh
   # để tự thay 'CLOUD_PUBLIC_IP' bên dưới bằng IP thật (lấy từ terraform output).

@@ -84,4 +84,70 @@ public class AnomalyDetectorTest {
         assertEquals("Z_SCORE", r.getType());
         assertEquals(AnomalyResult.Severity.WARNING, r.getSeverity());
     }
+
+    @Test
+    public void spikeFloorSuppressesSmallWobbleEvenAtHighZ() {
+        // Tight baseline (std ~= MIN_STD) makes a +20W wobble a huge z-score;
+        // the 150W floor must still classify it as normal.
+        AnomalyDetector d = new AnomalyDetector(0.3, 3.0, 2500.0, 10, 150.0);
+        for (int i = 0; i < 20; i++) d.update(DEV, 120.0);
+        AnomalyResult wobble = d.update(DEV, 140.0); // |z| >> 3 but only +20W
+        assertFalse("physically insignificant wobble must not alert", wobble.isAnomaly());
+        AnomalyResult spike = d.update(DEV, 720.0);  // real spike: +600W
+        assertTrue(spike.isAnomaly());
+        assertEquals("Z_SCORE", spike.getType());
+    }
+
+    @Test
+    public void spikeFloorZeroKeepsLegacyBehaviour() {
+        AnomalyDetector d = new AnomalyDetector(0.3, 3.0, 2500.0, 10, 0.0);
+        for (int i = 0; i < 20; i++) d.update(DEV, 120.0);
+        assertTrue("floor disabled -> tiny-std wobble alerts like before",
+                d.update(DEV, 140.0).isAnomaly());
+    }
+
+    // ── Kênh STUCK (v2.1): cảm biến kẹt giá trị trên thiết bị vốn biến thiên ──
+
+    @Test
+    public void stuckFiresOnceOnFrozenNonzeroValue() {
+        AnomalyDetector d = new AnomalyDetector(0.3, 4.5, 2500.0, 10, 150.0);
+        long t = 0;
+        // baseline biến thiên rõ (std > 1W)
+        for (int i = 0; i < 30; i++) d.update(DEV, 100.0 + (i % 7) * 5, t += 1000);
+        // đóng băng ở 115W: chưa đủ 240s -> im; qua 240s -> đúng MỘT cảnh báo STUCK
+        AnomalyResult fired = null;
+        for (int i = 0; i < 300; i++) {
+            AnomalyResult r = d.update(DEV, 115.0, t += 1000);
+            if (r.isAnomaly()) {
+                assertEquals("STUCK", r.getType());
+                assertTrue("chỉ được báo một lần", fired == null);
+                fired = r;
+            }
+        }
+        assertTrue("đóng băng 300s phải sinh cảnh báo STUCK", fired != null);
+        assertEquals(AnomalyResult.Severity.WARNING, fired.getSeverity());
+    }
+
+    @Test
+    public void deviceFrozenAtZeroIsJustOff() {
+        AnomalyDetector d = new AnomalyDetector(0.3, 4.5, 2500.0, 10, 150.0);
+        long t = 0;
+        for (int i = 0; i < 30; i++) d.update(DEV, 100.0 + (i % 7) * 5, t += 1000);
+        for (int i = 0; i < 400; i++) {
+            AnomalyResult r = d.update(DEV, 0.0, t += 1000);
+            assertTrue("0W kéo dài = thiết bị tắt, không phải kẹt: " + r,
+                    !r.isAnomaly() || !"STUCK".equals(r.getType()));
+        }
+    }
+
+    @Test
+    public void flatBaselineDeviceNeverStuck() {
+        AnomalyDetector d = new AnomalyDetector(0.3, 4.5, 2500.0, 10, 150.0);
+        long t = 0;
+        // thiết bị vốn phẳng tuyệt đối (std ~ 0) — đóng băng là trạng thái tự nhiên
+        for (int i = 0; i < 400; i++) {
+            AnomalyResult r = d.update(DEV, 60.0, t += 1000);
+            assertTrue(!r.isAnomaly() || !"STUCK".equals(r.getType()));
+        }
+    }
 }

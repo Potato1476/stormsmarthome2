@@ -1,0 +1,37 @@
+{
+ "case": "cloud_degradation_s0",
+ "scenario": "cloud_degradation",
+ "seed": 20260725,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1125-5",
+ "usage": {
+  "input_tokens": 13039,
+  "output_tokens": 1467,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0076
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800 ms lúc t=1005 s lên đỉnh 20981.57 ms lúc t=4185 s và duy trì ở mức cao ~20000 ms.",
+   "queue_depth luôn giữ bằng 0.0 xuyên suốt toàn bộ thời gian diễn ra incident từ t=1005 s đến t=5385 s.",
+   "Hành vi controller: chuyển sang DEGRADED tại t=1125 s do flush_latency_ms vượt ngưỡng (z=1.7, drift 8.0σ) và leo thang lên CRITICAL tại t=3810 s khi flush_latency_ms đạt 13821.06 ms."
+  ],
+  "impact": "Thời gian xả dữ liệu lên cloud (flush_latency_ms) tăng cao nghiêm trọng (đạt đỉnh ~21 giây), làm chậm trễ quá trình đồng bộ dữ liệu thời gian thực nhưng store-and-forward không phải kích hoạt vì queue_depth vẫn duy trì ở mức 0.",
+  "recommended_actions": [
+   "Kiểm tra tải, hiệu năng và tài nguyên của các dịch vụ cloud EC2/bolt merge phía Cloud.",
+   "Kiểm tra kết nối mạng Internet/WAN xem có hiện tượng nghẽn cổ chai hoặc suy giảm băng thông gây chậm trễ gói tin hay không.",
+   "Xem xét điều chỉnh các núm phân bố (ví dụ: tăng mức độ nén GZIP lên 9 hoặc điều chỉnh cửa sổ gom dữ liệu) nếu cloud tiếp tục chịu áp lực cao."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1125-5\n\n### 1. Tóm tắt Incident\n- **Mã sự cố:** INC-1125-5\n- **Đỉnh trạng thái:** CRITICAL (tại $t=3810\\text{ s}$)\n- **Thời gian diễn ra:** Từ $t=1125\\text{ s}$ đến $t=5385\\text{ s}$ (được đóng cưỡng bức để phân tích).\n- **Nguyên nhân gốc:** **Cloud Degradation** (Suy thoái cloud).\n\n### 2. Dòng thời gian\n- **$t = 1005\\text{ s} - 1125\\text{ s}$:** `flush_latency_ms` bắt đầu trôi tăng từ mức bình thường (~879 ms) lên $1044.9\\text{ ms}$ ($z=1.7$). Controller phát hiện drift tích lũy vượt $8.0\\sigma$ và chuyển mode sang **DEGRADED** lúc $t=1125\\text{ s}$.\n- **$t = 1125\\text{ s} - 3800\\text{ s}$:** `flush_latency_ms` tiếp tục tăng đều đặn theo thời gian từ ~1.1 s lên vượt ngưỡng cảnh báo. Trong khi đó, `queue_depth` vẫn giữ nguyên ở mức tuyệt đối **0.0**.\n- **$t = 3810\\text{ s}$:** `flush_latency_ms` đạt $13821.06\\text{ ms}$ (vượt ngưỡng WARN $5000\\text{ ms}$), controller leo thang trạng thái lên **CRITICAL**.\n- **$t = 4185\\text{ s} - 5385\\text{ s}$:** `flush_latency_ms` đạt đỉnh cao nhất ở mức **$20981.57\\text{ ms}$** và duy trì ổn định ở khoảng ~20,000 ms. `queue_depth` vẫn hoàn toàn bằng **0.0**.\n\n### 3. Nguyên nhân gốc\n- **Cloud Degradation (Cloud suy thoái):** Bằng chứng rõ ràng nhất phân biệt giữa WAN đứt hẳn và Cloud suy thoái là độ sâu hàng đợi (`queue_depth`) luôn bằng **0.0** xuyên suốt incident, chứng tỏ kết nối WAN vẫn sống và các batch dữ liệu vẫn được gửi đi mà không bị kẹt ở bộ đệm đĩa cục bộ. Tuy nhiên, thời gian xử lý flush (`flush_latency_ms`) trôi tăng dần liên tục và duy trì ở mức rất cao (~20 giây), cho thấy các dịch vụ bolt merge / nhận dữ liệu phía Cloud đang bị quá tải hoặc suy giảm hiệu năng nghiêm trọng.\n\n### 4. Bằng chứng cụ thể\n- `flush_latency_ms`: Tăng từ $879.77\\text{ ms}$ ($t=1005\\text{ s}$) lên đỉnh $20981.57\\text{ ms}$ ($t=4185\\text{ s}$) và duy trì ở mức ~20,000 ms đến cuối phiên.\n- `queue_depth`: Duy trì ổn định ở mức **$0.0$** qua tất cả các mốc thời gian từ $t=1005\\text{ s}$ đến $t=5385\\text{ s}$.\n- Nhật ký controller: Chuyển sang **DEGRADED** tại $t=1125\\text{ s}$ do `flush_latency_ms` ($1044.9\\text{ ms}$, CUSUM drift > $8.0\\sigma$), và leo thang lên **CRITICAL** tại $t=3810\\text{ s}$ khi độ trễ đạt $13821.06\\text{ ms}$.\n\n### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tài nguyên hạ tầng Cloud (CPU, RAM, I/O của EC2 instances hoặc hệ thống bolt merge).\n2. Kiểm tra log phía cloud để tìm điểm nghẽn xử lý request nhận dữ liệu từ các fog gateway.\n3. Cân nhắc tinh chỉnh núm nén (GZIP level 9) hoặc giảm bớt tần suất/khối lượng dữ liệu đẩy lên nếu phía cloud tiếp tục chậm chạp."
+ }
+}

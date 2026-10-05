@@ -1,0 +1,37 @@
+{
+ "case": "wan_outage_s2",
+ "scenario": "wan_outage",
+ "seed": 20260727,
+ "label": "wan_outage",
+ "incident_id": "INC-915-1",
+ "usage": {
+  "input_tokens": 14823,
+  "output_tokens": 1506,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.765,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0.0 batch tại t=855s lên đỉnh 1440.0 batch tại t=2655s (tốc độ tăng ~0.8 batch/s trong suốt sự cố).",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,095.86 ms (dao động quanh 9,000–10,476 ms) từ t=900s đến t=2655s, trong khi nền bình thường là ~814 ms.",
+   "Hệ thống xả hàng đợi từ 1440.0 batch về 0.0 batch từ t=2655s đến t=2835s (tốc độ xả ~10.5 batch/s) sau khi WAN được khôi phục."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong khoảng 30 phút (từ t=900s đến t=2655s), dẫn đến store-and-forward tích lũy tối đa 1440.0 batch trên gateway biên. Tuy nhiên, kiến trúc Store-and-Forward đã hoạt động chính xác tuyệt đối, không làm mất dữ liệu IoT và tự động xả toàn bộ hàng đợi khi WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN/gateway mạng, cáp vật lý và router giữa biên và cloud.",
+   "Kiểm tra log của MQTT broker và tường lửa (firewall) xem có quy tắc nào chặn port MQTT trong khoảng thời gian t=900s đến t=2655s hay không.",
+   "Kiểm tra cấu hình cloud EC2 và dịch vụ nhận dữ liệu để đảm bảo không có gián đoạn hạ tầng mạng diện rộng."
+  ],
+  "report_vi": "## Báo cáo Điều tra Incident: INC-915-1\n\n### Tóm tắt\nIncident `INC-915-1` bắt đầu lúc `t=915s` và kết thúc lúc `t=3030s` (kéo dài khoảng 2115 giây). Hệ thống ghi nhận mức độ nghiêm trọng cao nhất là `CRITICAL` do hàng đợi `queue_depth` tăng vọt đạt đỉnh `1440.0 batch` và độ trễ flush `flush_latency_ms` chạm ngưỡng publish timeout (`~10,095.86 ms`). Kết quả điều tra xác định nguyên nhân gốc là **mất kết nối WAN hoàn toàn (wan_outage)**.\n\n### Dòng thời gian\n- **t = 810s – 855s**: Hệ thống hoạt động bình thường, `queue_depth = 0.0 batch`, `flush_latency_ms = 769.8 – 912.28 ms`.\n- **t = 900s – 915s**: Sự cố xảy ra. `flush_latency_ms` nhảy vọt lên `9621.94 ms` và `queue_depth` bắt đầu tích lũy (`12.0 batch`). Controller chuyển trạng thái từ `NORMAL` sang `CRITICAL` tại `t=915s`.\n- **t = 945s – 2655s**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính với tốc độ đều đặn ~0.8 batch/s từ `48.0 batch` lên đỉnh `1440.0 batch`. `flush_latency_ms` duy trì ổn định ở mức timeout `~9,000 – 10,476 ms`.\n- **t = 2700s – 2835s**: WAN hồi phục. `queue_depth` giảm nhanh chóng từ `1282.5 batch` về `0.0 batch` (tốc độ xả ~10.5 batch/s), `flush_latency_ms` trở lại mức nền `~862.73 ms`.\n- **t = 3030s**: Controller hạ thang thành công về `NORMAL`, đóng incident hoàn toàn.\n\n### Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: \n- Bằng chứng kinh điển cho thấy `queue_depth` tăng tuyến tính ổn định (~0.8 batch/s, đạt đỉnh `1440.0 batch`) kết hợp với `flush_latency_ms` kẹt cứng ở mức publish timeout (`10,095.86 ms`, cao gấp nhiều lần mức nền `814.0 ms`). \n- Đây không phải là suy thoái cloud (vì cloud degradation sẽ làm latency trôi tăng dần trong khi queue vẫn bằng 0) hay suy thoái WAN (latency dao động vừa phải), mà là mất kết nối mạng diện rộng hoàn toàn buộc hệ thống phải kích hoạt cơ chế Store-and-Forward để lưu trữ dữ liệu tạm thời trên đĩa.\n\n### Bằng chứng\n1. `queue_depth` tăng từ `0.0 batch` (tại `t=855s`) lên đỉnh `1440.0 batch` (tại `t=2655s`).\n2. `flush_latency_ms` tăng vọt từ mức nền `~814.0 ms` lên mức timeout `10,095.86 ms` (tại `t=1440s`) và duy trì trong suốt thời gian mất kết nối.\n3. Tốc độ xả hàng đợi đạt `10.5 batch/s` từ `t=2655s` đến `t=2835s`, đưa `queue_depth` về `0.0 batch` an toàn.\n\n### Khuyến nghị\n1. Kiểm tra hạ tầng WAN, đường truyền cáp quang hoặc thiết bị định tuyến (router) của gateway biên trong khoảng thời gian xảy ra sự cố.\n2. Kiểm tra log tường lửa (firewall) hoặc cấu hình mạng cloud để loại trừ khả năng block port MQTT đột ngột.\n3. Đảm bảo dung lượng đĩa lưu trữ cho Store-and-Forward đủ đáp ứng cho các đợt đứt WAN kéo dài tương tự (>= 1500 batch)."
+ }
+}

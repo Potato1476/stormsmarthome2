@@ -1,12 +1,14 @@
 package com.storm.iotdata.fog.storm;
 
 import com.google.gson.Gson;
+import com.storm.iotdata.fog.AdaptiveFlushState;
 import com.storm.iotdata.fog.GatewayConfig;
 import com.storm.iotdata.fog.alert.Alert;
 import com.storm.iotdata.fog.alert.RouteRegistry;
 import com.storm.iotdata.fog.alert.SlackNotifier;
 import com.storm.iotdata.fog.anomaly.AnomalyDetector;
 import com.storm.iotdata.fog.anomaly.AnomalyResult;
+import com.storm.iotdata.fog.anomaly.DeviceLivenessTracker;
 import com.storm.iotdata.fog.metrics.PrometheusMetricsServer;
 import com.storm.iotdata.fog.models.AggregatedBatch;
 import com.storm.iotdata.fog.models.AggregatedRecord;
@@ -21,7 +23,11 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.*;
+import java.util.zip.Deflater;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -68,8 +74,11 @@ public class Bolt_ingest extends BaseRichBolt {
 
     // Edge anomaly detection + multi-channel alerting (null when disabled)
     private transient AnomalyDetector anomalyDetector;
+    private transient DeviceLivenessTracker liveness; // kênh SILENCE (dropout)
     private transient SlackNotifier slack;
+    private transient MqttClient localAlertClient; // bus cảnh báo cục bộ, không phụ thuộc WAN
     private transient Map<String, Long> lastAlertAt; // deviceKey -> last alert epoch ms
+    private transient Map<String, AnomalyResult.Severity> lastAlertSeverity; // deviceKey -> severity of that alert
     private long alertCooldownMs;
 
     private long windowStartMs = System.currentTimeMillis();
@@ -108,17 +117,20 @@ public class Bolt_ingest extends BaseRichBolt {
         }
         anomalyDetector = new AnomalyDetector(
                 config.getAlertEwmaAlpha(), config.getAlertZThreshold(),
-                config.getAlertHardCeilingW(), config.getAlertWarmup());
+                config.getAlertHardCeilingW(), config.getAlertWarmup(),
+                config.getAlertSpikeFloorW());
+        liveness = new DeviceLivenessTracker(120, 8); // benchmark: bắt 7/7 dropout
         // Per-house routing: each house's alerts go to its own Slack channel, with
         // SLACK_WEBHOOK_URL as the admin catch-all for unmapped houses.
         RouteRegistry routes = RouteRegistry.fromJsonFile(
                 config.getAlertRoutesFile(), config.getSlackWebhookUrl());
         slack = new SlackNotifier(routes, true, config.getAlertMinIntervalMs());
         lastAlertAt = new HashMap<>();
+        lastAlertSeverity = new HashMap<>();
         alertCooldownMs = config.getAlertCooldownSec() * 1000L;
-        System.out.printf("[Bolt_ingest-%s] Alerting ON: ceiling=%.0fW z>=%.1f warmup=%d cooldown=%ds routes=%d(+admin)%n",
+        System.out.printf("[Bolt_ingest-%s] Alerting ON: ceiling=%.0fW z>=%.1f floor=%.0fW warmup=%d cooldown=%ds routes=%d(+admin)%n",
                 config.getGatewayId(), config.getAlertHardCeilingW(), config.getAlertZThreshold(),
-                config.getAlertWarmup(), config.getAlertCooldownSec(), routes.size());
+                config.getAlertSpikeFloorW(), config.getAlertWarmup(), config.getAlertCooldownSec(), routes.size());
     }
 
     @Override
@@ -145,12 +157,25 @@ public class Bolt_ingest extends BaseRichBolt {
             long timestamp  = Long.parseLong(tuple.getStringByField("timestamp"));
             double value    = Double.parseDouble(tuple.getStringByField("value"));
 
-            @SuppressWarnings("deprecation")
-            Date date = new Date(timestamp * 1000L);
-            String year  = String.valueOf(1900 + date.getYear());
-            String month = String.format("%02d", 1 + date.getMonth());
-            String day   = String.format("%02d", date.getDate());
-            long timeInDay = date.getTime() % 86400000L;
+            // Ngày và sliceIndex PHẢI cùng một múi giờ, nếu không một bản ghi
+            // sẽ mang ngày của múi giờ này và chỉ số lát của múi giờ kia.
+            //
+            // Bản cũ dùng Date.getYear()/getMonth()/getDate() — các hàm này lấy
+            // theo múi giờ mặc định của JVM — trong khi sliceIndex lại tính từ
+            // epoch (UTC). Hai thứ chỉ tình cờ khớp vì container không đặt TZ
+            // nên JVM chạy UTC; chỉ cần đặt TZ=Asia/Ho_Chi_Minh là dữ liệu lệch
+            // 7 giờ giữa hai trường. Ở đây chốt UTC tường minh cho cả hai:
+            // hành vi không đổi so với hiện tại, nhưng không còn phụ thuộc vào
+            // biến môi trường của máy chạy.
+            //
+            // Hệ quả cho tầng hiển thị: sliceIndex mang giờ UTC, nên web phải
+            // quy đổi sang giờ địa phương của người dùng trước khi vẽ biểu đồ
+            // hay nói "giờ cao điểm" (xem cloud/webapp/.../services/timezone.js).
+            ZonedDateTime utc = Instant.ofEpochSecond(timestamp).atZone(ZoneOffset.UTC);
+            String year  = String.valueOf(utc.getYear());
+            String month = String.format("%02d", utc.getMonthValue());
+            String day   = String.format("%02d", utc.getDayOfMonth());
+            long timeInDay = (timestamp * 1000L) % 86400000L;
 
             // Logical fan-out: update all window accumulators in one pass (no tuple emission)
             long now = System.currentTimeMillis();
@@ -183,18 +208,47 @@ public class Bolt_ingest extends BaseRichBolt {
 
     private void detectAndAlert(int houseId, int householdId, int plugId, double value) {
         String deviceKey = houseId + ":" + householdId + ":" + plugId;
-        AnomalyResult result = anomalyDetector.update(deviceKey, value);
-        if (!result.isAnomaly()) return;
-
         long now = System.currentTimeMillis();
+        liveness.onSample(deviceKey, now);
+        AnomalyResult result = anomalyDetector.update(deviceKey, value, now);
+        if (!result.isAnomaly()) return;
+        emitAlert(houseId, householdId, plugId, deviceKey, result, now);
+    }
+
+    /** Kênh SILENCE chạy theo tick flush — lỗi dropout không có mẫu đến để chấm. */
+    private void checkSilenceAlerts(long now) {
+        if (liveness == null) return;
+        for (String deviceKey : liveness.checkSilent(now)) {
+            String[] p = deviceKey.split(":");
+            AnomalyResult result = AnomalyResult.silence(liveness.silentSec(deviceKey, now));
+            emitAlert(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]),
+                      deviceKey, result, now);
+        }
+    }
+
+    private void emitAlert(int houseId, int householdId, int plugId,
+                           String deviceKey, AnomalyResult result, long now) {
+        // Severity-aware cooldown: a device in cooldown only suppresses alerts of
+        // the same or lower severity. A CRITICAL (hard-ceiling) alert always breaks
+        // through a WARNING's cooldown — measured failure mode: baseline-noise
+        // WARNINGs kept devices permanently in cooldown, swallowing 17/20 real
+        // 720W spikes (BAO_CAO_ANOMALY_FOG.md §2).
         Long last = lastAlertAt.get(deviceKey);
-        if (last != null && now - last < alertCooldownMs) {
+        AnomalyResult.Severity lastSev = lastAlertSeverity.get(deviceKey);
+        boolean inCooldown = last != null && now - last < alertCooldownMs;
+        boolean escalates = lastSev == null || result.getSeverity().compareTo(lastSev) > 0;
+        if (inCooldown && !escalates) {
             if (metrics != null) metrics.incrementAlertsSuppressed();
             return; // still in cooldown — don't spam the channel for the same device
         }
         lastAlertAt.put(deviceKey, now);
+        lastAlertSeverity.put(deviceKey, result.getSeverity());
 
         Alert alert = new Alert(config.getGatewayId(), houseId, householdId, plugId, result, now);
+        // Edge-autonomy: cảnh báo phát TRƯỚC HẾT lên broker cục bộ (topic
+        // fog-alerts/<house>) — automation tại nhà (ngắt relay an toàn điện...)
+        // nhận được trong mili giây, kể cả khi WAN/Slack chết hoàn toàn.
+        publishLocalAlert(alert, houseId);
         if (slack.send(alert) && metrics != null) {
             metrics.incrementAlertsFired();
         }
@@ -202,18 +256,48 @@ public class Bolt_ingest extends BaseRichBolt {
                 config.getGatewayId(), result.getSeverity(), houseId, householdId, plugId, result.getReason());
     }
 
+    /** Best-effort, không bao giờ chặn data path; client lazy + tự nối lại. */
+    private void publishLocalAlert(Alert alert, int houseId) {
+        try {
+            if (localAlertClient == null || !localAlertClient.isConnected()) {
+                localAlertClient = new MqttClient(config.getSourceMqttUrl(),
+                        "gateway-alerts-" + config.getGatewayId(), new MemoryPersistence());
+                MqttConnectOptions opts = new MqttConnectOptions();
+                opts.setAutomaticReconnect(true);
+                opts.setConnectionTimeout(5);
+                localAlertClient.connect(opts);
+            }
+            MqttMessage msg = new MqttMessage(gson.toJson(alert).getBytes(StandardCharsets.UTF_8));
+            msg.setQos(0);
+            localAlertClient.publish(config.getLocalAlertTopic() + "/" + houseId, msg);
+        } catch (Exception e) {
+            System.err.printf("[Bolt_ingest-%s] local alert publish failed: %s%n",
+                    config.getGatewayId(), e.getMessage());
+        }
+    }
+
     private void flush() {
         long flushStartNs = System.nanoTime();
         long now = System.currentTimeMillis();
         int published = 0;
 
+        // SILENCE channel: kiểm thiết bị im lặng bất thường theo tick flush
+        if (anomalyDetector != null) checkSilenceAlerts(now);
+
         // Reset per-window max counters before accumulating new window's data
         if (metrics != null) metrics.resetWindowMaxes();
 
-        // Drain store-and-forward queue first (opportunistic retry)
-        drainQueue();
+        // Drain store-and-forward queue first (opportunistic retry). Under the
+        // v2 placement contract the controller may hold the drain until the
+        // incident clears (drain=normal_only) so deferred fine windows are not
+        // re-pushed into a WAN/cloud that is still sick.
+        boolean adaptive = config.isAdaptiveEnabled();
+        if (!adaptive || AdaptiveFlushState.shouldDrainQueue()) {
+            drainQueue();
+        }
 
         // Publish one AggregatedBatch per window size
+        int deferred = 0;
         for (int windowMin : config.getWindowList()) {
             Map<String, double[]> windowAcc = accumulators.get(windowMin);
             if (windowAcc.isEmpty()) continue;
@@ -234,8 +318,20 @@ public class Bolt_ingest extends BaseRichBolt {
             }
 
             AggregatedBatch batch = new AggregatedBatch(config.getGatewayId(), now, windowMin, records);
-            publishOrQueue(batch);
-            published++;
+            if (adaptive && AdaptiveFlushState.shouldDeferWindow(windowMin, config.getCoarseMinWindow())) {
+                // Placement decision: fine-grained window is served at the edge
+                // during the incident; the batch rides the store-and-forward
+                // queue and syncs to the cloud after recovery (zero loss).
+                appendToQueue(gson.toJson(batch));
+                if (metrics != null) {
+                    metrics.incrementQueueEnqueued();
+                    metrics.incrementWindowsDeferred();
+                }
+                deferred++;
+            } else {
+                publishOrQueue(batch);
+                published++;
+            }
         }
 
         // Update capacity metric and record flush duration
@@ -251,8 +347,8 @@ public class Bolt_ingest extends BaseRichBolt {
         // Clean accumulators older than threshold
         cleanOldSlices(now);
 
-        System.out.printf("[Bolt_ingest-%s] flush: %d windows, total accKeys=%d%n",
-            config.getGatewayId(), published,
+        System.out.printf("[Bolt_ingest-%s] flush: %d windows live, %d deferred, total accKeys=%d%n",
+            config.getGatewayId(), published, deferred,
             accumulators.values().stream().mapToInt(Map::size).sum());
     }
 
@@ -372,9 +468,18 @@ public class Bolt_ingest extends BaseRichBolt {
         queueFile().getParentFile().mkdirs();
     }
 
-    private static byte[] gzip(byte[] data) throws IOException {
+    /**
+     * Nén để upload WAN. Khi adaptive bật, mức nén là núm phân bố do controller
+     * đặt (NORMAL=6 cân bằng, DEGRADED/CRITICAL=9 — đổi thêm CPU biên lấy WAN).
+     */
+    private byte[] gzip(byte[] data) throws IOException {
+        final int level = config.isAdaptiveEnabled()
+                ? AdaptiveFlushState.currentGzipLevel()
+                : Deflater.DEFAULT_COMPRESSION;
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        try (GZIPOutputStream gos = new GZIPOutputStream(bos)) {
+        try (GZIPOutputStream gos = new GZIPOutputStream(bos) {
+            { def.setLevel(level); }
+        }) {
             gos.write(data);
         }
         return bos.toByteArray();

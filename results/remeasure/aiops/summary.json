@@ -1,0 +1,102 @@
+{
+  "edge": [
+    {
+      "config": "v1: z=3.0, cooldown mù (như phiên đo 2026-07-05)",
+      "alerts": 971,
+      "tp": 14,
+      "fp": 957,
+      "fn": 6,
+      "precision": 0.014418125643666324,
+      "recall": 0.7,
+      "f1": 0.028254288597376387,
+      "fpr_per_min": 95.7,
+      "mean_latency": -9.071428571428571
+    },
+    {
+      "config": "+ nâng z lên 4.5",
+      "alerts": 622,
+      "tp": 15,
+      "fp": 607,
+      "fn": 5,
+      "precision": 0.024115755627009645,
+      "recall": 0.75,
+      "f1": 0.04672897196261682,
+      "fpr_per_min": 60.7,
+      "mean_latency": -0.4666666666666667
+    },
+    {
+      "config": "+ sàn tuyệt đối 150 W (spike floor)",
+      "alerts": 16,
+      "tp": 16,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.888888888888889,
+      "fpr_per_min": 0.0,
+      "mean_latency": 0.0
+    },
+    {
+      "config": "+ cooldown phân cấp severity (v2 mặc định)",
+      "alerts": 16,
+      "tp": 16,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.888888888888889,
+      "fpr_per_min": 0.0,
+      "mean_latency": 0.0
+    },
+    {
+      "config": "v2 + hard ceiling 500 W (biết công suất danh định)",
+      "alerts": 16,
+      "tp": 16,
+      "fp": 0,
+      "fn": 4,
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1": 0.888888888888889,
+      "fpr_per_min": 0.0,
+      "mean_latency": 0.0
+    }
+  ],
+  "ops": [
+    {
+      "scenario": "wan_outage",
+      "fault_start": 900,
+      "v1_detect": null,
+      "v2_detect": 915,
+      "v2_detector": "ZSCORE",
+      "crit_cross": 1260,
+      "v2_ttd": 15,
+      "v2_lead": 345,
+      "raw_events": 128,
+      "incidents": 1
+    },
+    {
+      "scenario": "cloud_degraded",
+      "fault_start": 900,
+      "v1_detect": null,
+      "v2_detect": 1095,
+      "v2_detector": "CUSUM",
+      "crit_cross": 3900,
+      "v2_ttd": 195,
+      "v2_lead": 2805,
+      "raw_events": 288,
+      "incidents": 1
+    },
+    {
+      "scenario": "healthy",
+      "fault_start": null,
+      "v1_detect": null,
+      "v2_detect": null,
+      "v2_detector": null,
+      "crit_cross": null,
+      "v2_ttd": null,
+      "v2_lead": null,
+      "raw_events": 0,
+      "incidents": 0
+    }
+  ]
+}

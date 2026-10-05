@@ -1,0 +1,118 @@
+{
+ "wan_outage": {
+  "static": {
+   "detect_t": null,
+   "crit_t": null,
+   "backlog_at_crit": null,
+   "escalations": 0,
+   "wan_attempts_in_fault": 2902.0,
+   "fine_staleness_max": 1800,
+   "deferred_batches": 0
+  },
+  "reactive": {
+   "detect_t": 915,
+   "crit_t": 1275,
+   "backlog_at_crit": 312.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 348.0,
+   "fine_staleness_max": 2160,
+   "deferred_batches": 336
+  },
+  "proactive": {
+   "detect_t": 915,
+   "crit_t": 1155,
+   "backlog_at_crit": 216.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 324.0,
+   "fine_staleness_max": 2040,
+   "deferred_batches": 288
+  }
+ },
+ "wan_ramp": {
+  "static": {
+   "detect_t": null,
+   "crit_t": null,
+   "backlog_at_crit": null,
+   "escalations": 0,
+   "wan_attempts_in_fault": 2902.0,
+   "fine_staleness_max": 0,
+   "deferred_batches": 0
+  },
+  "reactive": {
+   "detect_t": 915,
+   "crit_t": 1275,
+   "backlog_at_crit": 312.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 348.0,
+   "fine_staleness_max": 2100,
+   "deferred_batches": 336
+  },
+  "proactive": {
+   "detect_t": 915,
+   "crit_t": 1155,
+   "backlog_at_crit": 216.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 324.0,
+   "fine_staleness_max": 1980,
+   "deferred_batches": 288
+  }
+ },
+ "cloud_degraded": {
+  "static": {
+   "detect_t": null,
+   "crit_t": null,
+   "backlog_at_crit": null,
+   "escalations": 0,
+   "wan_attempts_in_fault": 3600,
+   "fine_staleness_max": 0,
+   "deferred_batches": 0
+  },
+  "reactive": {
+   "detect_t": 1140,
+   "crit_t": 3870,
+   "backlog_at_crit": 0.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 1464,
+   "fine_staleness_max": 4260,
+   "deferred_batches": 1272
+  },
+  "proactive": {
+   "detect_t": 1140,
+   "crit_t": 3765,
+   "backlog_at_crit": 0.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 1416,
+   "fine_staleness_max": 4140,
+   "deferred_batches": 1224
+  }
+ },
+ "healthy_blip": {
+  "static": {
+   "detect_t": null,
+   "crit_t": null,
+   "backlog_at_crit": null,
+   "escalations": 0,
+   "wan_attempts_in_fault": 0,
+   "fine_staleness_max": 0,
+   "deferred_batches": 0
+  },
+  "reactive": {
+   "detect_t": 1215,
+   "crit_t": null,
+   "backlog_at_crit": null,
+   "escalations": 2,
+   "wan_attempts_in_fault": 0,
+   "fine_staleness_max": 360,
+   "deferred_batches": 288
+  },
+  "proactive": {
+   "detect_t": 1215,
+   "crit_t": null,
+   "backlog_at_crit": null,
+   "escalations": 2,
+   "wan_attempts_in_fault": 0,
+   "fine_staleness_max": 360,
+   "deferred_batches": 288
+  }
+ }
+}

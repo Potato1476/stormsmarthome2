@@ -41,6 +41,17 @@ public class AnomalyResult {
                 String.format("reading %.0fW is %.1f sigma from baseline %.0fW", value, zScore, mean));
     }
 
+    public static AnomalyResult stuck(double value, long frozenSec) {
+        return new AnomalyResult(true, Severity.WARNING, "STUCK", value, value, 0.0,
+                String.format("reading frozen at %.1fW for %ds on a normally-varying device",
+                        value, frozenSec));
+    }
+
+    public static AnomalyResult silence(long silentSec) {
+        return new AnomalyResult(true, Severity.WARNING, "SILENCE", 0.0, 0.0, 0.0,
+                String.format("device silent for %ds (abnormal vs its own cadence)", silentSec));
+    }
+
     public boolean isAnomaly()    { return anomaly; }
     public Severity getSeverity() { return severity; }
     public String getType()       { return type; }

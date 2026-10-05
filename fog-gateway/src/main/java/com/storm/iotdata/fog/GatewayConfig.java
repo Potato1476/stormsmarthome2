@@ -36,6 +36,9 @@ public class GatewayConfig implements Serializable {
     private final String alertRoutesFile;     // JSON map houseId -> per-house Slack webhook
     private final double alertHardCeilingW;   // absolute power ceiling -> CRITICAL
     private final double alertZThreshold;     // sigma distance -> WARNING
+    private final double alertSpikeFloorW;    // min |value-mean| (W) for a z alert
+    private final int coarseMinWindow;        // windows >= this (min) publish live in COARSE scope
+    private final String localAlertTopic;     // local-broker topic for WAN-independent alerts
     private final double alertEwmaAlpha;      // EWMA smoothing factor (0..1)
     private final int alertWarmup;            // samples before z-score activates
     private final int alertCooldownSec;       // per-device min gap between alerts
@@ -67,11 +70,21 @@ public class GatewayConfig implements Serializable {
         boolean canAlert  = !slackWebhookUrl.isEmpty() || routesFilePresent;
         alertEnabled      = Boolean.parseBoolean(env("ALERT_ENABLED", String.valueOf(canAlert))) && canAlert;
         alertHardCeilingW = Double.parseDouble(env("ALERT_HARD_CEILING_W", "2500"));
-        alertZThreshold   = Double.parseDouble(env("ALERT_Z_THRESHOLD", "3.0"));
+        // Tuned defaults from the 2026-07 replay sweep (see BAO_CAO_AIOPS.md):
+        // z=3.0 alone gave precision 3.2% / recall 15% on injected 720W spikes.
+        alertZThreshold   = Double.parseDouble(env("ALERT_Z_THRESHOLD", "4.5"));
+        alertSpikeFloorW  = Double.parseDouble(env("ALERT_SPIKE_FLOOR_W", "150"));
         alertEwmaAlpha    = Double.parseDouble(env("ALERT_EWMA_ALPHA", "0.3"));
         alertWarmup       = Integer.parseInt(env("ALERT_WARMUP", "20"));
         alertCooldownSec  = Integer.parseInt(env("ALERT_COOLDOWN_SEC", "60"));
         alertMinIntervalMs= Long.parseLong(env("ALERT_MIN_INTERVAL_MS", "1000"));
+
+        // Placement knobs (AIOps v2): windows >= coarseMinWindow phút là "thô",
+        // luôn publish live; cửa sổ tinh bị hoãn qua queue khi scope=COARSE.
+        coarseMinWindow   = Integer.parseInt(env("COARSE_MIN_WINDOW", "15"));
+        // Bus cảnh báo cục bộ: alert phát lên broker local (không phụ thuộc WAN)
+        // để automation tại nhà (ngắt relay...) phản ứng được kể cả khi mất mạng.
+        localAlertTopic   = env("LOCAL_ALERT_TOPIC", "fog-alerts");
     }
 
     private static String env(String name, String def) {
@@ -110,6 +123,9 @@ public class GatewayConfig implements Serializable {
     public String getAlertRoutesFile()     { return alertRoutesFile; }
     public double getAlertHardCeilingW()   { return alertHardCeilingW; }
     public double getAlertZThreshold()     { return alertZThreshold; }
+    public double getAlertSpikeFloorW()    { return alertSpikeFloorW; }
+    public int getCoarseMinWindow()        { return coarseMinWindow; }
+    public String getLocalAlertTopic()     { return localAlertTopic; }
     public double getAlertEwmaAlpha()      { return alertEwmaAlpha; }
     public int getAlertWarmup()            { return alertWarmup; }
     public int getAlertCooldownSec()       { return alertCooldownSec; }

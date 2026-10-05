@@ -29,6 +29,9 @@ public class PrometheusMetricsServer {
     private final AtomicLong alertsFired      = new AtomicLong(); // anomalies dispatched to a channel
     private final AtomicLong alertsSuppressed = new AtomicLong(); // anomalies muted by per-device cooldown
 
+    // Placement actuator (AIOps v2): fine windows rerouted to the queue in COARSE scope
+    private final AtomicLong windowsDeferred  = new AtomicLong();
+
     // EMA of bolt execute latency; Double.NaN means "no measurement yet"
     private volatile double executeLatencyEmaMs = Double.NaN;
     // Max execute latency in the current flush window (reset after each flush)
@@ -78,6 +81,8 @@ public class PrometheusMetricsServer {
                "Anomaly alerts dispatched to an external channel (e.g. Slack)", lbl, alertsFired.get());
         metric(sb, "fog_gateway_alerts_suppressed_total", "counter",
                "Anomaly alerts muted by per-device cooldown", lbl, alertsSuppressed.get());
+        metric(sb, "fog_gateway_windows_deferred_total", "counter",
+               "Fine-grained window batches deferred to the queue by COARSE placement", lbl, windowsDeferred.get());
 
         // Execute latency: report 0 until first measurement to avoid NaN in output
         double execEma = Double.isNaN(executeLatencyEmaMs) ? 0.0 : executeLatencyEmaMs;
@@ -128,6 +133,7 @@ public class PrometheusMetricsServer {
     public void incrementQueueDrained()         { queueDrained.incrementAndGet(); }
     public void incrementAlertsFired()          { alertsFired.incrementAndGet(); }
     public void incrementAlertsSuppressed()     { alertsSuppressed.incrementAndGet(); }
+    public void incrementWindowsDeferred()      { windowsDeferred.incrementAndGet(); }
 
     /**
      * Called after each data tuple is processed in Bolt_ingest.

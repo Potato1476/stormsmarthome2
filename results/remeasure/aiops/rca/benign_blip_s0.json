@@ -1,0 +1,38 @@
+{
+ "case": "benign_blip_s0",
+ "scenario": "benign_blip",
+ "seed": 20260725,
+ "label": "no_incident",
+ "incident_id": "INC-1215-8",
+ "usage": {
+  "input_tokens": 20871,
+  "output_tokens": 1387,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 133.2,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.789,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1215-8 bắt đầu lúc t=1215 s và kết thúc lúc t=1665 s (kéo dài 450 s).",
+   "CUSUM detector kích hoạt cảnh báo WARNING do drift tích luỹ vượt 8.0σ của tín hiệu queue_depth với giá trị ghi nhận là 0.0 batch (z = -0.33).",
+   "Trong suốt thời gian incident, queue_depth duy trì ở mức 0.0 (ngoại trừ một nhịp ngắn 20.0 batch tại t=1200 s trước đó không gây mở incident).",
+   "Flush latency dao động bình thường quanh nền trung bình ~832.6 ms (các giá trị trong khoảng từ 595 ms đến 1004 ms, dưới ngưỡng WARN 5000 ms).",
+   "Cloud capacity ổn định ở mức nền ~0.05 (rất thấp so với ngưỡng 0.60/0.85) và cloud_fail_rate luôn bằng 0.0 tuple fail/s."
+  ],
+  "impact": "Incident giả dương (false positive) do CUSUM detector nhạy cảm với sai số thống kê nhỏ. Hệ thống vận hành hoàn toàn bình thường, không có suy thoái hay gián đoạn dịch vụ nào xảy ra đối với WAN, cloud hay fog gateway.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng cấu hình CUSUM detector để tránh các cảnh báo giả (false positive) tương tự trong tương lai.",
+   "Không cần thực hiện bất kỳ can thiệp hạ tầng hay thay đổi núm phân bố nào vì hệ thống đang ở trạng thái tối ưu."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1215-8\n\n## 1. Tóm tắt\nIncident **INC-1215-8** được vòng điều khiển thống kê (MAPE-K) ghi nhận và chuyển mode từ `NORMAL` sang `DEGRADED` vào thời điểm $t = 1215\\text{ s}$ và tự động phục hồi về `NORMAL` lúc $t = 1665\\text{ s}$ (tổng thời gian kéo dài $450\\text{ s}$). Tuy nhiên, qua phân tích chi tiết dữ liệu vận hành, đây là một **cảnh báo giả (false positive)** do bộ phát hiện CUSUM kích hoạt nhầm khi độ lệch tích lũy vượt ngưỡng $8.0\\sigma$.\n\n## 2. Dòng thời gian (Timeline)\n- **$t = 1200\\text{ s}$**: Ghi nhận một nhịp biến động nhỏ `queue_depth` đạt $20.0$ batch, nhưng nhanh chóng trở về $0.0$ batch.\n- **$t = 1215\\text{ s}$**: Controller mở incident `INC-1215-8`, chuyển mode sang `DEGRADED` do CUSUM báo cáo drift tích luỹ của `queue_depth` vượt $8.0\\sigma$ ($z = -0.33$).\n- **$t = 1215\\text{ s} \\to 1650\\text{ s}$**: Các chỉ số vận hành duy trì hoàn toàn ổn định ở mức nền.\n- **$t = 1665\\text{ s}$**: Controller đóng incident, chuyển trạng thái hệ thống trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **`no_incident`**: Không có sự cố thực tế nào xảy ra đối với WAN, cloud, hay các gateway biên. Toàn bộ các tín hiệu vận hành đều nằm trong ngưỡng bình thường. Đây là hiện tượng **false positive** do CUSUM detector.\n\n## 4. Bằng chứng (Evidence)\n- **Queue Depth**: Duy trì tuyệt đối ở mức $0.0$ batch trong toàn bộ thời gian diễn ra incident (trừ nhịp nhỏ $20.0$ batch tại $t = 1200\\text{ s}$).\n- **Flush Latency**: Dao động hoàn toàn bình thường quanh giá trị trung bình nền $\\sim 832.6\\text{ ms}$ (min: $595.16\\text{ ms}$, max: $1004.92\\text{ ms}$, hoàn toàn cách xa ngưỡng cảnh báo WARN $\\ge 5000\\text{ ms}$).\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định ở mức nền $\\sim 0.05$ (dưới ngưỡng $0.60$) và `cloud_fail_rate` duy trì ở mức $0.0\\text{ fail/s}$.\n- **Quyết định Controller**: Nhật ký quyết định cho thấy controller chỉ chuyển mode dựa trên cảnh báo CUSUM của tín hiệu `queue_depth` ($value = 0.0$, $z = -0.33$, drift $> 8.0\\sigma$).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. **Tinh chỉnh Detector**: Xem xét lại cấu hình độ nhạy của thuật toán CUSUM để giảm thiểu các trường hợp false positive khi hệ thống không có biến động thực tế.\n2. **Vận hành**: Không cần thực hiện thay đổi cấu hình núm phân bố hay khởi động lại hạ tầng vì hệ thống đang hoạt động hoàn hảo."
+ }
+}

@@ -1,0 +1,38 @@
+[
+ {
+  "detector": "EWMA v1 (z=3.0, cooldown mù)",
+  "tp": 39,
+  "fp": 2445,
+  "fn": 9,
+  "precision": 0.01570048309178744,
+  "recall": 0.8125,
+  "f1": 0.030805687203791475,
+  "mean_latency": 341.64102564102564,
+  "per_type": {
+   "drift": "12/12",
+   "dropout": "8/12",
+   "spike": "7/12",
+   "stuck": "12/12"
+  },
+  "alerts": 2592,
+  "fp_per_min": 20.375
+ },
+ {
+  "detector": "EWMA v2 (z=4.5, floor=150W, cooldown phân cấp)",
+  "tp": 18,
+  "fp": 25,
+  "fn": 30,
+  "precision": 0.4186046511627907,
+  "recall": 0.375,
+  "f1": 0.3956043956043956,
+  "mean_latency": 266.1111111111111,
+  "per_type": {
+   "drift": "6/12",
+   "dropout": "0/12",
+   "spike": "12/12",
+   "stuck": "0/12"
+  },
+  "alerts": 44,
+  "fp_per_min": 0.20833333333333334
+ }
+]

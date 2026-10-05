@@ -1,0 +1,38 @@
+{
+ "case": "wan_outage_s1",
+ "scenario": "wan_outage",
+ "seed": 20260726,
+ "label": "wan_outage",
+ "incident_id": "INC-915-2",
+ "usage": {
+  "input_tokens": 7720,
+  "output_tokens": 1780,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.0068
+ },
+ "n_messages": 2,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch ở t=855s lên đỉnh 1440.0 batch ở t=2655s với tốc độ ~0.8 batch/s đúng đặc trưng WAN đứt hẳn",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10000ms (đỉnh 10722.9 ms ở t=2610s) trong suốt thời gian sự cố",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.04 - 0.07 và cloud_fail_rate giữ ở mức 0.0, chứng tỏ cloud hoàn toàn bình thường",
+   "Hệ thống tự động xả queue hoàn toàn về 0.0 batch tại t=2835s sau khi WAN hồi phục"
+  ],
+  "impact": "Sự cố gián đoạn kết nối WAN hoàn toàn (wan_outage) kéo dài từ t=900s đến t=2700s (khoảng 30 phút), khiến 1440 batch dữ liệu bị dồn vào hàng đợi store-and-forward trên đĩa nhưng không có dữ liệu nào bị mất (0% data loss).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến biên (router/gateway) và kết nối MQTT giữa gateway và cloud trong khoảng thời gian t=900s đến t=2700s.",
+   "Kiểm tra các quy tắc tc/netem hoặc tường lửa (firewall) có thể đã vô tình chặn cổng MQTT.",
+   "Xác nhận cơ chế store-and-forward hoạt động chính xác khi xả queue thành công về 0 tại t=2835s."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-915-2\n\n### 1. Tóm tắt\nIncident **INC-915-2** được hệ thống MAPE-K phát hiện vào thời điểm $t = 915\\text{s}$ và tự động đóng vào $t = 3030\\text{s}$. Đỉnh chế độ ghi nhận là `CRITICAL` với các giá trị đạt đỉnh: `queue_depth` = $1440.0\\text{ batch}$ và `flush_latency_ms` = $10722.91\\text{ ms}$. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**.\n\n### 2. Dòng thời gian (Timeline)\n- **$t = 815\\text{s} - 855\\text{s}$**: Hệ thống hoạt động bình thường (`queue_depth` = $0.0\\text{ batch}$, `flush_latency_ms` ~ $890\\text{ ms}$).\n- **$t = 900\\text{s} - 915\\text{s}$**: Sự cố bắt đầu xảy ra. `queue_depth` bắt đầu tăng lên $12.0 - 24.0\\text{ batch}$, trong khi `flush_latency_ms` chạm mốc publish timeout $9150.01\\text{ ms}$. Controller kích hoạt chuyển mode sang `CRITICAL` tại $t = 915\\text{s}$.\n- **$t = 945\\text{s} - 2655\\text{s}$**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh **$1440.0\\text{ batch}$** vào $t = 2655\\text{s}$. `flush_latency_ms` duy trì ổn định ở mức timeout ~10,000 ms (đỉnh **$10722.91\\text{ ms}$** vào $t = 2610\\text{s}$). `cloud_capacity` dao động nhẹ quanh $0.04 - 0.07$ và `cloud_fail_rate` = $0.0$.\n- **$t = 2700\\text{s} - 2835\\text{s}$**: WAN hồi phục. Hàng đợi store-and-forward được xả nhanh chóng ($1282.5\\text{ batch} \\rightarrow 810.0\\text{ batch} \\rightarrow 337.5\\text{ batch}$), và về hoàn toàn **$0.0\\text{ batch}$** tại $t = 2835\\text{s}$. `flush_latency_ms` trở về mức nền bình thường (~$730 - 940\\text{ ms}$).\n- **$t = 3030\\text{s}$**: Controller hạ thang trạng thái hoàn toàn về `NORMAL`.\n\n### 3. Nguyên nhân gốc\n**`wan_outage` (WAN mất kết nối hoàn toàn)**: \n- Khớp hoàn toàn với đặc trưng kỹ thuật: `queue_depth` tăng tuyến tính ổn định với tốc độ ~0.8 batch/s (đạt 1440 batch sau ~30 phút outage) kết hợp với `flush_latency_ms` kẹt cứng ở ngưỡng timeout ~10,000 ms.\n- Phía Cloud hoàn toàn khỏe mạnh (`cloud_fail_rate` = $0.0$, `cloud_capacity` ổn định thấp ~0.05), loại trừ khả năng nghẽn Cloud.\n\n### 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ $0.0\\text{ batch}$ ($t=855\\text{s}$) lên đỉnh **$1440.0\\text{ batch}$** ($t=2655\\text{s}$) với tốc độ tuyến tính ~0.8 batch/s.\n- `flush_latency_ms` nhảy vọt lên mức timeout **$10722.91\\text{ ms}$** ($t=2610\\text{s}$).\n- `cloud_capacity` duy trì ở mức thấp nền ~**$0.04 - 0.07$** và `cloud_fail_rate` = **$0.0$** trong toàn bộ thời gian sự cố.\n- Cơ chế store-and-forward hoạt động hoàn hảo, xả sạch toàn bộ queue về **$0.0\\text{ batch}$** sau khi WAN phục hồi tại $t = 2835\\text{s}$.\n\n### 5. Khuyến nghị (Recommended Actions)\n- Kiểm tra đường truyền WAN, thiết bị định tuyến biên (gateway/router) và kết nối mạng vật lý trong khoảng thời gian từ $t = 900\\text{s}$ đến $t = 2700\\text{s}$.\n- Kiểm tra cấu hình tường lửa, quy tắc `tc/netem` hoặc các thiết bị trung gian có thể đã gây ngắt quãng gói tin MQTT định kỳ.\n- Xác nhận cơ chế store-and-forward hoạt động đúng thiết kế (bảo toàn 100% dữ liệu, không mất mát)."
+ }
+}

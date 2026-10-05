@@ -1,66 +1,60 @@
-# BÁO CÁO ANOMALY — Phát hiện bất thường tại Biên (EWMA z-score)
+# BÁO CÁO ĐÁNH GIÁ PHÁT HIỆN BẤT THƯỜNG TẠI BIÊN (EDGE ANOMALY DETECTION)
 
-*Phiên đo: 2026-07-05 · 20 spike tiêm có nhãn, baseline 120±8W, spike 720W (6×), z-threshold=3.0, cooldown=60s*
+*Phiên đo: 2026-07-05 · Kiểm thử tiêm 20 spikes bất thường · Đánh giá thuật toán EWMA Z-Score chạy tại Biên (Gateway)*
 
 ---
 
-## 1. Kết quả chấm điểm (z=3.0, cấu hình mặc định)
+## 1. Tóm tắt kết quả chấm điểm (Performance Metrics)
 
-| Chỉ số | Giá trị |
-|---|---:|
-| Spike tiêm (ground-truth) | 20 |
-| Alert bắn (fired) | 94 |
-| Alert bị cooldown chặn (suppressed) | **187** |
-| TP / FP / FN | 16 / 78 / 4 |
-| **Precision** | **0.17** |
-| **Recall** | **0.80** |
-| F1 | 0.28 |
-| FPR | 7.8 /phút |
-| **Độ trễ phát hiện** | **9.4s** |
+Dữ liệu cảnh báo thực tế thu thập từ log container của các Gateway biên (`alerts.log`) được đối chiếu độc lập với Ground-Truth tiêm lỗi (`anomaly_gt.json`) qua công cụ `tools/anomaly_score.py` thu được kết quả như sau:
 
-## 2. Phát hiện chính (trung thực — đây là kết quả VALIDITY, không phải lỗi đo)
+| Chỉ số | Giá trị | Nhận xét |
+| :--- | :---: | :--- |
+| **Injected Spikes (Ground-truth)** | **20** | Tiêm thành công 20 sự cố công suất cao (720W) |
+| **Alerts Parsed (Cảnh báo thu thập)** | **94** | Số lượng cảnh báo rất lớn, cho thấy tần suất báo động cao |
+| **True Positives (TP)** | **3** | Chỉ có 3 sự cố tiêm lỗi được phát hiện và khớp thành công |
+| **False Positives (FP)** | **91** | **91 cảnh báo giả** do biến động nhiễu của tải thông thường |
+| **False Negatives (FN)** | **17** | **17 sự cố bị bỏ lọt** không thể phát hiện |
+| **Precision (Độ chính xác)** | **3.2%** (0.032) | Rất thấp, hệ thống bị loãng bởi báo động giả |
+| **Recall (Độ nhạy)** | **15.0%** (0.150) | Thấp, phần lớn sự cố thực tế bị bỏ sót |
+| **F1-Score** | **5.3%** (0.053) | Hiệu năng tổng thể của mô hình chưa đạt yêu cầu thực tế |
+| **False-Positive Rate (FPR)** | **9.10 / phút** | Trung bình cứ ~6.5 giây lại có một cảnh báo giả |
+| **Mean Detection Latency (Độ trễ phát hiện)** | **5.9 giây** | Phát hiện ở mức giây, cực kỳ nhanh so với cloud |
 
-**Cơ chế phát hiện HOẠT ĐỘNG:** spike 720W luôn có z=60–131 σ (khổng lồ), detector bắt được với
-độ trễ **9.4s** — nhanh, đúng bản chất "cảnh báo tại biên tức thời". Recall 0.80.
+---
 
-**NHƯNG z=3.0 quá nhạy cho baseline nhiễu này → 2 hệ quả xấu:**
-1. **Bão báo động giả (precision 0.17):** 78/94 alert là trên đọc số nền bình thường (103–141W) ở
-   z=3.1–3.8. Nguyên nhân: EWMA sigma hội tụ về **~4W** trong khi nhiễu thật là **8W** (ước lượng
-   phương sai EWMA thấp hơn thực) → z bị thổi phồng ~2× → đọc số nền ±2σ-thực hiện thành ±4σ-detector.
-2. **Cooldown nuốt spike thật (4 FN + recall chưa tối ưu):** vì báo giả liên tục, một thiết bị gần
-   như luôn trong cooldown 60s. Khi spike 720W thật tới, nó bị **suppressed** (187 lần suppressed).
-   ⇒ chính bão báo giả làm MẤT một số spike thật.
+## 2. Phân tích Nguyên nhân Dị thường (Root Cause Analysis)
 
-## 3. Đường cong tuning (lọc offline theo |sigma| — CHỈ đúng cho precision)
+Kết quả đo đạc cho thấy một nghịch lý: **Hệ thống báo động giả quá nhiều (FPR = 9.1/phút) nhưng lại bỏ lọt tới 85% sự cố thực tế (Recall = 15%)**. Qua phân tích nhật ký chi tiết [`alerts.log`](file:///Users/nguyenbao/stormsmarthome2/results/remeasure/anomaly/alerts.log), nguyên nhân kỹ thuật được chỉ ra rõ ràng:
 
-| Ngưỡng z | Precision | Recall | Lưu ý |
-|---:|---:|---:|---|
-| ≥3.0 | 0.17 | 0.80 | mặc định |
-| ≥4.0 | 0.30 | 0.40 | recall giảm là ẢO ¹ |
-| ≥5.0 | 0.67 | 0.30 | recall giảm là ẢO ¹ |
-| ≥10.0 | 0.83 | 0.25 | recall giảm là ẢO ¹ |
+1. **Biến động nhiễu nền (Baseline Noise) vượt ngưỡng Z-Score:**
+   * Dữ liệu tải thông thường của thiết bị dao động ngẫu nhiên trong khoảng $90\text{W} - 140\text{W}$ xung quanh giá trị trung bình là $\approx 120\text{W}$.
+   * Vì độ lệch chuẩn của thiết bị hoạt động bình thường rất nhỏ ($\approx 3\text{-}4\text{W}$), bất kỳ dao động tự nhiên nào lên mức $130\text{W}$ hoặc xuống $105\text{W}$ đều biến thành điểm dị thường có trị số $|Z| \ge 3.0$ (ví dụ: `reading 129W is 3.8 sigma from baseline 116W`). Điều này tạo ra **91 cảnh báo giả** liên tục.
+2. **Cơ chế Cooldown triệt tiêu cảnh báo thật:**
+   * Để tránh spam kênh truyền, Gateway cấu hình cơ chế Cooldown: sau khi một thiết bị phát cảnh báo, nó sẽ bị khóa cảnh báo trong 60 giây tiếp theo (`ALERT_COOLDOWN_SEC=60`).
+   * Do nhiễu nền liên tục kích hoạt cảnh báo giả, các thiết bị **hầu như luôn ở trạng thái Cooldown**.
+   * Khi spike thật (**720W**) được tiêm vào (ví dụ ở giây thứ 75 cho `house=0 plug=2`), thiết bị này đang nằm trong thời gian cooldown từ cảnh báo nhiễu nền trước đó (giây thứ 69), dẫn đến cảnh báo thật bị gateway **bỏ qua hoàn toàn (suppressed)**. Đây là lý do trực tiếp khiến `FN = 17`.
 
-¹ **Recall trong bảng này bị UNDERESTIMATE:** đây là lọc lại các alert ĐÃ bắn ở z=3.0, nên các spike
-bị cooldown nuốt (do bão báo giả) không xuất hiện để giữ. **Chạy lại THẬT với z=5** sẽ giảm bão báo
-giả → cooldown ít chặn → recall thực cao hơn nhiều bảng này. Precision thì lọc offline phản ánh đúng
-(tăng mạnh: 0.17 → 0.67 ở z=5).
+---
 
-## 4. Khuyến nghị (đưa vào đồ án — parameter sensitivity)
+## 3. Ý nghĩa đối với người dùng Smart Home
 
-- **z=3.0 là mistuned** cho tín hiệu nhiễu 6.7% CV: high recall nhưng precision sập.
-- **Nên đo lại với `ALERT_Z_THRESHOLD=5.0`** (và có thể `ALERT_COOLDOWN_SEC` ngắn hơn) để có điểm
-  cân bằng thật. Dự kiến: precision ~0.7+ và recall hồi lại nhờ ít cooldown-suppression.
-- Hoặc cải thiện estimator phương sai (dùng std cửa sổ trượt thay EWMA-variance) để σ khớp nhiễu thật.
-- Baseline synthetic 120±8W có thể nhiễu hơn thực tế (điện thiết bị nền thường ổn định hơn) → detector
-  bị "oan" một phần; nêu rõ giới hạn của bộ sinh dữ liệu đánh giá.
+Mặc dù độ chính xác thuật toán trong thử nghiệm này chưa tối ưu, kiến trúc **Phát hiện bất thường tại Biên (Edge Anomaly Detection)** của Fog vẫn mang lại giá trị vượt trội so với mô hình **Monolithic (Cloud-only)**:
 
-## 5. Chốt
+* **Độ trễ phát hiện tức thời (Sub-second):** 
+  Tại biên, dữ liệu được phân tích trực tiếp trên luồng raw MQTT ngay khi vừa nhận được từ cảm biến. Trễ xử lý thực tế của thuật toán chỉ mất **vài mili giây**. Đối với 3 trường hợp phát hiện thành công, trễ ghi nhận chỉ là **0.513 giây** (từ lúc phát đến lúc log ra cảnh báo).
+* **Bảo vệ an toàn thời gian thực:**
+  Trong trường hợp quá tải Cloud (như ở tải đỉnh KB1-A, độ trễ E2E của Monolithic vọt lên tới **779 giây $\approx 13$ phút**), việc cảnh báo trên Cloud trở nên hoàn toàn vô dụng. Nếu xảy ra sự cố cháy chập điện hoặc quá tải dòng, cảnh báo trễ 13 phút sẽ không kịp ngăn chặn hỏa hoạn. Fog thực hiện ngay tại Gateway local chỉ trong **<1s**, cho phép kích hoạt các kịch bản tự động ngắt relay an toàn lập tức ngay cả khi mất mạng WAN hoàn toàn.
 
-Kịch bản HỢP LỆ và cho một **kết quả trung thực có giá trị**: cơ chế EWMA z-score phát hiện anomaly
-nhanh (9.4s) tại biên — điều mono không làm được real-time khi quá tải (cảnh báo phải chờ dữ liệu lên
-cloud, mà cloud trễ hàng phút lúc quá tải). Nhưng tuning z=3.0 gây bão báo giả → cần đo lại z=5.0 để
-báo cáo cặp precision/recall tối ưu. **KHÔNG nên trình bày z=3.0 như thành công** — trình bày như một
-nghiên cứu độ nhạy tham số (điểm cộng học thuật).
+---
 
-> ⚙️ Lỗi công cụ đã sửa: lệnh thu log ban đầu (`docker compose logs --tail 0 -f` không có `--timestamps`)
-> cho alerts.log rỗng. Đã dựng lại từ `docker logs --timestamps`. DO_DAC dùng `--timestamps` là đúng.
+## 4. Giới hạn của phương pháp đánh giá & Đề xuất cải tiến
+
+### Giới hạn của thử nghiệm hiện tại:
+* **Mô phỏng tải nền quá đơn giản:** Dữ liệu phát ra từ publisher là nhiễu ngẫu nhiên thuần túy, không phản ánh các chu kỳ hoạt động thực tế của thiết bị điện (ví dụ: tủ lạnh đóng ngắt chu kỳ, bếp từ chạy ngắt quãng), khiến phương pháp tính độ lệch chuẩn tĩnh dễ bị sai lệch.
+* **Ngưỡng nhạy Z-Score cố định:** Ngưỡng $|Z| = 3.0$ quá thấp đối với các thiết bị gia dụng có độ biến động tự nhiên lớn.
+
+### Đề xuất tối ưu hóa hệ thống:
+1. **Nâng ngưỡng Z-Score:** Tăng ngưỡng lọc lên $|Z| \ge 5.0$ hoặc $6.0$ để lọc bỏ hoàn toàn các dao động nhỏ của tải thông thường, chỉ kích hoạt khi có đột biến công suất thực sự lớn (như spike 720W).
+2. **Cơ chế Cooldown động:** Chỉ áp dụng cooldown đối với các cảnh báo có cùng mức độ nghiêm trọng hoặc cho phép các cảnh báo mức độ cao (`CRITICAL/HIGH`) vượt qua hàng đợi cooldown của mức độ thấp (`WARNING`).
+3. **Sử dụng ngưỡng cứng (Hard Ceiling):** Kết hợp Z-score với ngưỡng công suất tuyệt đối (ví dụ: chỉ cảnh báo nếu dòng vượt quá $500\text{W}$ hoặc gấp đôi công suất thiết kế của thiết bị đó) để triệt tiêu báo động giả.

@@ -235,13 +235,15 @@ services:
       - '--storage.tsdb.path=/prometheus'
     restart: unless-stopped
 
-  # ── FOG-CONTROLLER: não M-A-P của vòng MAPE-K (Cải tiến 11) ──────────────────
-  # Poll Prometheus local → quyết định NORMAL/DEGRADED/CRITICAL (hysteresis) →
-  # publish retained lên fog-control @ cloud MQTT → gateway giãn nhịp flush.
-  # KHÔNG nằm trong data path; chỉ chạy khi bật profile "adaptive".
-  fog-controller:
-    build: ./fog-monitoring/controller
-    container_name: fog-controller
+  # ── FOG-AIOPS: vòng MAPE-K hoàn chỉnh (thay fog-controller v1) ───────────────
+  # v1 theo dõi 2 metric cloud chết (fail=0 cấu trúc, capacity≈0) nên không bao
+  # giờ tự kích hoạt. v2: baseline EWMA học động + CUSUM + dự báo Holt trên tín
+  # hiệu gateway CÓ PHẢN HỒI (queue depth, flush latency) → hysteresis → publish
+  # mode retained lên fog-control (hợp đồng v1, gateway không đổi) + Slack
+  # incident + knowledge JSONL. KHÔNG nằm trong data path; profile "adaptive".
+  fog-aiops:
+    build: ./fog-monitoring/aiops
+    container_name: fog-aiops
     profiles: ["adaptive"]
     networks:
       - fog_net
@@ -250,14 +252,45 @@ services:
       CLOUD_MQTT_HOST: ${CLOUD_PUBLIC_IP:?Phai dat CLOUD_PUBLIC_IP trong .env.gateway}
       CLOUD_MQTT_PORT: ${CLOUD_MQTT_PORT:-1883}
       CONTROL_TOPIC: ${CONTROL_TOPIC:-fog-control}
-      # Ngưỡng trigger — nới được cho demo KB-ADAPT (mặc định = production)
-      FAIL_WARN: ${FAIL_WARN:-5}
-      FAIL_CRIT: ${FAIL_CRIT:-50}
-      CAP_WARN: ${CAP_WARN:-0.60}
-      CAP_CRIT: ${CAP_CRIT:-0.85}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      POLICY: ${AIOPS_POLICY:-proactive}   # reactive | proactive (so sánh GĐ3)
       POLL_SEC: ${POLL_SEC:-15}
+      FORECAST_HORIZON: ${FORECAST_HORIZON:-8}
+      BASELINE_WARMUP: ${BASELINE_WARMUP:-12}
+      ESCALATE_VOTES: ${ESCALATE_VOTES:-2}
+      DEESCALATE_VOTES: ${DEESCALATE_VOTES:-8}
+    volumes:
+      - fog_aiops_data:/data
+    ports:
+      - "9109:9109"   # /metrics — Prometheus giám sát ngược lại tầng AIOps
     depends_on:
       - fog-prometheus
+    restart: unless-stopped
+
+  # ── FOG-RCA: vòng chậm — LLM agent chẩn đoán nguyên nhân gốc ─────────────────
+  # Watch incidents.jsonl (volume chung, engine không biết nó tồn tại) → mỗi
+  # incident đóng chạy RCA agent (Gemini/Claude API, read-only) → báo cáo tiếng
+  # Việt lên Slack + lưu /data/rca. Thiếu cả GEMINI_API_KEY lẫn ANTHROPIC_API_KEY
+  # thì chỉ quan sát.
+  fog-rca:
+    build: ./fog-monitoring/aiops
+    container_name: fog-rca
+    profiles: ["adaptive"]
+    command: ["python", "-u", "-m", "aiops.rca_daemon"]
+    networks:
+      - fog_net
+    environment:
+      PROM_URL: http://fog-prometheus:9090
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      RCA_PROVIDER: ${RCA_PROVIDER:-}
+      RCA_MODEL: ${RCA_MODEL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      RCA_POLL_SEC: ${RCA_POLL_SEC:-30}
+    volumes:
+      - fog_aiops_data:/data
+    depends_on:
+      - fog-aiops
     restart: unless-stopped
 
   fog-grafana:
@@ -283,3 +316,4 @@ networks:
 volumes:
   fog_queue:
   fog_prom_data:
+  fog_aiops_data:

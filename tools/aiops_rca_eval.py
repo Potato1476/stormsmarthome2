@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+"""
+AIOPS-RCA-EVAL — đánh giá RCA agent (Claude API) trên bộ incident CÓ NHÃN.
+
+Nguyên tắc "chỉn chu": incident test KHÔNG bịa tay. Mỗi case được sinh bằng
+đúng pipeline engine thật (Analyzer 4 lớp + Planner hysteresis +
+IncidentManager) chạy trên trace kịch bản có nhãn theo cấu trúc — agent nhận
+đúng thứ nó sẽ nhận trong production (incident JSON + tool đọc metrics/
+decisions/baselines), còn ta giữ nhãn để chấm.
+
+4 kịch bản (tín hiệu PHÂN BIỆT ĐƯỢC, tham số hoá từ số đo thật):
+  wan_outage        WAN đứt hẳn: queue +0,8/s (KB2) + flush timeout ~10 s
+                    (MQTT connect timeout) → nhãn wan_outage
+  wan_degradation   WAN suy thoái: queue +0,25/s + flush nhiễu 1,5–3,5 s
+                    → nhãn wan_degradation
+  cloud_degradation Cloud trôi chậm: flush 800ms→20s (1,5%/chu kỳ), queue=0
+                    → nhãn cloud_degradation
+  benign_blip       2 hiccup WAN 30 s trong 1 h lành → engine vẫn mở incident
+                    (2 phiếu leo thang) — nhãn no_incident: agent phải nhận ra
+                    đây là blip lành (negative control chống dương tính giả)
+
+Chấm 3 trục:
+  1. accuracy  — root_cause dự đoán vs nhãn (+ ma trận nhầm lẫn)
+  2. grounding — mọi con số trong evidence phải xuất hiện trong dữ liệu agent
+                 THẬT SỰ được xem (tool results + incident JSON), tolerance
+                 ±1%: đo hallucination thay vì hứa suông. Số dẫn xuất hợp lệ
+                 (hiệu, tổng) có thể trượt → báo tỉ lệ, không phán pass/fail.
+  3. cost/lat  — token + USD + wall-clock mỗi chẩn đoán (usage thật của API)
+
+Chạy:
+  .venv-aiops/bin/python tools/aiops_rca_eval.py --dry-run     # không gọi API
+  .venv-aiops/bin/python tools/aiops_rca_eval.py --limit 2     # thử 2 case
+  .venv-aiops/bin/python tools/aiops_rca_eval.py               # full (~$1-2)
+Resume: case đã có kết quả thì bỏ qua (xoá results/remeasure/aiops/rca/ để làm lại).
+"""
+import argparse
+import json
+import os
+import random
+import re
+import sys
+from collections import Counter
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "fog-monitoring", "aiops"))
+
+from aiops.analyze import Analyzer                      # noqa: E402
+from aiops.correlate import IncidentManager             # noqa: E402
+from aiops.monitor import Signal                        # noqa: E402
+from aiops.plan import Planner                          # noqa: E402
+from aiops.rca import OfflineTraceSource, diagnose      # noqa: E402
+
+SEED = 20260725
+POLL = 15
+OUT_DIR = os.path.join(ROOT, "results/remeasure/aiops/rca")
+
+OPS_SIGNALS = {
+    "queue_depth": Signal(query="", warn_abs=30, crit_abs=300,
+                          forecastable=True, unit="batch"),
+    "flush_latency_ms": Signal(query="", warn_abs=5000, crit_abs=15000,
+                               forecastable=True, unit="ms"),
+    "cloud_capacity": Signal(query="", warn_abs=0.60, crit_abs=0.85),
+    "cloud_fail_rate": Signal(query="", warn_abs=5, crit_abs=50, unit="fail/s"),
+}
+
+# (nhãn, tổng thời gian, cửa sổ sự cố)
+SCENARIOS = {
+    "wan_outage":        ("wan_outage", 3600, (900, 2700)),
+    "wan_degradation":   ("wan_degradation", 3600, (900, 2700)),
+    "cloud_degradation": ("cloud_degradation", 5400, (900, 5400)),
+    "benign_blip":       ("no_incident", 3600, None),
+}
+
+
+def gen_trace(name, seed):
+    """Trace kịch bản, tín hiệu phân biệt được giữa các lớp lỗi."""
+    _, total, fault = SCENARIOS[name]
+    rng = random.Random(seed)
+    rows, queue = [], 0.0
+    for i in range(total // POLL):
+        t = i * POLL
+        flush = rng.gauss(800, 80)
+        cap = max(0.0, rng.gauss(0.05, 0.01))
+        in_fault = fault and fault[0] <= t < fault[1]
+        if name == "wan_outage":
+            if in_fault:
+                queue += 0.8 * POLL                      # KB2: +0,8 batch/s
+                flush = rng.gauss(9800, 400)             # publish timeout ~10 s
+            elif fault and t >= fault[1]:
+                queue = max(0.0, queue - 10.5 * POLL)    # KB2: drain 10,5/s
+        elif name == "wan_degradation":
+            if in_fault:
+                queue += 0.25 * POLL                     # rò rỉ chậm
+                flush = rng.uniform(1500, 3500)          # loss/delay, chưa chết
+            elif fault and t >= fault[1]:
+                queue = max(0.0, queue - 10.5 * POLL)
+        elif name == "cloud_degradation" and in_fault:
+            k = (t - fault[0]) / POLL
+            flush = min(20000, 800 * (1.015 ** k)) * rng.uniform(0.95, 1.05)
+        elif name == "benign_blip":
+            if t in (1200, 2400):
+                queue = 20.0                             # hiccup WAN 30 s
+            else:
+                queue = max(0.0, queue - 10.5 * POLL)
+        rows.append({"t": t, "queue_depth": queue, "flush_latency_ms": flush,
+                     "cloud_capacity": cap, "cloud_fail_rate": 0.0})
+    return rows
+
+
+def build_case(name, seed):
+    """Chạy pipeline engine THẬT trên trace → (incidents, decisions, baselines, trace)."""
+    trace = gen_trace(name, seed)
+    analyzer = Analyzer(OPS_SIGNALS, warmup=12, horizon=8)
+    planner = Planner()
+    mgr = IncidentManager()
+    decisions = []
+    for row in trace:
+        sample = {k: row[k] for k in OPS_SIGNALS}
+        assessments = analyzer.observe(sample)
+        vote = Analyzer.vote(assessments)
+        prev = planner.mode
+        mode, changed = planner.decide(vote)
+        if changed:
+            decisions.append({"t_rel": row["t"], "from": prev, "to": mode, "vote": vote,
+                              "evidence": [a.as_dict() for a in assessments.values()
+                                           if a.severity != "NONE"][:4]})
+        mgr.observe(row["t"], mode, assessments)
+    incidents = [i.as_dict() for i in mgr.closed]
+    if mgr.active:  # sự cố kéo tới hết trace (cloud_degradation) — đóng cưỡng bức
+        mgr.active.resolve(trace[-1]["t"])
+        d = mgr.active.as_dict()
+        d["note"] = "incident còn mở khi phiên đo kết thúc (đóng cưỡng bức để phân tích)"
+        incidents.append(d)
+    for inc in incidents:
+        inc["opened_at_rel"] = inc.pop("opened_at")
+        inc["resolved_at_rel"] = inc.pop("resolved_at")
+    return incidents, decisions, analyzer.snapshot(), trace
+
+
+NUM_RE = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
+def grounding_ratio(diagnosis, served_texts):
+    """Tỉ lệ con số trong evidence có mặt trong dữ liệu agent đã được xem (±1%)."""
+    corpus = set()
+    for txt in served_texts:
+        for m in NUM_RE.findall(txt):
+            try:
+                corpus.add(round(float(m.replace(",", ".")), 2))
+            except ValueError:
+                pass
+    checked = grounded = 0
+    for ev in diagnosis.get("evidence", []):
+        for m in NUM_RE.findall(ev):
+            v = float(m.replace(",", "."))
+            checked += 1
+            if any(abs(v - c) <= max(0.01 * abs(c), 0.51) for c in corpus):
+                grounded += 1
+    return (grounded / checked if checked else 1.0), checked
+
+
+class RecordingSource(OfflineTraceSource):
+    """Ghi lại mọi chuỗi tool trả về — làm corpus cho grounding check."""
+
+    def __init__(self, rows, log):
+        super().__init__(rows)
+        self.log = log
+
+    def query(self, signal, start_rel, end_rel):
+        out = super().query(signal, start_rel, end_rel)
+        self.log.append(json.dumps(out, ensure_ascii=False))
+        return out
+
+
+def run_case(case_id, name, seed, dry_run):
+    label = SCENARIOS[name][0]
+    path = os.path.join(OUT_DIR, f"{case_id}.json")
+    if os.path.exists(path):
+        print(f"[{case_id}] đã có — bỏ qua (resume)")
+        return json.load(open(path))
+
+    incidents, decisions, baselines, trace = build_case(name, seed)
+    if not incidents:
+        print(f"[{case_id}] ⚠ pipeline không sinh incident nào — bỏ qua")
+        return None
+    incident = max(incidents, key=lambda i: i["raw_events"])  # incident chính
+
+    if dry_run:
+        print(f"[{case_id}] nhãn={label} incident={incident['id']} "
+              f"({incident['opened_at_rel']}→{incident['resolved_at_rel']}s, "
+              f"peak={incident['peak_mode']}, {incident['raw_events']} sự kiện) "
+              f"| {len(decisions)} quyết định")
+        return None
+
+    served = [json.dumps(incident, ensure_ascii=False),
+              json.dumps(decisions, ensure_ascii=False),
+              json.dumps(baselines, ensure_ascii=False)]
+    source = RecordingSource(trace, served)
+    print(f"[{case_id}] nhãn={label} — gọi agent ({incident['id']})...", flush=True)
+    diagnosis, usage, n_msg = diagnose(incident, source, decisions, baselines)
+
+    result = {"case": case_id, "scenario": name, "seed": seed, "label": label,
+              "incident_id": incident["id"], "usage": usage, "n_messages": n_msg}
+    if diagnosis is None:
+        result["predicted"] = None
+        result["correct"] = False
+        print(f"[{case_id}] ✗ agent không chốt được chẩn đoán")
+    else:
+        ratio, n_nums = grounding_ratio(diagnosis, served)
+        result.update({"predicted": diagnosis["root_cause"],
+                       "confidence": diagnosis["confidence"],
+                       "correct": diagnosis["root_cause"] == label,
+                       "grounding_ratio": round(ratio, 3),
+                       "grounded_numbers_checked": n_nums,
+                       "diagnosis": diagnosis})
+        mark = "✓" if result["correct"] else "✗"
+        print(f"[{case_id}] {mark} dự đoán={diagnosis['root_cause']} "
+              f"(conf={diagnosis['confidence']}) grounding={ratio:.0%} "
+              f"| {usage['input_tokens']}in+{usage['output_tokens']}out "
+              f"= ${usage['cost_usd']} | {usage['wall_sec']}s")
+    with open(path, "w") as f:
+        json.dump(result, f, ensure_ascii=False, indent=1)
+    return result
+
+
+def summarize(results):
+    done = [r for r in results if r and r.get("predicted") is not None]
+    if not done:
+        print("Chưa có kết quả nào."); return
+    acc = sum(r["correct"] for r in done) / len(done)
+    cost = sum(r["usage"]["cost_usd"] for r in done)
+    model = done[0]["usage"].get("model", "?")
+    lines = [
+        f"# BÁO CÁO ĐÁNH GIÁ RCA AGENT (model: {model})", "",
+        f"*{len(done)} case · sinh bởi pipeline engine thật trên kịch bản có nhãn · "
+        "chấm tự động bởi aiops_rca_eval.py — không gõ tay số*", "",
+        f"- **Accuracy phân loại nguyên nhân gốc: {acc:.0%}** ({sum(r['correct'] for r in done)}/{len(done)})",
+        f"- **Grounding (evidence có trong dữ liệu đã xem): trung bình "
+        f"{sum(r['grounding_ratio'] for r in done)/len(done):.0%}**",
+        f"- **Chi phí: tổng ${cost:.2f}, trung bình ${cost/len(done):.3f}/incident**",
+        f"- **Độ trễ chẩn đoán: trung bình "
+        f"{sum(r['usage']['wall_sec'] for r in done)/len(done):.0f} s/incident**", "",
+        "| Case | Kịch bản (nhãn) | Dự đoán | Đúng | Grounding | Token in/out | USD | Giây |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for r in done:
+        lines.append("| {} | {} | {} | {} | {:.0%} | {}/{} | {:.3f} | {:.0f} |".format(
+            r["case"], r["label"], r["predicted"], "✓" if r["correct"] else "✗",
+            r["grounding_ratio"], r["usage"]["input_tokens"],
+            r["usage"]["output_tokens"], r["usage"]["cost_usd"], r["usage"]["wall_sec"]))
+    conf = Counter((r["label"], r["predicted"]) for r in done if not r["correct"])
+    if conf:
+        lines += ["", "## Nhầm lẫn", ""]
+        lines += [f"- {a} → dự đoán {b}: {n} lần" for (a, b), n in conf.items()]
+    failed = [r for r in results if r and r.get("predicted") is None]
+    if failed:
+        lines += ["", f"## Không chốt được chẩn đoán: {len(failed)} case (lỗi API/hết vòng lặp)"]
+    lines += ["", "## Phương pháp & giới hạn", "",
+              "- Incident + decisions sinh bằng đúng Analyzer/Planner/IncidentManager của engine "
+              "trên trace kịch bản tất định (seed ghi trong từng case JSON).",
+              "- Grounding ±1% trên corpus tool-results; số DẪN XUẤT hợp lệ (hiệu/tổng do agent "
+              "tự tính) bị tính là không grounded → con số này là CẬN DƯỚI của độ trung thực.",
+              "- Nhãn `edge_overload`/`device_fault` có trong enum nhưng chưa có kịch bản test — "
+              "phạm vi đánh giá là 4 lớp sự cố hạ tầng đã đo được trong đồ án.",
+              f"- Chi phí tính theo giá niêm yết của model `{model}` (bảng PRICES trong rca.py)."]
+    md = "\n".join(lines) + "\n"
+    with open(os.path.join(OUT_DIR, "BAO_CAO_RCA.md"), "w") as f:
+        f.write(md)
+    print("\n" + md)
+    print(f"📁 {OUT_DIR}/BAO_CAO_RCA.md")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--limit", type=int, default=None)
+    args = ap.parse_args()
+    os.makedirs(OUT_DIR, exist_ok=True)
+
+    cases = []
+    for name in ("wan_outage", "wan_degradation", "cloud_degradation"):
+        for k in range(3):
+            cases.append((f"{name}_s{k}", name, SEED + k))
+    for k in range(2):
+        cases.append((f"benign_blip_s{k}", "benign_blip", SEED + k))
+    if args.limit:
+        cases = cases[: args.limit]
+
+    if not args.dry_run:
+        from aiops.rca import pick_provider
+        if pick_provider() is None:
+            print("⚠ Thiếu API key trong môi trường. Một trong:\n"
+                  "  export GEMINI_API_KEY=AIza...      (Google AI Studio)\n"
+                  "  export ANTHROPIC_API_KEY=sk-ant-...\n"
+                  "  (--dry-run chạy được không cần key)")
+            sys.exit(1)
+
+    results = [run_case(cid, name, seed, args.dry_run) for cid, name, seed in cases]
+    if not args.dry_run:
+        summarize(results)
+
+
+if __name__ == "__main__":
+    main()

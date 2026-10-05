@@ -1,0 +1,37 @@
+{
+ "case": "cloud_degradation_s2",
+ "scenario": "cloud_degradation",
+ "seed": 20260727,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1155-7",
+ "usage": {
+  "input_tokens": 22621,
+  "output_tokens": 1428,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 149.7,
+  "cost_usd": 0.0104
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800 ms lúc t=1000s lên 1028.93 ms lúc t=1155s (kích hoạt DEGRADED), tiếp tục leo thang lên 13719.18 ms lúc t=3780s và đạt đỉnh 20976.98 ms lúc t=4290s (vượt ngưỡng CRITICAL 15000 ms).",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 xuyên suốt toàn bộ thời gian diễn ra sự cố từ t=1000s đến t=5385s.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp ~0.04 - 0.06 trong suốt sự cố."
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao nghiêm trọng (đạt đỉnh gần 21 giây), vượt ngưỡng cảnh báo CRITICAL, làm chậm trễ quá trình truyền dữ liệu tổng hợp từ fog lên cloud nhưng không gây mất dữ liệu nhờ kết nối WAN vẫn duy trì tốt.",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và hiệu năng của các tiến trình/bolt merge phía Cloud EC2.",
+   "Kiểm tra các núm phân bố của controller (ví dụ: điều chỉnh mức nén GZIP hoặc cấu hình flush) để giảm tải cho đường truyền khi độ trễ tăng cao.",
+   "Theo dõi log hệ thống Cloud để phát hiện các điểm nghẽn xử lý dữ liệu (bottleneck)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1155-7\n\n## Tóm tắt\nIncident **INC-1155-7** được ghi nhận bắt đầu từ thời điểm $t = 1155\\text{s}$ (chuyển sang trạng thái `DEGRADED`) và leo thang lên `CRITICAL` tại $t = 3780\\text{s}$ trước khi bị đóng cưỡng bức tại $t = 5385\\text{s}$. Nguyên nhân gốc của sự cố là **Cloud Degradation (Suy thoái Cloud)**.\n\n## Dòng thời gian\n- **$t = 1155\\text{s}$**: `flush_latency_ms` vượt ngưỡng drift tích lũy ($1028.93\\text{ ms}$, z = 1.26), kích hoạt cảnh báo CUSUM và chuyển mode hệ thống từ `NORMAL` sang `DEGRADED`.\n- **$t = 1000\\text{s} \\to 3500\\text{s}$**: Độ trễ flush tăng tịnh tiến đều đặn từ ~900 ms lên ~10.3 giây.\n- **$t = 3780\\text{s}$**: `flush_latency_ms` đạt $13719.18\\text{ ms}$, vượt ngưỡng cảnh báo CRITICAL (>= 5000 ms), hệ thống chuyển mode lên `CRITICAL`.\n- **$t = 4290\\text{s}$**: Đạt đỉnh độ trễ flush cao nhất ở mức **$20976.98\\text{ ms}$**.\n- **$t = 5385\\text{s}$**: Phiên đo kết thúc, incident bị đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**. \n- Bằng chứng then chốt phân biệt với sự cố WAN: **`queue_depth` duy trì hoàn toàn bằng 0.0** trong suốt toàn bộ thời gian diễn ra sự cố. Điều này chứng tỏ kết nối WAN hoàn toàn bình thường, các gói tin vẫn được gửi đi ngay lập tức mà không bị dồn ứ vào hàng đợi đĩa (store-and-forward không kích hoạt).\n- `cloud_capacity` duy trì ở mức nền thấp ổn định (~0.04 - 0.06), trong khi `flush_latency_ms` trôi tăng dần (drift) liên tục đến gần 21 giây, phản ánh phía xử lý của Cloud (bolt merge) bị nghẽn/chậm trễ chứ không phải lỗi đường truyền vật lý.\n\n## Bằng chứng số liệu\n1. **Flush Latency**: Tăng từ nền ~800 ms lên $1028.93\\text{ ms}$ lúc mở incident ($t=1155\\text{s}$), đạt $13719.18\\text{ ms}$ lúc leo thang ($t=3780\\text{s}$) và đạt đỉnh **$20976.98\\text{ ms}$** lúc $t=4290\\text{s}$.\n2. **Queue Depth**: Luôn giữ mức **$0.0$** từ $t=1005\\text{s}$ đến $t=5385\\text{s}$.\n3. **Cloud Capacity**: Dao động ổn định trong khoảng **$0.03 - 0.07$** (không vượt ngưỡng quá tải phần cứng cloud).\n\n## Khuyến nghị\n1. Kiểm tra tài nguyên CPU/Memory và hiệu năng xử lý của các bolt merge phía Cloud EC2.\n2. Theo dõi các log ứng dụng phía Cloud để tìm nguyên nhân gây chậm trễ xử lý luồng dữ liệu đến.\n3. Xem xét điều chỉnh các núm phân bố (ví dụ: tăng mức nén GZIP hoặc tinh chỉnh tần suất flush) nếu hiện tượng suy thoái cloud tái diễn."
+ }
+}

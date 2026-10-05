@@ -1,0 +1,39 @@
+{
+ "case": "cloud_degradation_s1",
+ "scenario": "cloud_degradation",
+ "seed": 20260726,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1170-6",
+ "usage": {
+  "input_tokens": 23190,
+  "output_tokens": 3034,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 18.0,
+  "cost_usd": 0.0145
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800-900 ms lúc t=1005s lên 1479.35 ms lúc t=1485s, tiếp tục tăng đến 10217.62 ms lúc t=3510s và đạt đỉnh 20973.57 ms (vượt ngưỡng CRIT >= 15000 ms)",
+   "queue_depth luôn giữ bằng 0.0 tuyệt đối trong suốt thời gian diễn ra sự cố (từ t=1005s đến t=5385s)",
+   "flush_latency_ms duy trì ở mức cao trên ~19000-20900 ms trong suốt nửa sau của phiên đo mà không gây ra tích luỹ hàng đợi",
+   "controller ghi nhận chuyển sang mode DEGRADED lúc t=1170s do flush_latency_ms drift vượt 8.0σ và leo thang lên CRITICAL lúc t=3705s khi latency đạt 13425.65 ms"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng rất cao (đạt đỉnh ~20,9 s), ảnh hưởng đến thời gian thực của pipeline phân tích trên cloud nhưng không làm mất dữ liệu nhờ cơ chế store-and-forward (mặc dù queue_depth thực tế không tăng do vẫn đẩy được dữ liệu đi với độ trễ lớn).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tải của các service/bolt merge phía cloud EC2",
+   "Kiểm tra tài nguyên mạng và băng thông WAN kết nối từ Fog gateway lên Cloud",
+   "Xem xét điều chỉnh các núm phân bố (tăng GZIP lên mức 9 hoặc tinh chỉnh cửa sổ tổng hợp) nếu cloud đang bị quá tải xử lý",
+   "Theo dõi sát tín hiệu cloud_capacity và cloud_fail_rate để đánh giá thêm sức chịu tải của hệ thống phía cloud"
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-1170-6\n\n## 1. Tóm tắt\nIncident **INC-1170-6** được ghi nhận bắt đầu từ giây thứ `1170` và kéo dài qua khỏi thời điểm kết thúc phiên đo (được đóng cưỡng bức ở giây `5385`). Hệ thống đã tự động chuyển từ mode `NORMAL` sang `DEGRADED` tại t=`1170s` và leo thang lên `CRITICAL` tại t=`3705s` do độ trễ flush (`flush_latency_ms`) tăng quá cao so với ngưỡng cho phép.\n\n## 2. Dòng thời gian\n- **t = 1005s – 1155s**: `flush_latency_ms` dao động ở mức bình thường cao (~880 ms đến ~1008 ms). `queue_depth` = `0.0`.\n- **t = 1170s**: Controller phát hiện drift tích luỹ vượt `8.0σ` (`flush_latency_ms` = `1070.80 ms`), chuyển mode sang `DEGRADED`.\n- **t = 1485s**: `flush_latency_ms` tăng lên `1479.35 ms`. `queue_depth` vẫn giữ nguyên `0.0`.\n- **t = 3510s**: `flush_latency_ms` tăng vọt lên `10217.62 ms`.\n- **t = 3705s**: Controller chuyển mode lên `CRITICAL` khi `flush_latency_ms` đạt `13425.65 ms` (vượt ngưỡng cảnh báo `5000 ms`).\n- **t = 4080s – 5385s**: `flush_latency_ms` đạt đỉnh cao nhất là `20973.57 ms` và duy trì ổn định ở mức ~19000 – 20900 ms. `queue_depth` xuyên suốt giữ mức `0.0`.\n\n## 3. Nguyên nhân gốc\nDựa trên các đặc trưng tín hiệu:\n1. `flush_latency_ms` tăng trôi dạt liên tục từ mức nền lên rất cao (đạt đỉnh `20973.57 ms`, vượt xa ngưỡng CRIT `15000 ms`).\n2. `queue_depth` duy trì hoàn toàn bằng `0.0` trong suốt toàn bộ sự cố. \n\nTheo quy tắc phân biệt, đây là hiện tượng **Cloud degradation (Cloud suy thoái)**. WAN vẫn hoạt động bình thường (do các gói tin vẫn được đẩy đi thành công, không bị timeout chết kết nối và không làm tăng hàng đợi store-and-forward), nhưng phía cloud (các bolt xử lý/merge) đang bị chậm/nghẽn nghiêm trọng, làm kéo dài thời gian phản hồi cho mỗi lần flush.\n\n## 4. Bằng chứng\n- Độ trễ flush (`flush_latency_ms`) tăng liên tục: từ `1070.80 ms` (t=`1170s`) $\\rightarrow$ `1479.35 ms` (t=`1485s`) $\\rightarrow$ `10217.62 ms` (t=`3510s`) $\\rightarrow$ đỉnh `20973.57 ms`.\n- Độ sâu hàng đợi (`queue_depth`) luôn bằng `0.0` tại mọi thời điểm đo (`n = 74` điểm dữ liệu từ t=`1005s` đến `5385s`).\n- Nhật ký quyết định của controller ghi nhận chuyển mode `DEGRADED` (t=`1170s`, z=`1.57`) và `CRITICAL` (t=`3705s`, giá trị `13425.65 ms`).\n\n## 5. Khuyến nghị\n- Kiểm tra tải tài nguyên (CPU/Memory/I/O) trên các cụm EC2 / service nhận dữ liệu phía Cloud.\n- Kiểm tra các tác vụ merge stream/bolt phía backend xem có bị nghên cổ chai hoặc thiếu tài nguyên xử lý dữ liệu đến không.\n- Xem xét tinh chỉnh cấu hình nén (ví dụ tăng mức GZIP lên `9`) hoặc điều chỉnh cửa sổ tổng hợp ở gateway biên để giảm tải cho cloud nếu cần thiết."
+ }
+}
