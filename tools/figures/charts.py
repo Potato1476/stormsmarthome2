@@ -85,7 +85,7 @@ def mono_ramp_wan():
     ax.errorbar(HOUSES, [133, 411, 745, 1269, 1949], yerr=[16, 21, 33, 66, 117], fmt="-o",
                 color=BLUE, capsize=2.5)
     houses_axis(ax)
-    ax.set_ylabel("WAN tới broker (KB/phút)")
+    ax.set_ylabel("WAN tới broker (kB/phút)")
     ax.set_ylim(0, 2200)
     ax.yaxis.set_major_formatter(VN0)
     save(fig, "mono_ramp_wan")
@@ -264,7 +264,7 @@ def cmp_wan():
                                                          "shrinkA": 4, "shrinkB": 4})
     ax.text(39, 1150, "giảm\n4,99 lần", ha="right", va="center", fontsize=FS_S, color=MUTED)
     houses_axis(ax)
-    ax.set_ylabel("WAN tới broker (KB/phút)")
+    ax.set_ylabel("WAN tới broker (kB/phút)")
     ax.set_ylim(0, 2250)
     ax.yaxis.set_major_formatter(VN0)
     ax.legend(loc="upper left")
@@ -306,7 +306,7 @@ def cost_slope():
 def edge_sweep():
     """Ablation detector biên. Nguồn: aiops/edge_sweep.csv"""
     rows = list(csv.DictReader(open(os.path.join(R, "aiops/edge_sweep.csv"), encoding="utf-8")))
-    labels = ["C1\nv1, z = 3,0", "C2\n+ z = 4,5", "C3\n+ sàn 150 W", "C4\n+ cooldown\nphân cấp", "C5\n+ ngưỡng\n500 W"]
+    labels = ["C1\nv1, z = 3,0", "C2\n+ z = 4,5", "C3\n+ sàn 150 W", "C4\n+ khoảng nghỉ\nphân cấp", "C5\n+ ngưỡng\n500 W"]
     fig, ax = plt.subplots(figsize=(WIDE, 3.3))
     for k, (key, lab, c) in enumerate([("precision", "Độ chính xác", BLUE), ("recall", "Độ thu hồi", FOG8), ("f1", "F1", FOG1)]):
         ax.bar([i + (k - 1) * 0.26 for i in range(len(rows))], [float(r[key]) for r in rows], width=0.24, color=c, label=lab)

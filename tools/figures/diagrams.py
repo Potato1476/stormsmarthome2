@@ -369,7 +369,7 @@ def aiops():
         arrow(ax, a.right(), b.left())
     gw = box(ax, 0.2, 1.22, 1.66, 0.62, "Gateway", ["giãn nhịp gửi lô ×1, ×2, ×4;", "mức GZIP, cửa sổ, drain"], fc=F_GREEN, ec=FOG8, fs=FS_S - 0.6)
     slo = box(ax, 2.35, 1.22, 1.6, 0.62, "Prometheus: SLO", ["freshness 99 %, delivery 99,9 %;", "burn-rate đa cửa sổ"])
-    otel = box(ax, 0.2, 0.15, 1.66, 0.62, "OpenTelemetry", ["vết biên → mây → DB,", "lưu tại Jaeger"], fc=F_PURPLE)
+    otel = box(ax, 0.2, 0.15, 1.66, 0.62, "OpenTelemetry", ["vết biên → đám mây → DB,", "lưu tại Jaeger"], fc=F_PURPLE)
     slack = box(ax, 2.35, 0.21, 1.45, 0.5, "Slack", "một thông báo mỗi sự cố", fc=F_GRAY)
     group(ax, 4.38, 0.08, 1.64, 1.0, "Vòng chậm", ec=FOG1, fc=F_ORANGE)
     rca = box(ax, 4.46, 0.17, 1.48, 0.62, "Tác tử chẩn đoán (LLM)", ["LLM chỉ đọc, RAG,", "thứ tự khởi phát"], tfs=FS_S - 0.3)
