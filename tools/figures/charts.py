@@ -201,8 +201,8 @@ def kb2_queue():
 
 def kb2_e2e():
     """Số dòng thiết bị trong DB theo từng phút quanh sự cố. Nguồn: kb2_e2e/{morning,fixed}/*.json"""
-    panels = [("morning", "Mất WAN 12 phút, spout chưa tự đăng ký lại topic", MONO),
-              ("fixed", "Mất WAN 5 phút, spout tự đăng ký lại topic", FOG8)]
+    panels = [("morning", "Mất WAN 12 phút, spout chưa tự đăng ký lại chủ đề", MONO),
+              ("fixed", "Mất WAN 5 phút, spout tự đăng ký lại chủ đề", FOG8)]
     fig, axes = plt.subplots(2, 1, figsize=(WIDE, 4.4), sharex=True)
     for ax, (d, title, c) in zip(axes, panels):
         j = json.load(open(sorted(glob.glob(os.path.join(R, "kb2_e2e", d, "*.json")))[-1]))
@@ -380,8 +380,8 @@ def wan_outage():
 def trace_breakdown():
     """Độ trễ theo chặng. Nguồn: aiops/tracing/trace_breakdown.json"""
     d = json.load(open(os.path.join(R, "aiops/tracing/trace_breakdown.json")))["summary_ms"]
-    stages = [("publish", "Gateway nén và publish"), ("wan_transport", "Truyền qua WAN"),
-              ("merge", "Đám mây gộp lô"), ("wait_trigger", "Chờ nhịp ghi DB"), ("db_write", "Ghi DB")][::-1]
+    stages = [("publish", "Gateway nén và gửi lô"), ("wan_transport", "Truyền qua WAN"),
+              ("merge", "Đám mây gộp lô"), ("wait_trigger", "Chờ nhịp ghi cơ sở dữ liệu"), ("db_write", "Ghi cơ sở dữ liệu")][::-1]
     fig, ax = plt.subplots(figsize=(WIDE, 2.85))
     names = [n for _, n in stages]
     p50 = [d[k]["p50"] for k, _ in stages]
