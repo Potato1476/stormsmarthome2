@@ -1802,7 +1802,7 @@ e2e max & $\approx$ 1.073 s & $\approx$ 83 s & $\approx$ 82 s \\
 WAN (kB/phút) & 1.949 & \textbf{390,8} (giảm 4,99 lần) & 413,7 \\
 Mức sử dụng bolt trên đám mây & $\approx$ 64\% (bolt split) & $\approx$ 20\% (merge) & $\approx$ 5\% (merge) \\
 Mức sử dụng bolt tại gateway (\code{gwcap\_max}) & không có tầng biên & 0,25\% & 1,12\% \\
-Mất dữ liệu khi mất kết nối WAN 30 phút & không có cơ chế lưu tạm (suy từ thiết kế QoS 0, không đo) & \multicolumn{2}{C{4.9cm}}{\textbf{0,0\%} (đo trên đoạn truyền GW$\to$broker, KB2; DB 300 s: \Cref{sec:kb2-e2e})} \\
+Mất dữ liệu khi mất kết nối WAN 30 phút & không có cơ chế lưu tạm (suy từ thiết kế QoS 0, không đo) & \multicolumn{2}{C{4.9cm}}{\textbf{0,0\%} (đo trên đoạn truyền gateway $\to$ broker, KB2; DB 300 s: \Cref{sec:kb2-e2e})} \\
 Tự phục hồi sự cố biên & không có tầng biên & \multicolumn{2}{C{4.9cm}}{MTTR 6,6 s (đo, KB-CHAOS)} \\
 \bottomrule
 \end{tabular}
@@ -1992,7 +1992,7 @@ Các giá trị trong \Cref{tab:energy} là \textit{ước tính theo mô hình}
 \textbf{Chỉ số} & \textbf{Monolithic (c5.2xlarge)} & \textbf{Fog (t3.large + 8 Pi 3)} \\
 \midrule
 Công suất đám mây & 34,00 W (giả định 50\% CPU 8 vCPU) & \textbf{2,70 W} (từ CPU đo) \\
-Công suất biên & 0 W & 18,50 W (8 GW, CPU 12,9\%/GW) \\
+Công suất biên & 0 W & 18,50 W (8 gateway, CPU 12,9\%/gateway) \\
 \textbf{Tổng công suất} & \textbf{34,00 W} & \textbf{21,20 W} ($-$37,6\%) \\
 Điện năng/tháng & 24,48 kWh & 15,27 kWh \\
 Phát thải/tháng & \textbf{10,04 kgCO$_2$} (lưới SG 0,41) & \textbf{10,39 kgCO$_2$} (SG + lưới VN 0,72) \\

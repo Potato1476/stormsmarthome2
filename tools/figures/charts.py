@@ -275,7 +275,7 @@ def cost_slope():
     # Nguồn: tab:tco (Raspberry Pi 3 Model B+, ≈ 68 USD/bộ)
     fig, ax = plt.subplots(figsize=(WIDE, 3.4))
     plans = [
-        ("A. Monolithic scale-up, c5.2xlarge", MONO, "-", 0, 286.2),
+        ("A. Monolithic mở rộng dọc, c5.2xlarge", MONO, "-", 0, 286.2),
         ("B. Fog, t3.large + 8 Pi 3", FOG8, "-", 544, 79.9),
         ("B′. Fog, t3.small + 8 Pi 3", FOG1, "--", 544, 22.1),
         ("C. Fog, t3.small + 1 Pi 3", BLUE, "-.", 68, 19.65),
@@ -363,8 +363,8 @@ def wan_outage():
     a1.set_ylabel("Độ sâu hàng đợi (lô)")
     a1.set_ylim(0, 1650)
     a1.yaxis.set_major_formatter(VN0)
-    a2.step(t, [lvl[r["mode_v2"]] for r in rows], where="post", color=MONO, label="Engine v2")
-    a2.step(t, [lvl[r["mode_v1"]] for r in rows], where="post", color=GRAY, ls="--", lw=1.1, label="Controller v1")
+    a2.step(t, [lvl[r["mode_v2"]] for r in rows], where="post", color=MONO, label="Bộ điều khiển v2")
+    a2.step(t, [lvl[r["mode_v1"]] for r in rows], where="post", color=GRAY, ls="--", lw=1.1, label="Bộ điều khiển v1")
     a2.set_yticks([0, 1, 2])
     a2.set_yticklabels(["NORMAL", "DEGRADED", "CRITICAL"])
     a2.set_ylim(-0.35, 2.65)

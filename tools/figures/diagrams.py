@@ -307,11 +307,11 @@ def mono_topo():
 
 def saf_sm():
     fig, ax = canvas(5.0, 1.75)
-    on = box(ax, 0.3, 0.5, 1.45, 0.6, "ONLINE", "flush → publish MQTT", fc=F_GREEN, ec=FOG8, tfs=FS)
-    off = box(ax, 3.25, 0.5, 1.45, 0.6, "OFFLINE", "flush → ghi queue.jsonl", fc=F_ORANGE, ec=FOG1, tfs=FS)
-    arrow(ax, on.right(0.72), off.left(0.72), "publish lỗi (mất WAN)", loff=(0, 0.09))
+    on = box(ax, 0.3, 0.5, 1.45, 0.6, "ONLINE", "gửi lô → MQTT", fc=F_GREEN, ec=FOG8, tfs=FS)
+    off = box(ax, 3.25, 0.5, 1.45, 0.6, "OFFLINE", "gửi lô → ghi queue.jsonl", fc=F_ORANGE, ec=FOG1, tfs=FS)
+    arrow(ax, on.right(0.72), off.left(0.72), "gửi lỗi (mất WAN)", loff=(0, 0.09))
     arrow(ax, off.left(0.28), on.right(0.28), "kết nối lại: drainQueue() xả tuần tự,\nxoá mục sau khi gửi thành công", loff=(0, -0.2))
-    for b, t in ((on, "publish thành công"), (off, "tích lũy 6 lô/phút mỗi gateway")):
+    for b, t in ((on, "gửi thành công"), (off, "tích lũy 6 lô/phút mỗi gateway")):
         arrow(ax, b.top(0.36), b.top(0.64), rad=-1.5)
         label(ax, b.cx, b.t + 0.5, t)
     save(fig, "saf_sm")
@@ -325,7 +325,7 @@ def bolt_mapping():
     bs = [box(ax, 0.3, 1.82 - i * 0.52, 1.06, 0.36, None, n) for i, n in enumerate(names)]
     gw = box(ax, 2.75, 1.68, 3.25, 1.27, "Fog gateway: Bolt_ingest",
              ["• lọc và phân loại cửa sổ (thay split)", "• tích lũy (count, sum) cho 6 cửa sổ (nửa đầu của avg)",
-              "• phát hiện bất thường EWMA, cảnh báo", "không tuple nội bộ; mỗi 60 s flush một lô nén"],
+              "• phát hiện bất thường EWMA, cảnh báo", "không tuple nội bộ; mỗi 60 s gửi một lô nén"],
              fc=F_GREEN, ec=FOG8, align="left", tfs=FS, italic_last=True)
     cl = box(ax, 2.75, 0.1, 3.25, 1.42, "Fog cloud: Bolt_cloudMerge",
              ["• hợp nhất lô; avg = sum / count (nửa sau của avg)", "• roll-up household, house (thay sum)",
@@ -388,7 +388,7 @@ def deploy_tiers():
     fig, ax = canvas(4.2, 3.2)
     group(ax, 0.08, 1.28, 4.04, 1.84, "Máy trạm thực nghiệm", ec=GRAY, fc=F_GRAY)
     pub = box(ax, 0.22, 2.3, 1.62, 0.55, "40 tiến trình publisher", "bộ dữ liệu DEBS, ≈ 10 msg/s mỗi nhà", fs=FS_S - 0.5)
-    lmq = box(ax, 2.55, 2.3, 1.4, 0.55, "Mosquitto cục bộ", "topic iot-data")
+    lmq = box(ax, 2.55, 2.3, 1.4, 0.55, "Mosquitto cục bộ", "chủ đề iot-data")
     gw = box(ax, 0.22, 1.4, 3.73, 0.62, "Gateway (Docker, mỗi container 1 vCPU, 1 GB)",
              "kịch bản 8-GW: gw-01 … gw-08, mỗi gateway 5 nhà; kịch bản 1-GW: gw-single, 40 nhà",
              fc=F_GREEN, ec=FOG8, fs=FS_S - 0.5, tfs=FS_S)
