@@ -297,7 +297,7 @@ Hà Nội, ngày \dots\ tháng \dots\ năm 2026\\[4pt]
 \addcontentsline{toc}{chapter}{Tóm tắt}
 {\fontsize{12}{16}\selectfont
 
-Triển khai IoT nhà thông minh theo hướng xử lý tập trung trên đám mây (cloud-centric) khiến băng thông mạng diện rộng tăng theo số thiết bị và các thành phần tập trung (máy chủ, broker, cơ sở dữ liệu) có nguy cơ trở thành điểm nghẽn khi tải tăng. Trên môi trường giả lập (testbed) giám sát điện năng 40 hộ gia đình dùng bộ dữ liệu DEBS 2014 phát lại, đồ án xây dựng hệ Monolithic làm hệ cơ sở (baseline), thiết kế lại thành hệ Fog Computing (điện toán sương mù) với mười một cải tiến kỹ thuật trên cùng nền tảng Apache Storm, rồi đo so sánh qua tám kịch bản thực nghiệm bằng cùng một bộ công cụ.
+Triển khai IoT nhà thông minh theo hướng xử lý tập trung trên đám mây (cloud-centric) khiến băng thông mạng diện rộng tăng theo số thiết bị và các thành phần tập trung (máy chủ, broker, cơ sở dữ liệu) có nguy cơ trở thành điểm nghẽn khi tải tăng. Trên môi trường giả lập (testbed) giám sát điện năng 40 nhà dùng bộ dữ liệu DEBS 2014 phát lại, đồ án xây dựng hệ Monolithic làm hệ cơ sở (baseline), thiết kế lại thành hệ Fog Computing (điện toán sương mù) với mười một cải tiến kỹ thuật trên cùng nền tảng Apache Storm, rồi đo so sánh qua tám kịch bản thực nghiệm bằng cùng một bộ công cụ.
 
 Hệ Monolithic trên máy chủ 2 vCPU bão hòa từ mức tải 20 nhà: ở tải đỉnh phát sinh $\approx$ 905 tuple lỗi/giây và độ trễ tăng từ 48 lên 779 giây. Tăng mức độ song song của bolt đầu nguồn làm tốc độ lỗi tăng gấp đôi, cho thấy điểm nghẽn nằm ở cấu trúc pipeline ($\approx$ 37,5 tuple trung gian/bản tin qua 32 bolt) trên 2 vCPU cố định. Hệ Fog triển khai gateway biên trên Raspberry Pi 3 Model B+ (phụ trách cả 40 nhà ở kịch bản 1 gateway, hoặc kết hợp 7 container giả lập ở kịch bản 8 gateway) để tổng hợp cục bộ, nén và gửi theo lô. Nhờ đó, hệ Fog xử lý toàn bộ tải đỉnh với 0 tuple lỗi, giữ độ trễ ổn định và giảm $\approx$ 5 lần băng thông WAN. Khi mất kết nối WAN 30 phút, hệ không mất lô nào trên đoạn truyền từ gateway đến broker (và kiểm chứng toàn vẹn dữ liệu từ biên tới cơ sở dữ liệu ở kịch bản mất mạng 300 giây), đồng thời tự phục hồi sự cố biên trong 6,6 giây. Theo tính toán từ đơn giá thị trường, phương án Fog hòa vốn sau $\approx$ 2,6 tháng và tiết kiệm 67\% (trên cấu hình cỡ máy chủ đã đo) đến 92\% (các cấu hình tính toán) TCO ba năm.
 
@@ -536,12 +536,12 @@ Streaming) nằm ngoài phạm vi.
   riêng (\Cref{sec:metrics}).
   \item Tầng AIOps tích hợp trên nền hệ Fog: bộ phát hiện biên v2.1, bộ điều khiển
   MAPE-K v2, cảnh báo SLO theo tốc độ tiêu thụ ngân sách lỗi (burn-rate), truy vết OpenTelemetry và tác tử LLM chẩn đoán
-  nguyên nhân gốc rễ có đo độ bám dữ liệu (grounding), được đánh giá trên các lỗi tiêm vào chuỗi đo DEBS và 11 tình huống sự cố có nhãn.
+  nguyên nhân gốc rễ có đo độ bám dữ liệu (grounding), được đánh giá trên các lỗi tiêm vào chuỗi đo DEBS và 11 tình huống có nhãn (9 sự cố và 2 ca xung nhiễu ngắn không phải sự cố).
   \item Ứng dụng web cho chủ nhà: tính tiền điện bậc thang EVN, dự báo, cảnh báo, gợi ý
   tiết kiệm và trợ lý hỏi đáp, đọc trực tiếp các bảng của pipeline.
   \item Quy trình đo tái lập dùng chung cho cả hai kiến trúc (cùng kịch bản lệnh, cùng quy tắc
   đọc số, cùng truy vấn độ trễ) và phân tích kinh tế so sánh mở rộng theo chiều dọc (scale-up) với mở rộng theo chiều ngang (scale-out) theo đơn giá
-  thị trường 7/2026.
+  thị trường tháng 7/2026.
 \end{enumerate}
 
 \section*{6. Cấu trúc đồ án}
@@ -553,8 +553,7 @@ lý thuyết về IoT, Fog Computing, Apache Storm, bộ dữ liệu DEBS và c�
 dụng web. \Cref{ch:ketqua-mono} trình bày phương pháp thực nghiệm và kết quả của hệ
 Monolithic; \Cref{ch:ketqua-fog} là kết quả của hệ Fog và tầng AIOps. \Cref{ch:sosanh}
 so sánh hai kiến trúc về hiệu năng, chi phí và năng lượng, kèm phân tích nguyên nhân
-chính của điểm nghẽn. Phụ lục cung cấp truy vấn đo lường, chi tiết kỹ thuật tầng AIOps, danh mục hình
-và hướng dẫn tái lập.
+chính của điểm nghẽn. Phụ lục cung cấp truy vấn đo lường, chi tiết kỹ thuật tầng AIOps, quy trình tái lập thực nghiệm và ánh xạ mã nguồn.
 
 % ============================================================================
 % CHƯƠNG 1 — CƠ SỞ LÝ THUYẾT
@@ -791,7 +790,7 @@ Google SRE \cite{sre-workbook} và chuẩn truy vết phân tán OpenTelemetry/W
 Toshniwal và cộng sự \cite{toshniwal2014} (Storm@\allowbreak Twitter) & Triển khai cụm Apache Storm tập trung trong trung tâm dữ liệu & Xử lý luồng thời gian thực quy mô lớn, bảo đảm ít nhất một lần qua cơ chế acker & Thiết kế cho mạng nội bộ trung tâm dữ liệu; chưa xét đường truyền WAN hẹp hoặc mất kết nối biên--mây & Kế thừa nền tảng Storm; chỉ ra hiện tượng quá tải khi đặt topology 32 bolt có hệ số phân nhánh tuple lớn trên máy chủ 2 vCPU \\
 Cardellini và cộng sự \cite{cardellini2016} & Mô hình quy hoạch nguyên (ILP) đặt toán tử trên cụm Apache Storm phân tán địa lý & Giảm độ trễ mạng và tối ưu thông lượng khi phân bố các bolt giữa các nút phân tán & Giữ nguyên cấu trúc đồ thị bolt của ứng dụng; chưa xét nén theo lô hay lưu tạm khi đứt kết nối WAN & Đồ án không chỉ di dời vị trí bolt mà tái cấu trúc 32 bolt thành 2 bolt tích lũy gia tăng, kết hợp nén lô GZIP và lưu tạm tại biên \\
 Taneja và Davy \cite{taneja2017} & Thuật toán ánh xạ mô-đun ứng dụng IoT lên tầng Fog--Cloud, đánh giá trên bộ mô phỏng iFogSim & Giảm độ trễ vòng lặp điều khiển và mức tiêu thụ băng thông mạng diện rộng so với đặt thuần đám mây & Đánh giá trên môi trường mô phỏng; chưa kiểm chứng hiệu ứng tranh chấp luồng JVM, khởi động lại container hay trùng lặp bản ghi DB & Đồ án triển khai và đo trên hệ thống thực nghiệm gồm máy ảo AWS và container biên với quy trình kiểm chứng lũy đẳng MySQL \\
-Yi và cộng sự \cite{yi2015}; Mahmud và cộng sự \cite{mahmud2018} & Khảo sát và phân loại kiến trúc, bài toán quản lý tài nguyên và độ tin cậy trong Fog Computing & Hệ thống hóa các tiêu chí đánh giá (độ trễ, băng thông, năng lượng, khả năng chịu lỗi) và kiến trúc phân tầng & Công trình khảo sát lý thuyết, không cung cấp bộ số đo so sánh định lượng trên một bài toán chuẩn như DEBS 2014 & Kế thừa bộ tiêu chí đa chiều để đánh giá định lượng trên bài toán giám sát điện năng 40 hộ gia đình \\
+Yi và cộng sự \cite{yi2015}; Mahmud và cộng sự \cite{mahmud2018} & Khảo sát và phân loại kiến trúc, bài toán quản lý tài nguyên và độ tin cậy trong Fog Computing & Hệ thống hóa các tiêu chí đánh giá (độ trễ, băng thông, năng lượng, khả năng chịu lỗi) và kiến trúc phân tầng & Công trình khảo sát lý thuyết, không cung cấp bộ số đo so sánh định lượng trên một bài toán chuẩn như DEBS 2014 & Kế thừa bộ tiêu chí đa chiều để đánh giá định lượng trên bài toán giám sát điện năng 40 nhà \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1619,7 +1618,7 @@ Trên hai kịch bản sự cố và một kịch bản vận hành bình thư�
 
 \begin{table}[!htbp]
 \centering\footnotesize
-\caption{So sánh phản ứng của bộ điều khiển v1 và bộ điều khiển AIOps v2 trên ba kịch bản hạ tầng phát lại}
+\caption{So sánh phản ứng của bộ điều khiển v1 và bộ điều khiển AIOps v2 trên hai kịch bản sự cố và một kịch bản vận hành bình thường}
 \label{tab:aiops-ops}
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{L{3.5cm} L{2.0cm} L{2.2cm} R{1.6cm} R{2.2cm} L{2.6cm}}

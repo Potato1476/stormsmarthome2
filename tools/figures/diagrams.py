@@ -204,7 +204,7 @@ def tuple_tree():
 
 def arch_mono():
     fig, ax = canvas(6.1, 1.95)
-    group(ax, 0.05, 0.18, 1.3, 1.25, "40 hộ gia đình")
+    group(ax, 0.05, 0.18, 1.3, 1.25, "40 nhà")
     pub = box(ax, 0.15, 0.33, 1.1, 0.72, "Publisher MQTT ×40", ["bộ dữ liệu DEBS,", "≈ 10 msg/s mỗi nhà"], fc=F_GREEN)
     group(ax, 2.3, 0.1, 3.75, 1.77, "AWS EC2 t3.large (2 vCPU, 7,8 GB): pipeline tập trung", ec=FOG1, fc=F_ORANGE)
     mq = box(ax, 2.42, 0.48, 0.82, 0.42, "Mosquitto", "broker")
@@ -226,7 +226,7 @@ def arch_fog():
     PUR = "#7A4FA3"
     dot = (0, (1, 2))
     # ── Hộ gia đình
-    group(ax, 0.05, 3.3, 0.9, 1.12, "40 hộ gia đình")
+    group(ax, 0.05, 3.3, 0.9, 1.12, "40 nhà")
     pub = box(ax, 0.10, 3.43, 0.80, 0.72, "Publisher × 40", ["bộ dữ liệu DEBS,", "≈ 10 msg/s/nhà"], fs=FS_S - 0.5)
     # ── Tầng biên
     group(ax, 1.1, 0.85, 2.75, 3.57, "Tầng biên: 1 Raspberry Pi 3 + 7 gateway (1 vCPU, 1 GB)", ec=FOG8, fc=F_GREEN)
