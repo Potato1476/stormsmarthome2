@@ -101,3 +101,48 @@ Bảng B.1 | đổi CPU biên lấy byte WAN; khi nào xả hàng đợi vào WA
 1. **§4.5.3:** Cụm *"giảm khoảng 8 lần số lượt gửi (348 và 324 so với 2.902)"* — thực tế `2.902 / 348 ≈ 8,3` và `2.902 / 324 ≈ 9,0`; tác giả cân nhắc đổi thành *"khoảng 8--9 lần"*.
 2. **§5.4:** Cụm *"năng lực lý thuyết của bolt đạt khoảng 20.000 msg/s (gấp ≈ 270 lần)"* — tính từ `248,8 / 1,12% ≈ 22.200 msg/s` và hệ số góc `0,00445%/msg/s` (`≈ 22.500`); nếu giữ `20.000` nên thêm chữ *"làm tròn xuống"*.
 3. **§5.7 (D22):** Bổ sung trích dẫn tài liệu tham khảo `[n]` chính thức cho hai hệ số phát thải lưới điện (`0,72 kgCO2/kWh` của Bộ TN&MT và `0,41 kgCO2/kWh` của EMA Singapore).
+
+---
+
+## Lượt hoàn thiện bổ sung theo `AUDIT.md` (commit từng nhóm A → F)
+
+vị trí | trước | sau | mã
+---|---|---|---
+Tóm tắt (L300); Bảng 1.3 (L794); Hình 2.1 & 2.2 (`diagrams.py:207,229`) | 40 hộ gia đình | 40 nhà | A4
+Mở đầu §5 (L539) | 11 tình huống sự cố có nhãn | 11 tình huống có nhãn (9 sự cố và 2 ca xung nhiễu ngắn không phải sự cố) | A3
+Mở đầu §5 (L544) | đơn giá thị trường 7/2026 | đơn giá thị trường tháng 7/2026 | A13
+Mở đầu §6 (L556) | chi tiết kỹ thuật tầng AIOps, danh mục hình và hướng dẫn tái lập | chi tiết kỹ thuật tầng AIOps, quy trình tái lập thực nghiệm và ánh xạ mã nguồn | A9
+Bảng 4.8 (L1622) | trên ba kịch bản hạ tầng phát lại | trên hai kịch bản sự cố và một kịch bản vận hành bình thường | A8
+Toàn văn (16 vị trí: Danh mục viết tắt, Mở đầu, Bảng 1.3, §2.4.7, Bảng 2.3, Kết luận, Hướng phát triển 2, Bảng B.1, Bảng C.1, Hình 2.6) | mây (đứng một mình: biên--mây, lên mây, cụm mây, tại mây, (mây)) | đám mây (0 kết quả `(?<!đám )\bmây\b`) | B
+Toàn văn (12 vị trí trong `.tex` + Hình 3.2 & 5.2 trong `charts.py`) | KB/phút; 90 KB đĩa | kB/phút; 90 kB đĩa | B
+Bảng 1.2 (L740) | Mức sử dụng bolt (`cap`, capacity); dù `cap` chỉ 60--80% | Mức sử dụng bolt (capacity); dù mức sử dụng bolt chỉ 60--80% | B
+§1.3.3 (L698) | độ trễ e2e (lần đầu Chương 1) | độ trễ đầu--cuối (e2e) | B
+Mở đầu Chương 4 (L1364) | dùng cửa sổ `sliceGap=1` | dùng khoảng dữ liệu 1 phút (`sliceGap=1`) | B
+§2.5, §4.5.1, Bảng 4.6, Hình 4.3 (`charts.py:309`), Phụ lục B.1 | lặp lại `cooldown` sau lần định nghĩa đầu ở §2.4.5 | chỉ dùng `khoảng nghỉ cảnh báo` (`+ khoảng nghỉ phân cấp`) | B
+Hình 2.3, 2.4, 3.1 (`diagrams.py:310–314,328,391`) | flush → publish MQTT; publish lỗi/thành công; topic iot-data | gửi lô → MQTT; gửi lỗi/thành công; chủ đề iot-data | C
+Hình 4.4 & 5.3 (`charts.py:278,366–367`) | Engine v2 / Controller v1; A. Monolithic scale-up | Bộ điều khiển v2 / Bộ điều khiển v1; A. Monolithic mở rộng dọc | C
+Bảng 5.1 (L1805) & Bảng 5.6 (L1995) | đoạn truyền GW→broker; 8 GW, CPU 12,9%/GW | đoạn truyền gateway → broker; 8 gateway, CPU 12,9%/gateway | C
+Tóm tắt, Mở đầu, §2.1, §5.1, §5.6, Kết luận (6 chỗ) | cỡ máy chủ / cỡ máy ảo / cỡ máy | cấu hình máy chủ / cấu hình máy ảo | D
+Mở đầu, §3.1, Kết luận (3 chỗ thân bài; giữ Lời cảm ơn) | đo đạc | đo / thực hiện các phép đo | D
+Mở đầu mục tiêu 3 (L501) | mức chiếm dụng tài nguyên | mức sử dụng tài nguyên | D
+§1.1.2 (L587–589) | nguồn phát/nguồn nhận; phát tối đa một lần | bên phát/bên nhận; chuyển phát tối đa một lần (at most once) | D
+§1.1.3 (L595, L603) | báo giá trị đo; không trực tiếp bằng | ghi nhận và gửi giá trị đo; không đồng nhất với | D
+Bảng 1.1 (L626), §2.3.3 (L947), §4.3 (L1471, L1484), §4.5.1–4.5.2 (L1577, L1592) | rất hạn chế / rất thấp / rất nhanh / rất nhỏ / rất lớn | bỏ từ "rất", thay bằng số đo hoặc tính từ chuẩn (`\sigma \approx 3--4 W`, `957 FP`, `2.445 cảnh báo sai`) | D
+§1.2.2 (L638), §1.3.3 (L712), §1.4 (L718) | được áp vào; khiến hệ càng quá tải nặng hơn; thu thập/hiển thị chỉ số TSDB | được vận dụng ở; làm mức quá tải trầm trọng thêm; thu thập và lưu chỉ số vào cơ sở dữ liệu chuỗi thời gian (TSDB), hiển thị bằng Grafana | D
+§1.5 (L749–755) | Hoán đổi tên chỉ số; Dao động/đóng băng bộ đếm; Trong báo cáo | Exporter đặt nhầm tên chỉ số; Bộ đếm thống kê dao động hoặc ngừng cập nhật; Trong đồ án | D
+Bảng 1.3 (L788–794) | cột "Hạn chế" | cột "Phạm vi và nội dung chưa đề cập" (ô bắt đầu bằng "Chưa xét..." / "Chỉ đánh giá...") | D
+§2.1 (L806), §2.2.1 (L848), §2.3.3 (L933) | đối chiếu hai kiến trúc được xây dựng dưới dạng sơ đồ khối; chỉ cơ chế phân nhánh; ngữ nghĩa thay thế theo khóa | trình bày sơ đồ khối của hai kiến trúc; dùng để chỉ cơ chế phân nhánh; nguyên tắc ghi đè theo khóa (REPLACE): lô đến sau thay thế giá trị cũ của cùng khoảng thời gian | D
+§2.4.10, Bảng 2.3, §4.4, Hướng phát triển 7 (4 chỗ) | tắt / bật (cấu hình) | vô hiệu hóa / kích hoạt | D
+§3.2 (L1267), Bảng 4.8 (L1624), §4.5.3 (L1633), §5.4 (L1906), Phụ lục B.2 (L2121) | chạm ngưỡng / chưa chạm 100% | đạt ngưỡng / chưa đạt 100% | D
+Hình 4.1 (L1478), Bảng 4.4 & §4.4 (L1518–1525), §4.5.1 (L1539), §4.6 (L1729, L1751) | bám sát; tức thì; dao động tự nhiên của nền tải; trúng lỗi; nếu treo | trùng với; ngay sau khi đổi chế độ; dao động ngẫu nhiên vốn có của tải nền; bị tiêm lỗi; nếu tiến trình ngừng phản hồi | D
+Mở đầu, §1.2.1, §2.2.1, §2.3.1 (`\label{sec:fog-gw}`), §4.1–4.2, §4.6, §5.6–5.7, Kết luận | Tách câu dài (>60 từ) và gom mô tả lặp lại 8 lần về 1 Pi 3 thật + 7 container giả lập | Định nghĩa chuẩn một lần "cấu hình 8 gateway" và "cấu hình 1 gateway" tại §2.3.1, các mục khác dẫn chéo `\Cref{sec:fog-gw}` | E
+Bảng 4.10 (L1671), Bảng 5.1 (L1793), Bảng 5.2 (L1819–1821), Bảng 5.4 (L1892) | Tắt sau khi WAN phục hồi; Chỉ số @ 40/20 nhà; Xử lý (msg/s); Lỗi/s | Ngừng cảnh báo sau khi WAN phục hồi; Chỉ số tại 40/20 nhà; Thông lượng xử lý (msg/s); Tuple lỗi/s | F
+
+## Những chỗ chưa chắc chắn (để tác giả xem xét thêm)
+
+1. **Từ `"cỡ mẫu"` (§3.1.2, Kết luận mục 2) và `"cỡ lô"` (§4.3):** Đã giữ nguyên theo quy ước nhóm D (chỉ đổi `"cỡ máy"` → `"cấu hình máy ảo/máy chủ"`).
+2. **Nhãn viết tắt `"8-GW"` / `"1-GW"` ở tiêu đề cột Bảng 5.1, 5.2, 5.5 và Hình 3.1 (`deploy_tiers`):** `GW` đã được định nghĩa trong Danh mục từ viết tắt; đã đổi toàn bộ `GW` đứng lẻ trong ô nội dung (Bảng 5.1, 5.6) sang `gateway`, còn giữ `Fog 8-GW`/`Fog 1-GW` ở tiêu đề cột hẹp để không tăng số dòng/số trang.
+3. **Cụm `"mỗi hộ gia đình"` ở Mở đầu §1 (dòng 465):** Ngữ cảnh nói chung về thị trường IoT dân dụng toàn cầu (`\cite{iotanalytics}`), không phải đơn vị tải 40 nhà của thực nghiệm DEBS, nên tạm giữ nguyên.
+4. **Cụm `"đo đạc"` ở Lời cảm ơn (dòng 374):** Đã giữ nguyên đúng theo chỉ dẫn nhóm D.
+5. **Từ `"tắt/bật"` trong ngữ cảnh `"bật và tắt truy vết"` (§4.5.5, Phụ lục B.4):** Mang nghĩa bật/tắt cờ `OTEL_ENABLED` trong phép so sánh A/B nên tạm giữ để dễ đọc; nếu muốn tuyệt đối hóa có thể đổi thành *"kích hoạt và vô hiệu hóa truy vết"*.
+6. **D22 (§5.7):** Hệ số phát thải `0,72 kgCO2/kWh` (Bộ TN&MT) và `0,41 kgCO2/kWh` (EMA Singapore) hiện chưa có mục `\bibitem` chính thức — đề nghị tác giả bổ sung nguồn truy cập.

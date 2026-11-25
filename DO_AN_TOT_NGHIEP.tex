@@ -1621,7 +1621,7 @@ Trên hai kịch bản sự cố và một kịch bản vận hành bình thư�
 \setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{L{3.5cm} L{2.0cm} L{2.2cm} R{1.6cm} R{2.2cm} L{2.6cm}}
 \toprule
-\textbf{Kịch bản} & \textbf{Phát hiện (v1)} & \textbf{Phát hiện (v2, lớp)} & \textbf{Thời gian phát hiện TB MTTD (v2)} & \textbf{Thời gian báo sớm trước khi chạm ngưỡng nguy hiểm} & \textbf{Số sự kiện thô gộp thành 1 sự cố} \\
+\textbf{Kịch bản} & \textbf{Phát hiện (v1)} & \textbf{Phát hiện (v2, lớp)} & \textbf{Thời gian phát hiện TB MTTD (v2)} & \textbf{Thời gian báo sớm trước khi đạt ngưỡng nguy hiểm} & \textbf{Số sự kiện thô gộp thành 1 sự cố} \\
 \midrule
 Mất kết nối WAN (KB2) & không phát hiện & t+15 s (z-score) & \textbf{15 s} & 345 s & 128 thô $\rightarrow$ \textbf{1} sự cố \\
 Hiệu năng đám mây suy giảm dần (độ trễ gửi lô tăng dần, không mất kết nối) & không phát hiện & t+240 s (CUSUM) & \textbf{240 s} & \textbf{2.700 s} & 286 thô $\rightarrow$ \textbf{1} sự cố \\
@@ -1630,7 +1630,7 @@ Vận hành bình thường 1 giờ & 0 lần chuyển chế độ nhầm & \tex
 \end{tabular}
 \end{table}
 
-\Cref{tab:aiops-policy} so sánh ba chiến lược phân bố (\textit{tĩnh -- static}, \textit{phản ứng -- reactive} và \textit{chủ động -- proactive}) trên cùng chuỗi sự cố (\code{aiops\_policy\_replay.py}, 8 gateway, 6 cửa sổ mỗi lần gửi lô). Hai chiến lược tự thích ứng giảm khoảng 8 lần số lượt gửi lên WAN trong thời gian mất kết nối (348 và 324 lượt so với 2.902 lượt của cấu hình tĩnh). Hiệu quả này đạt được nhờ chế độ chỉ gửi ngay 3 cửa sổ gộp thô $\ge 15$ phút (\code{coarse}) kết hợp chính sách chỉ xả hàng đợi khi mạng bình thường (\code{drain=normal\_only}); 3 cửa sổ chi tiết ($< 15$ phút) được giữ tại biên và đồng bộ đầy đủ lên đám mây sau khi mạng phục hồi. Riêng chiến lược chủ động (dùng dự báo Holt để đề xuất chuyển sang CRITICAL khi ước lượng chạm ngưỡng trong $\le 8$ chu kỳ) chuyển sang CRITICAL sớm hơn 120 s, giảm 31\% độ sâu hàng đợi lúc chuyển chế độ (216 so với 312 lô) và không chuyển chế độ nhầm trong 1 giờ vận hành bình thường.
+\Cref{tab:aiops-policy} so sánh ba chiến lược phân bố (\textit{tĩnh -- static}, \textit{phản ứng -- reactive} và \textit{chủ động -- proactive}) trên cùng chuỗi sự cố (\code{aiops\_policy\_replay.py}, 8 gateway, 6 cửa sổ mỗi lần gửi lô). Hai chiến lược tự thích ứng giảm khoảng 8 lần số lượt gửi lên WAN trong thời gian mất kết nối (348 và 324 lượt so với 2.902 lượt của cấu hình tĩnh). Hiệu quả này đạt được nhờ chế độ chỉ gửi ngay 3 cửa sổ gộp thô $\ge 15$ phút (\code{coarse}) kết hợp chính sách chỉ xả hàng đợi khi mạng bình thường (\code{drain=normal\_only}); 3 cửa sổ chi tiết ($< 15$ phút) được giữ tại biên và đồng bộ đầy đủ lên đám mây sau khi mạng phục hồi. Riêng chiến lược chủ động (dùng dự báo Holt để đề xuất chuyển sang CRITICAL khi ước lượng đạt ngưỡng trong $\le 8$ chu kỳ) chuyển sang CRITICAL sớm hơn 120 s, giảm 31\% độ sâu hàng đợi lúc chuyển chế độ (216 so với 312 lô) và không chuyển chế độ nhầm trong 1 giờ vận hành bình thường.
 
 \begin{table}[!htbp]
 \centering\scriptsize
@@ -1668,7 +1668,7 @@ Luật SLO (\Cref{sec:design-slo-otel}) được đánh giá bằng phát lại 
 \label{tab:slo-live}
 \begin{tabular}{L{5.2cm} R{1.6cm} R{3.1cm} R{3.1cm}}
 \toprule
-\textbf{Luật} & \textbf{Số cảnh báo} & \textbf{Kích hoạt sau khi mất WAN} & \textbf{Tắt sau khi WAN phục hồi} \\
+\textbf{Luật} & \textbf{Số cảnh báo} & \textbf{Kích hoạt sau khi mất WAN} & \textbf{Ngừng cảnh báo sau khi WAN phục hồi} \\
 \midrule
 \code{OfflineQueueGrowing} (luật cũ) & 8 & 240 s & 101 s \\
 \code{SLOFastBurn} -- mục tiêu delivery & 1 & 195 s & 116 s \\
@@ -1790,7 +1790,7 @@ dữ liệu, cùng bộ đo. Trong cả hai cấu hình Fog (8 gateway hoặc 1 
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{L{4.5cm} R{3.0cm} R{2.7cm} R{2.2cm}}
 \toprule
-\textbf{Chỉ số @ 40 nhà} & \textbf{Monolithic} & \textbf{Fog 8-GW} & \textbf{Fog 1-GW} \\
+\textbf{Chỉ số tại 40 nhà} & \textbf{Monolithic} & \textbf{Fog 8-GW} & \textbf{Fog 1-GW} \\
 \midrule
 Thông lượng xử lý (msg/s) & $\approx$ 61 (quy đổi; bão hòa từ 20 nhà) & \textbf{248,6} & \textbf{248,8} \\
 Tuple lỗi/s & $\approx$ \textbf{905} & \textbf{0} & \textbf{0} \\
@@ -1816,9 +1816,9 @@ vẫn nằm trong vùng vận hành ổn định đối với Fog (\Cref{tab:com
 \label{tab:compare20}
 \begin{tabular}{L{4.6cm} R{2.8cm} R{2.4cm} R{2.4cm}}
 \toprule
-\textbf{Chỉ số @ 20 nhà} & \textbf{Monolithic} & \textbf{Fog 8-GW} & \textbf{Fog 1-GW} \\
+\textbf{Chỉ số tại 20 nhà} & \textbf{Monolithic} & \textbf{Fog 8-GW} & \textbf{Fog 1-GW} \\
 \midrule
-Xử lý (msg/s) & $\approx$ 73 (quy đổi, nghẽn) & \textbf{127,5} & 125,6 \\
+Thông lượng xử lý (msg/s) & $\approx$ 73 (quy đổi, nghẽn) & \textbf{127,5} & 125,6 \\
 Tuple lỗi/s & \textbf{346} & 0 & 0 \\
 e2e p50 (sliceGap=1) & \textbf{167 s} & 13,5 s & 13,6 s \\
 Mức sử dụng bolt tại gateway & không có tầng biên & 0,21\% & 0,69\% \\
@@ -1889,7 +1889,7 @@ tiếp (\Cref{sec:metrics}); \Cref{tab:mono-ceiling} trình bày ngưỡng xử 
 \label{tab:mono-ceiling}
 \begin{tabular}{c R{2.6cm} R{3.0cm} R{1.8cm} L{3.4cm}}
 \toprule
-\textbf{Mức tải} & \textbf{Tải thực (msg/s)} & \textbf{Monolithic xử lý (quy đổi)} & \textbf{Lỗi/s} & \textbf{Trạng thái} \\
+\textbf{Mức tải} & \textbf{Tải thực (msg/s)} & \textbf{Monolithic xử lý (quy đổi)} & \textbf{Tuple lỗi/s} & \textbf{Trạng thái} \\
 \midrule
 10 nhà & $\approx$ 65 & $\approx$ 65 (điểm neo) & \textbf{0} & dưới ngưỡng quá tải \\
 20 nhà & $\approx$ 127 & $\approx$ 73 (nghẽn) & \textbf{346} & vượt ngưỡng xử lý $\to$ quá tải \\
@@ -2118,7 +2118,7 @@ sum(fog_gateway_store_queue_size)
 
 \textbf{B.1. Bộ phát hiện biên (\Cref{sec:design-aiops}).} Giá trị $z$-score được tính trên đường cơ sở EWMA \cite{west1979} của bước trước ($\mu_{t-1},\sigma_{t-1}$) trước khi cập nhật đường cơ sở bằng mẫu mới $x_t$, với độ lệch chuẩn tối thiểu \code{MIN\_STD} $= 1$~W. Bản v2 thêm ngưỡng sàn công suất 150 W, nâng ngưỡng $z$ từ 3,0 lên 4,5 và dùng khoảng nghỉ cảnh báo phân cấp (mức CRITICAL vượt qua khoảng nghỉ của WARNING). Bản v2.1 thêm hai kênh có độ phức tạp $O(\text{số thiết bị})$ (36 bài kiểm thử đơn vị): STUCK (giá trị không đổi $\ge 240$ s trên thiết bị có độ lệch chuẩn $\sigma$ tại thời điểm bắt đầu đóng băng vượt ngưỡng biến thiên) và SILENCE (im lặng quá $\max(120\text{ s}, 8 \times \text{nhịp trung vị})$, kiểm tra theo đồng hồ).
 
-\textbf{B.2. Bốn tham số điều khiển phân bố.} Trạng thái hệ thống gồm độ sâu hàng đợi, độ trễ gửi lô, tốc độ gửi/nhận và trạng thái tải đám mây; hành động là tổ hợp 4 tham số trong \Cref{tab:aiops-knobs}. Bộ quyết định chính sách chuyển sang phục vụ các cửa sổ chi tiết ($< 15$ phút) tại biên khi WAN bất thường và giãn chu kỳ gửi lô khi đám mây suy giảm; chiến lược chủ động (proactive) dùng dự báo Holt để đề xuất chuyển sang CRITICAL khi ước lượng chạm ngưỡng nguy hiểm trong $\le 8$ chu kỳ.
+\textbf{B.2. Bốn tham số điều khiển phân bố.} Trạng thái hệ thống gồm độ sâu hàng đợi, độ trễ gửi lô, tốc độ gửi/nhận và trạng thái tải đám mây; hành động là tổ hợp 4 tham số trong \Cref{tab:aiops-knobs}. Bộ quyết định chính sách chuyển sang phục vụ các cửa sổ chi tiết ($< 15$ phút) tại biên khi WAN bất thường và giãn chu kỳ gửi lô khi đám mây suy giảm; chiến lược chủ động (proactive) dùng dự báo Holt để đề xuất chuyển sang CRITICAL khi ước lượng đạt ngưỡng nguy hiểm trong $\le 8$ chu kỳ.
 
 \begin{table}[!htbp]
 \centering\footnotesize
