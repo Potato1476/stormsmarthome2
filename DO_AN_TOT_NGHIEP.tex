@@ -296,12 +296,12 @@ Hà Nội, ngày \dots\ tháng \dots\ năm 2026\\[4pt]
 
 Triển khai IoT nhà thông minh theo hướng xử lý tập trung trên đám mây (cloud-centric) khiến băng thông mạng diện rộng tăng theo số thiết bị và các thành phần tập trung (máy chủ, broker, cơ sở dữ liệu) có nguy cơ trở thành điểm nghẽn khi tải tăng. Trên môi trường giả lập (testbed) giám sát điện năng 40 hộ gia đình dùng bộ dữ liệu DEBS 2014 phát lại, đồ án xây dựng hệ Monolithic làm hệ cơ sở (baseline), thiết kế lại thành hệ Fog Computing (điện toán sương mù) với mười một cải tiến kỹ thuật trên cùng nền tảng Apache Storm, rồi đo đối chứng qua tám kịch bản thực nghiệm bằng cùng một bộ công cụ.
 
-Hệ Monolithic trên máy chủ hai nhân bão hòa từ mức tải 20 nhà ($\approx$ 905 tuple lỗi/giây ở tải đỉnh, độ trễ tăng từ 48 lên 779 giây); tăng mức độ song song của bolt đầu nguồn làm tốc độ lỗi tăng gấp đôi, cho thấy điểm nghẽn xuất phát từ cấu trúc pipeline ($\approx$ 37,5 tuple trung gian/bản tin qua 32 bolt) trên 2 vCPU cố định. Hệ Fog triển khai gateway biên trên Raspberry Pi 3 Model B+ (phụ trách cả 40 nhà ở kịch bản 1 gateway, hoặc kết hợp 7 container giả lập ở kịch bản 8 gateway) để tổng hợp cục bộ, nén và gửi theo lô: hệ xử lý trọn tải đỉnh với 0 tuple lỗi, giữ độ trễ ổn định, giảm $\approx$ 5 lần băng thông WAN, không mất lô nào trên đoạn truyền từ gateway đến broker khi mất kết nối WAN 30 phút (và ghi đủ bản ghi đầu--cuối tới cơ sở dữ liệu ở kịch bản mất mạng 300 giây), đồng thời phục hồi sự cố biên trong 6,6 giây. Theo tính toán từ đơn giá thị trường, phương án Fog hòa vốn sau $\approx$ 2,6 tháng và tiết kiệm 67--92\% TCO ba năm.
+Hệ Monolithic trên máy chủ hai nhân bão hòa từ mức tải 20 nhà ($\approx$ 905 tuple lỗi/giây ở tải đỉnh, độ trễ tăng từ 48 lên 779 giây); tăng mức độ song song của bolt đầu nguồn làm tốc độ lỗi tăng gấp đôi, cho thấy điểm nghẽn xuất phát từ cấu trúc pipeline ($\approx$ 37,5 tuple trung gian/bản tin qua 32 bolt) trên 2 vCPU cố định. Hệ Fog triển khai gateway biên trên Raspberry Pi 3 Model B+ (phụ trách cả 40 nhà ở kịch bản 1 gateway, hoặc kết hợp 7 container giả lập ở kịch bản 8 gateway) để tổng hợp cục bộ, nén và gửi theo lô: hệ xử lý trọn tải đỉnh với 0 tuple lỗi, giữ độ trễ ổn định, giảm $\approx$ 5 lần băng thông WAN, không mất lô nào trên đoạn truyền từ gateway đến broker khi mất kết nối WAN 30 phút (và ghi đủ bản ghi đầu--cuối tới cơ sở dữ liệu ở kịch bản mất mạng 300 giây), đồng thời phục hồi sự cố biên trong 6,6 giây. Theo tính toán từ đơn giá thị trường, phương án Fog hòa vốn sau $\approx$ 2,6 tháng và tiết kiệm 67\% (trên cấu hình cỡ máy chủ đã đo) đến 92\% (các cấu hình tính toán) TCO ba năm.
 
-Ngoài phần so sánh kiến trúc cốt lõi, đồ án phát triển hai mô-đun mở rộng hỗ trợ vận hành: tầng AIOps thử nghiệm (vòng điều khiển tự thích ứng, bộ phát hiện bất thường tại biên đạt F1 0,784 trên các lỗi tiêm vào chuỗi đo DEBS, cảnh báo SLO, truy vết phân tán, tác tử ngôn ngữ lớn hỗ trợ chẩn đoán) và ứng dụng web theo dõi điện năng cho chủ nhà.
+Ngoài phần so sánh kiến trúc cốt lõi, đồ án phát triển hai mô-đun mở rộng hỗ trợ vận hành: tầng AIOps thử nghiệm (vòng điều khiển tự thích ứng, bộ phát hiện bất thường tại biên đạt F1 0,784 trên 35 lỗi trong vùng đánh giá của bộ dữ liệu DEBS, cảnh báo SLO, truy vết phân tán, tác tử ngôn ngữ lớn hỗ trợ chẩn đoán) và ứng dụng web theo dõi điện năng cho chủ nhà.
 
 \vspace{0.5em}
-\noindent{\bfseries\itshape Từ khóa:} Fog Computing, Apache Storm, IoT nhà thông minh, đánh giá hiệu năng.
+\noindent{\bfseries\itshape Từ khóa:} Fog Computing, Apache Storm, IoT nhà thông minh, đánh giá hiệu năng, AIOps, MAPE-K.
 \par}
 
 % ============================================================================
@@ -314,12 +314,12 @@ Ngoài phần so sánh kiến trúc cốt lõi, đồ án phát triển hai mô-
 
 Centralized cloud-centric smart-home IoT deployments cause WAN bandwidth to scale with sensor count while centralized components (server, broker, database) risk becoming bottlenecks under growing load. On a 40-household power-monitoring testbed replaying the DEBS 2014 dataset (400 msg/s nominal, $\approx$ 250 msg/s of instantaneous load readings \texttt{property=1} after filtering), this thesis builds a Monolithic baseline, redesigns it into a Fog Computing architecture with eleven engineering improvements on the same Apache Storm platform, and evaluates both across eight experimental scenarios with an identical toolchain.
 
-The Monolithic system on a 2-vCPU instance saturates at the 20-house load level ($\approx$ 905 failed tuples/s at peak load, latency rising from 48 to 779 seconds); increasing parallelism doubles the failure rate, indicating that the bottleneck stems from the pipeline structure ($\approx$ 37.5 intermediate tuples/message across 32 bolts) on fixed 2-vCPU resources. The Fog system deploys an edge gateway on a physical Raspberry Pi 3 Model B+ (serving all 40 houses in the single-gateway setup, or paired with 7 simulated containers in 8-gateway setups) for local aggregation, compression, and batched uploads: it handles full peak load with zero failed tuples, maintains stable latency, reduces WAN bandwidth fivefold, loses zero batches on the gateway-to-broker hop during a 30-minute WAN outage (with end-to-end DB verification on the 300-second outage), and recovers from edge failures in 6.6 seconds. Based on market pricing, Fog breaks even in $\approx$ 2.6 months and saves 67--92\% of 3-year TCO.
+The Monolithic system on a 2-vCPU instance saturates at the 20-house load level ($\approx$ 905 failed tuples/s at peak load, latency rising from 48 to 779 seconds); increasing parallelism doubles the failure rate, indicating that the bottleneck stems from the pipeline structure ($\approx$ 37.5 intermediate tuples/message across 32 bolts) on fixed 2-vCPU resources. The Fog system deploys an edge gateway on a physical Raspberry Pi 3 Model B+ (serving all 40 houses in the single-gateway setup, or paired with 7 simulated containers in 8-gateway setups) for local aggregation, compression, and batched uploads: it handles full peak load with zero failed tuples, maintains stable latency, reduces WAN bandwidth fivefold, loses zero batches on the gateway-to-broker hop during a 30-minute WAN outage (with end-to-end DB verification on the 300-second outage), and recovers from edge failures in 6.6 seconds. Based on market pricing, Fog breaks even in $\approx$ 2.6 months and saves 67\% (measured server tier) to 92\% (projected configurations) of 3-year TCO.
 
-In addition to the core architectural comparison, the thesis develops two supporting modules: an experimental AIOps tier (self-adaptive control loop, edge anomaly detector reaching F1 0.784 on faults injected into DEBS traces, SLO alerting, distributed tracing, and an LLM diagnostic agent) and a homeowner energy web application.
+In addition to the core architectural comparison, the thesis develops two supporting modules: an experimental AIOps tier (self-adaptive control loop, edge anomaly detector reaching F1 0.784 on 35 evaluated faults injected into DEBS traces, SLO alerting, distributed tracing, and an LLM diagnostic agent) and a homeowner energy web application.
 
 \vspace{0.5em}
-\noindent{\bfseries\itshape Keywords:} Fog Computing, Apache Storm, smart home IoT, performance evaluation.
+\noindent{\bfseries\itshape Keywords:} Fog Computing, Apache Storm, smart home IoT, performance evaluation, AIOps, MAPE-K.
 \par}
 
 % ============================================================================
@@ -378,11 +378,13 @@ Nghiên cứu này được tài trợ bởi nhiệm vụ khoa học QG.25.05 c�
 \clearpage
 \tableofcontents
 \clearpage
-\listoffigures
+\phantomsection
 \addcontentsline{toc}{chapter}{Danh mục hình vẽ}
+\listoffigures
 \clearpage
-\listoftables
+\phantomsection
 \addcontentsline{toc}{chapter}{Danh mục bảng biểu}
+\listoftables
 
 \chapter*{DANH MỤC TỪ VIẾT TẮT}
 \markboth{Danh mục từ viết tắt}{Danh mục từ viết tắt}
@@ -400,7 +402,7 @@ Nghiên cứu này được tài trợ bởi nhiệm vụ khoa học QG.25.05 c�
 \midrule
 \endhead
 AIOps & Artificial Intelligence for IT Operations & Vận hành hệ thống thông minh bằng phân tích dữ liệu và học máy \\
-CapEx/OpEx & Capital/Operational Expenditure & Chi phí đầu tư / chi phí vận hành \\
+API & Application Programming Interface & Giao diện lập trình ứng dụng \\
 CI/CD & Continuous Integration/Delivery & Tích hợp và chuyển giao liên tục \\
 CUSUM & Cumulative Sum control chart & Biểu đồ tổng tích lũy, phát hiện trôi chậm \\
 DB & Database & Cơ sở dữ liệu \\
@@ -408,23 +410,33 @@ DEBS & Distributed Event-Based Systems & Hội nghị ACM, nguồn bộ dữ li�
 e2e & end-to-end & Độ trễ đầu--cuối: từ sự kiện tới khi ghi cơ sở dữ liệu \\
 EC2 & Elastic Compute Cloud & Dịch vụ máy ảo của AWS \\
 EWMA & Exponentially Weighted Moving Average & Trung bình trượt trọng số mũ \\
+F1 & F1-score & Trung bình điều hòa giữa độ chính xác và độ thu hồi \\
 FPR & False Positive Rate & Tần suất cảnh báo sai \\
+GC & Garbage Collection & Thu gom rác bộ nhớ trong máy ảo Java \\
 GW & Gateway & Thiết bị cổng biên \\
 GZIP & GNU zip & Thuật toán nén dữ liệu \\
+ILP & Integer Linear Programming & Quy hoạch tuyến tính nguyên \\
 IoT & Internet of Things & Internet vạn vật \\
 JVM & Java Virtual Machine & Máy ảo Java \\
+LLM & Large Language Model & Mô hình ngôn ngữ lớn \\
+MAE & Mean Absolute Error & Sai số tuyệt đối trung bình \\
 MAPE-K & Monitor--Analyze--Plan--Execute over Knowledge & Vòng điều khiển tự trị \\
 MQTT & Message Queuing Telemetry Transport & Giao thức truyền bản tin nhẹ cho IoT \\
-MSRP & Manufacturer's Suggested Retail Price & Giá bán lẻ đề xuất \\
 MTTD & Mean Time To Detect & Thời gian phát hiện sự cố trung bình \\
 MTTR & Mean Time To Repair & Thời gian phục hồi trung bình \\
 NIST & National Institute of Standards and Technology & Viện tiêu chuẩn và công nghệ Hoa Kỳ \\
+NTP & Network Time Protocol & Giao thức đồng bộ thời gian mạng \\
+OTA & Over-The-Air & Cập nhật phần mềm từ xa qua mạng \\
 p50/p95 & percentile 50/95 & Phân vị 50\% (trung vị) và phân vị 95\% \\
 QoS & Quality of Service & Mức bảo đảm chuyển phát bản tin \\
+RAG & Retrieval-Augmented Generation & Sinh văn bản tăng cường truy xuất tri thức \\
+RCA & Root Cause Analysis & Phân tích nguyên nhân gốc rễ sự cố \\
 SLO & Service Level Objective & Mục tiêu mức dịch vụ \\
 TCO & Total Cost of Ownership & Tổng chi phí sở hữu \\
+TLS & Transport Layer Security & Giao thức bảo mật tầng truyền vận \\
 TP/FP/FN & True/False Positive, False Negative & Cảnh báo đúng, cảnh báo sai, sự cố bỏ sót \\
 TSDB & Time-Series Database & Cơ sở dữ liệu chuỗi thời gian \\
+TTL & Time To Live & Thời hạn hiệu lực của trạng thái hoặc bản ghi \\
 vCPU & virtual CPU & Lõi xử lý ảo của máy ảo đám mây \\
 WAN & Wide Area Network & Mạng diện rộng, đường truyền biên--mây \\
 \bottomrule
@@ -584,12 +596,7 @@ house\_id)}. Trường \texttt{property} phân biệt hai loại số đọc: \t
 \textit{load}). Theo quy cách của bài toán DEBS 2014 \cite{debs2014}, mỗi ổ cắm phát
 xen kẽ cặp bản ghi tích lũy công tơ (\texttt{property=0}) và công suất tức thời
 (\texttt{property=1}). Trên mẫu kiểm đếm 100.000 dòng đầu của tệp \code{house-0.csv}, tỷ lệ số dòng hai
-loại là 50/50 (49,98\% so với 50,02\%)\footnote{Kiểm đếm trực tiếp trên 100.000 dòng đầu của tệp
-\code{iot-data-publisher/data-file/house-0.csv} bằng lệnh \code{head -n 100000 house-0.csv | cut -d, -f4 | sort | uniq -c}
-(cột thứ 4 là \texttt{property}; kết quả 49.976 dòng \texttt{property=0} và 50.024 dòng
-\texttt{property=1}, tái lập ngày 18/11/2026); ở quy mô 40 nhà trong kịch bản KB1-A/B, tốc độ bản tin
-\texttt{property=1} đo trực tiếp tại các gateway đạt 248,6--248,8 msg/s trên tốc độ phát thực tế
-$\approx$ 480--520 msg/s của 40 tệp nhà, phù hợp với tỷ lệ 50/50 này.}. Cả hai hệ đều chỉ xử lý \texttt{property=1}
+loại là 50/50 (49,98\% so với 50,02\%; lệnh kiểm đếm xem \Cref{app:repro}), phù hợp với tốc độ bản tin \texttt{property=1} đo trực tiếp ở quy mô 40 nhà (248,6--248,8 msg/s trên tốc độ phát thực tế $\approx$ 480--520 msg/s). Cả hai hệ đều chỉ xử lý \texttt{property=1}
 (lọc ngay tại spout). Tỷ lệ số dòng 50/50 này \textbf{không} trực tiếp bằng tỷ lệ
 thông lượng hữu ích trên tải danh nghĩa ($\approx$ 62,5\%), vì tốc độ phát thực tế cao
 hơn cấu hình; hai tỷ lệ được tách bạch ở \Cref{sec:workload}.
@@ -667,6 +674,7 @@ dùng cho gateway biên vì nhẹ và không cần Nimbus/ZooKeeper riêng.
 \end{figure}
 
 \subsection{Cơ chế bảo đảm xử lý: neo tuple (anchoring), acker và timeout}
+\label{sec:storm-acker}
 
 Storm bảo đảm ``xử lý ít nhất một lần'' bằng cây tuple: nếu bolt phát tuple mới
 được neo (\textit{anchored}) với tuple gốc, thì tuple gốc chỉ được coi là
@@ -828,8 +836,7 @@ Topology \code{iot-smarthome} (\Cref{fig:mono-topo}) gồm một
 \code{Spout\_data} đọc MQTT và 32 bolt: với \textit{mỗi} cửa sổ
 $w \in \{1,5,10,15,20,30,60,120\}$ phút có chuỗi
 \code{split-}$w$ $\to$ \code{avg-}$w$ $\to$ \code{sum-}$w$ $\to$
-\code{forecast-}$w$, nối bằng \code{shuffleGrouping} (xác minh tại
-\code{MainTopo.java:111--138}); chạy trên 2 worker,
+\code{forecast-}$w$, nối bằng \code{shuffleGrouping} (cài đặt trong lớp khởi tạo topology Monolithic \code{MainTopo}, bảng ánh xạ mã nguồn xem \Cref{app:repro}); chạy trên 2 worker,
 \code{TOPOLOGY\_MESSAGE\_}\allowbreak\code{TIMEOUT\_SECS=120}; kết quả ghi MySQL đồng bộ trong
 bolt. Thuật ngữ \textit{phân nhánh tuple (fan-out)} trong đồ án chỉ cơ chế phân nhánh và phát sinh
 tuple trung gian: một tuple đầu vào được bolt phát tiếp thành nhiều tuple cho các
@@ -862,8 +869,8 @@ lần và giữ thời điểm ghi bản tin cuối lúc 10:00:59. Phép đo đ�
 
 \subsection{Gateway biên và topology cục bộ}
 
-Cấu hình triển khai tầng biên của kịch bản 8 gateway gồm 1 thiết bị Raspberry Pi 3 Model B+ thật (4 lõi ARM Cortex-A53 1,4 GHz, 1 GB RAM, đóng vai trò gateway \code{gw-01}, chạy Linux 64-bit ARM64 và kết nối mạng không dây Wi-Fi tới máy trạm cùng broker) kết hợp với 7 container Docker giả lập \code{gw-02}..\code{gw-08} trên máy trạm (tổng cộng \code{gw-01}..\code{gw-08}, mỗi gateway phụ trách 5 ngôi nhà); kịch bản 1 gateway chạy trên 1 thiết bị Pi 3 thật phụ trách cả 40 nhà. Mỗi container giả lập được giới hạn tài nguyên ở mức 1 vCPU và 1 GB RAM (\code{cpus: 1.0}, \code{memory: 1g}, xác nhận bằng \code{docker inspect}); cả Pi 3 và các container đều chạy JVM heap \code{-Xmx384m -XX:+UseSerialGC}. Mỗi gateway chạy Storm LocalCluster với topology tối giản gồm hai spout và đúng một bolt (\code{GatewayMainTopo.java:31--35}): \code{Spout\_rawData} (đăng ký nhận tin MQTT cục
-bộ, lọc \texttt{property=1} tại \code{Spout\_rawData.java:95}) và
+Cấu hình triển khai tầng biên của kịch bản 8 gateway gồm 1 thiết bị Raspberry Pi 3 Model B+ thật (4 lõi ARM Cortex-A53 1,4 GHz, 1 GB RAM, đóng vai trò gateway \code{gw-01}, chạy Linux 64-bit ARM64 và kết nối mạng không dây Wi-Fi tới máy trạm cùng broker) kết hợp với 7 container Docker giả lập \code{gw-02}..\code{gw-08} trên máy trạm (tổng cộng \code{gw-01}..\code{gw-08}, mỗi gateway phụ trách 5 ngôi nhà); kịch bản 1 gateway chạy trên 1 thiết bị Pi 3 thật phụ trách cả 40 nhà. Mỗi container giả lập được giới hạn tài nguyên ở mức 1 vCPU và 1 GB RAM (\code{cpus: 1.0}, \code{memory: 1g}, xác nhận bằng \code{docker inspect}); cả Pi 3 và các container đều chạy JVM heap \code{-Xmx384m -XX:+UseSerialGC}. Mỗi gateway chạy Storm LocalCluster với topology tối giản gồm hai spout và đúng một bolt (lớp \code{GatewayMainTopo}, \Cref{app:repro}): \code{Spout\_rawData} (đăng ký nhận tin MQTT cục
+bộ và lọc \texttt{property=1}) và
 \code{Spout\_trigger} (nhịp thời gian) cùng chuyển tới \code{Bolt\_ingest}.
 Với mỗi bản tin, \code{Bolt\_ingest} chỉ cập nhật các bộ tích lũy (accumulator)
 (count, sum) trong
@@ -901,8 +908,7 @@ lũy đẳng (idempotent).
 
 Lược đồ fog dùng khóa chính phức hợp
 \code{(houseId, householdId, deviceId, year, month, day, sliceIndex,
-sliceGap)} và hai cơ chế ghi đè (upsert, xác minh tại
-\code{FogDB\_store.java:52,120,165,201}):
+sliceGap)} và hai cơ chế ghi đè (upsert, cài đặt trong lớp \code{FogDB\_store}, \Cref{app:repro}):
 bảng \code{fog\_device\_data} dùng \code{INSERT \dots\ ON DUPLICATE KEY
 UPDATE} để bảo toàn cột \code{firstWrittenAt}
 (mốc ghi đầu, phục vụ đo độ trễ), còn
@@ -979,7 +985,7 @@ từng thành phần của pipeline thay vì chỉ chuyển việc xử lý xu�
 \subsection{Cải tiến 2: Gộp 32 bolt thành hai bolt: ánh xạ topology Monolithic sang Fog}
 \label{sec:bolt-mapping}
 
-Toàn bộ topology Fog chỉ còn hai bolt là \code{bolt-ingest} tại gateway (\code{GatewayMainTopo.java:31--35}) và \code{bolt-cloud-merge} tại đám mây (\code{CloudMainTopo.java:36--40}), mỗi tầng kèm một \code{Spout\_trigger} giữ nhịp thời gian; chức năng của cả 32 bolt Monolithic được ánh xạ đầy đủ như \Cref{tab:bolt-mapping}.
+Toàn bộ topology Fog chỉ còn hai bolt là \code{bolt-ingest} tại gateway (lớp \code{GatewayMainTopo}) và \code{bolt-cloud-merge} tại đám mây (lớp \code{CloudMainTopo}, chi tiết ánh xạ xem \Cref{app:repro}), mỗi tầng kèm một \code{Spout\_trigger} giữ nhịp thời gian; chức năng của cả 32 bolt Monolithic được ánh xạ đầy đủ như \Cref{tab:bolt-mapping}.
 
 \begin{table}[!htbp]
 \centering\footnotesize
@@ -1074,8 +1080,8 @@ Cải tiến 5, 6, 7 và 11 được tích hợp thành tầng AIOps (\code{fog-
 
 \begin{itemize}
   \item \textit{Bộ phát hiện tại biên v2 và v2.1:} Giữ lõi EWMA \cite{west1979}, bổ sung ngưỡng sàn công suất 150 W, nâng ngưỡng $z$ từ 3,0 lên 4,5 và thời gian chờ tránh lặp cảnh báo (cooldown) phân cấp để xử lý cảnh báo sai trên nền tải ít biến động; bản v2.1 thêm hai kênh nhẹ STUCK (cảm biến đứng giá trị) và SILENCE (mất tín hiệu).
-  \item \textit{Hợp đồng bốn tham số điều khiển phân bố:} Biến chế độ (\code{NORMAL/\allowbreak DEGRADED/\allowbreak CRITICAL}) thành quyết định phân bố trên 4 tham số của gateway: hệ số giãn nhịp gửi lô (\code{flush\_mult}), mức nén GZIP (\code{gzip\_level}), phạm vi cửa sổ gửi ngay (\code{windows}: cả 6 cửa sổ hoặc chỉ 3 cửa sổ gộp thô $\ge 15$ phút, hoãn 3 cửa sổ chi tiết $< 15$ phút vào hàng đợi), và chính sách xả hàng đợi (\code{drain}), với hai chiến lược \textit{phản ứng (reactive)} và \textit{chủ động (proactive, dùng dự báo Holt)} (\Cref{sec:aiops-eval}).
-  \item \textit{Bộ điều khiển MAPE-K v2, SLO và truy vết phân tán:} Bước Monitor theo dõi tín hiệu phía gateway ghi nhận có phản ứng trong thực nghiệm (độ sâu hàng đợi, độ trễ gửi lô), chấm điểm qua 4 lớp (ngưỡng cố định, z-score EWMA, CUSUM bắt trôi chậm, dự báo Holt); kết hợp hai mục tiêu mức dịch vụ (SLO) \code{freshness} và \code{delivery} cảnh báo theo tốc độ tiêu thụ ngân sách lỗi (burn-rate) đa cửa sổ \cite{sre-workbook} cấp cụm, cùng truy vết OpenTelemetry \cite{otel-spec} nối vết qua hàng đợi lưu tạm bằng ngữ cảnh W3C \cite{w3c-tracecontext}.
+  \item \textit{Hợp đồng bốn tham số điều khiển phân bố:} Biến chế độ (\code{NORMAL/\allowbreak DEGRADED/\allowbreak CRITICAL}) thành quyết định phân bố trên 4 tham số của gateway: hệ số giãn nhịp gửi lô (\code{flush\_mult}), mức nén GZIP (\code{gzip\_level}), phạm vi cửa sổ gửi ngay (\code{windows}: cả 6 cửa sổ hoặc chỉ 3 cửa sổ gộp thô $\ge 15$ phút, hoãn 3 cửa sổ chi tiết $< 15$ phút vào hàng đợi), và chính sách xả hàng đợi (\code{drain}), với hai chiến lược \textit{phản ứng (reactive)} và \textit{chủ động (proactive, dùng dự báo Holt \cite{holt2004})} (\Cref{sec:aiops-eval}).
+  \item \textit{Bộ điều khiển MAPE-K v2, SLO và truy vết phân tán:} Bước Monitor theo dõi tín hiệu phía gateway ghi nhận có phản ứng trong thực nghiệm (độ sâu hàng đợi, độ trễ gửi lô), chấm điểm qua 4 lớp (ngưỡng cố định, z-score EWMA, CUSUM \cite{page1954} bắt trôi chậm, dự báo Holt \cite{holt2004}); kết hợp hai mục tiêu mức dịch vụ (SLO) \code{freshness} và \code{delivery} cảnh báo theo tốc độ tiêu thụ ngân sách lỗi (burn-rate) đa cửa sổ \cite{sre-workbook} cấp cụm, cùng truy vết OpenTelemetry \cite{otel-spec} nối vết qua hàng đợi lưu tạm bằng ngữ cảnh W3C \cite{w3c-tracecontext}.
   \item \textit{Chẩn đoán nguyên nhân gốc rễ sự cố bằng tác tử (agent) LLM:} Vòng chậm chạy theo sự kiện sau khi sự cố kết thúc, dùng mô hình \code{gemini-3.5-flash-lite} với các công cụ chỉ đọc (không có quyền ghi/gửi lệnh), xuất kết quả qua \code{submit\_diagnosis} kèm độ bám dữ liệu (grounding) kiểm chứng độc lập trên 11 tình huống phát lại (\Cref{sec:aiops-eval}).
 \end{itemize}
 
@@ -1093,7 +1099,7 @@ E_{\text{slice}}\ (\text{kWh}) = \bar{P}\cdot\frac{g}{60}\cdot\frac{1}{1000}, \q
 \end{cases}
 \label{eq:slice-kwh}
 \end{equation}
-Việc tách đúng ngữ nghĩa này tránh làm hóa đơn hộ 10 thiết bị sai lệch 10 lần và được kiểm chứng bằng bất biến tổng điện năng các thiết bị bằng điện năng của hộ (trên dữ liệu ngày 07/11/2026 khớp ở cả 5 khoảng thời gian, ví dụ khoảng thứ 10 đạt 288,26~W ở cả hai phía; tương tự, dự báo mức hộ được cộng từ dự báo mức thiết bị). Ứng dụng tính tiền điện lũy tiến 6 bậc EVN (Quyết định 1279/QĐ-BCT, VAT 8\%), xếp hạng thiết bị, gợi ý tiết kiệm, tích hợp trợ lý hỏi đáp chỉ đọc khóa theo phiên đăng nhập của từng hộ và vượt qua 67 ca kiểm thử tự động.
+Việc tách đúng ngữ nghĩa này tránh làm hóa đơn hộ 10 thiết bị sai lệch 10 lần và được kiểm chứng bằng bất biến tổng điện năng các thiết bị bằng điện năng của hộ (trên dữ liệu ngày 07/11/2026 khớp ở cả 5 khoảng thời gian, ví dụ khoảng thứ 10 đạt 288,26~W ở cả hai phía; tương tự, dự báo mức hộ được cộng từ dự báo mức thiết bị). Ứng dụng tính tiền điện lũy tiến 6 bậc EVN (Quyết định 1279/QĐ-BCT \cite{qd1279}, VAT 8\%), xếp hạng thiết bị, gợi ý tiết kiệm, tích hợp trợ lý hỏi đáp chỉ đọc khóa theo phiên đăng nhập của từng hộ và vượt qua 67 ca kiểm thử tự động.
 
 \begin{figure}[!htbp]
 \centering
@@ -1144,8 +1150,7 @@ phát, gồm 40 tiến trình publisher (bộ dữ liệu DEBS 2014, \code{SPEED
 10 msg/s/nhà, tức 400 msg/s ở mức tải 40 nhà. (2) \textit{Tốc độ phát thực tế}:
 publisher thực tế phát $\approx$ 12--13 msg/s/nhà, tức $\approx$ 480--520 msg/s
 ở mức tải 40 nhà. (3) \textit{Tải hữu ích}
-(tải sau lọc): số bản tin \texttt{property=1} còn lại sau bộ lọc tại spout (fog
-\code{Spout\_rawData.java:95}; mono \code{Spout\_data.java:151}); với tỷ lệ
+(tải sau lọc): số bản tin \texttt{property=1} còn lại sau bộ lọc tại spout (\code{Spout\_rawData} của Fog và \code{Spout\_data} của Monolithic, \Cref{app:repro}); với tỷ lệ
 \texttt{property=1} $\approx$ 50\% số dòng, tải hữu ích mà hai hệ cùng phải xử lý là
 $\approx$ 250 msg/s ở mức tải 40 nhà (Fog đo trực tiếp 248,6--248,8 msg/s), bằng
 $\approx$ 62,5\% tải danh nghĩa. Ở chế độ mặc định dùng cho mọi lượt đo
@@ -1196,8 +1201,7 @@ Phát hiện bất thường / MAPE-K / Chaos engineering & 1 phiên/loại & Ch
 
 \Cref{tab:mono-ramp} tổng hợp 5 lượt đo. Cột ``thông lượng xử lý quy đổi'' tính từ bộ đếm số
 tuple trung gian chia hệ số phân nhánh tuple (fan-out) hiệu chuẩn, theo thang \textit{danh nghĩa hiệu
-chuẩn} chọn mức tải 10 nhà làm điểm neo quy ước bằng 100 msg/s (biến thiên hệ số fan-out 22--26 tuple/bản tin tính theo tải danh nghĩa 100 msg/s giữa các lượt chạy; quy đổi về tải hữu ích tại
-\Cref{sec:goc-re}). Kết luận nghẽn dựa trên hai bằng chứng đo trực tiếp là
+chuẩn} chọn mức tải 10 nhà làm điểm neo quy ước bằng 100 msg/s (biến thiên hệ số fan-out 22--26 tuple/bản tin khi chia cho tải danh nghĩa 100 msg/s; quy đổi về tải hữu ích 64,6 msg/s ở \Cref{sec:goc-re} tương ứng $\approx$ 37,5 tuple/bản tin). Kết luận nghẽn dựa trên hai bằng chứng đo trực tiếp là
 \code{fail\_per\_s} và độ trễ e2e.
 
 \begin{table}[!htbp]
@@ -1224,7 +1228,7 @@ tiếp (0 tuple lỗi ở cả 5 lượt chạy, độ trễ e2e giữ ở mức
 đủ tải. (b)~Tốc độ lỗi tính trên các lượt chạy 1, 2, 4; ở lượt chạy 3 và 5
 bộ đếm thống kê \textit{đóng băng} khi hệ quá tải nghiêm trọng (nhiễu đo lường đã nhận
 diện), nhưng số lỗi \textbf{tích lũy} của hai lượt chạy đó là 178.400 và 206.800
-tuple, cho thấy quá tải xảy ra tương tự các lượt chạy còn lại.
+tuple, cho thấy quá tải xảy ra tương tự các lượt chạy còn lại. Ở mức tải 40 nhà, độ trễ e2e cực đại ghi nhận đạt $\approx$ 1.073 s (được đối chiếu trực tiếp với Fog ở \Cref{tab:compare40}).
 
 \vspace{4pt}
 Bốn đường bằng chứng (tuple lỗi, thông lượng quy đổi, độ trễ e2e từ
@@ -1261,8 +1265,8 @@ vẫn giao đủ tải ở mọi mức tải.
 
 Hệ vượt ngưỡng xử lý dù mức sử dụng bolt (capacity) chỉ đạt $\approx$ 64\%. Như đã định nghĩa ở \Cref{sec:metrics} và \Cref{tab:metrics}, capacity chỉ phản ánh tỷ lệ thời gian \textit{từng executor} đang chạy trong hàm \code{execute()}, không phải mức sử dụng CPU của hệ điều hành máy chủ nên không thể nhân trực tiếp số bolt với phần trăm capacity để quy ra số lõi CPU sử dụng. Một giả thuyết hợp lý để giải thích hiện tượng hệ đã quá tải khi capacity của từng bolt vẫn dưới 100\% là topology Monolithic duy trì đồng thời 32 bolt executor cùng các luồng spout, acker và ghi MySQL trên máy ảo chỉ có 2 vCPU; khi nhiều luồng cùng sẵn sàng chạy, chúng phải chia sẻ thời gian lập lịch trên 2 vCPU và chờ tài nguyên I/O, khiến hàng đợi nội bộ Disruptor đầy dần, tuple vượt thời gian chờ 120 s và phát sinh lỗi hàng loạt trong khi từng executor đơn lẻ chưa chạm 100\% capacity. Bằng chứng nghẽn dựa trên tốc độ tuple lỗi và độ trễ e2e (đo trực tiếp từ cơ sở dữ liệu): sau khi lượt chạy kết thúc, số dòng mức tải 40 nhà
 trong DB vẫn tiếp tục tăng từ 9,4 nghìn lên 13,2 nghìn trong $\approx$ 40 phút
-tiếp theo. Chỉ số \code{complete\_latency} (thời gian bản tin chờ trước tầng split,
-\Cref{sec:metrics}) cũng tăng đơn điệu 69 $\to$ 104 $\to$ 237 $\to$ 905 $\to$
+tiếp theo. Chỉ số \code{complete\_latency} (khoảng từ spout đến ack đầu tiên trước tầng split,
+\Cref{sec:storm-acker}) cũng tăng đơn điệu 69 $\to$ 104 $\to$ 237 $\to$ 905 $\to$
 2.802 ms qua 5 mức tải, cho thấy lượng tuple tồn đọng (backlog) hình thành từ mức tải 20 nhà và tăng mạnh ở mức tải 40 nhà.
 
 \section{Kịch bản quét SPLIT\_PARALLELISM}
@@ -1428,7 +1432,7 @@ Trong kịch bản này một thiết bị Raspberry Pi 3 thật (4 lõi, 1 GB R
 
 Một thiết bị Raspberry Pi 3 thật xử lý tương đương cấu hình 8 gateway ở tải 40 nhà: 248,8 msg/s, 0 lỗi, độ trễ
 ổn định, mức sử dụng bolt tại gateway (\code{gwcap}) đo trực tiếp trên Pi 3 chỉ 1,12\%, tăng tuyến tính theo tải
-($\approx 0{,}00494\%$ mỗi msg/s). Mức sử dụng CPU thực của gateway ở cấu hình 8 gateway là $\approx$ 12,9\%/gateway (lấy trung bình trên cả 8 gateway gồm Pi 3 thật \code{gw-01} và 7 container giả lập, \Cref{sec:energy}).
+(hệ số góc hồi quy tuyến tính qua 5 mức tải của \Cref{tab:fog-kb1b} đạt $\approx 0{,}00445\%$ mỗi msg/s với $R^2 = 0{,}987$; tại tải đỉnh đạt $1{,}12\% / 248{,}8 \approx 0{,}0045\%$ mỗi msg/s). Mức sử dụng CPU thực của gateway ở cấu hình 8 gateway là $\approx$ 12,9\%/gateway (lấy trung bình trên cả 8 gateway gồm Pi 3 thật \code{gw-01} và 7 container giả lập, \Cref{sec:energy}).
 
 Ở tải mục tiêu hai cấu hình tương đương về thông lượng và độ trễ. Cấu hình 8 gateway
 có thêm dư địa CPU/RAM gấp 8 (bộ tích lũy 1-GW trên Pi 3 giữ cả 40 nhà), phạm vi ảnh hưởng của sự cố chỉ bằng 1/8 (một
@@ -1473,7 +1477,7 @@ lượt chạy 2 giảm từ 240 xuống 8 batch trong 5 s). Thời gian phục 
 \begin{figure}[!htbp]
 \centering
 \grafana[0.82]{images/fig/kb2_queue.pdf}{KB2: hàng đợi}
-\caption{Độ sâu hàng đợi lưu tạm và chuyển tiếp tại biên trong sự cố mất kết nối WAN.}
+\caption{Độ sâu hàng đợi lưu tạm và chuyển tiếp tại biên theo thời gian từ lúc mất kết nối WAN: đường xanh là lượt mất WAN 5 phút sau khi sửa lỗi spout (đỉnh 240 lô), đường đỏ là lượt chẩn đoán mất WAN 12 phút trước khi sửa lỗi (đỉnh 576 lô), cùng bám sát đường lý thuyết 8 gateway $\times$ 6 lô/phút.}
 \label{fig:kb2-queue}
 \end{figure}
 
@@ -1486,9 +1490,8 @@ thẻ nhớ của thiết bị biên.
 \label{sec:kb2-e2e}
 
 Để kiểm tra cả đoạn truyền từ broker đến MySQL, công cụ \code{tools/\allowbreak kb2\_\allowbreak e2e\_\allowbreak check.py} đếm số
-dòng \code{fog\_device\_data} theo từng phút quanh sự cố và so với mức nền. Phép kiểm
-này phát hiện spout đám mây (\code{Spout\_aggregated})
-không đăng ký lại chủ đề (topic) sau khi broker khởi động lại: Paho tự kết nối lại nhưng
+dòng \code{fog\_device\_data} theo từng phút quanh sự cố và so với mức nền. Một lượt chẩn đoán mất kết nối WAN 12 phút (không nằm trong chuỗi đo hiệu năng của \Cref{tab:samplesize} và \Cref{tab:kb2}, chỉ dùng để phát hiện lỗi) cho thấy spout đám mây (\code{Spout\_aggregated})
+không tự đăng ký lại chủ đề (topic) sau khi broker khởi động lại: Paho tự kết nối lại nhưng
 phiên mới không còn đăng ký nhận tin. Spout được sửa bằng
 \code{MqttCallbackExtended}, đăng ký lại chủ đề trong \code{connectComplete} và giới
 hạn độ trễ kết nối lại ở 5 giây; phép thử sau sửa cho thấy 12/12 lô được xả đều
@@ -1497,12 +1500,12 @@ tới đám mây.
 \begin{figure}[!htbp]
 \centering
 \grafana[0.82]{images/fig/kb2_e2e.pdf}{KB2 đầu-cuối}
-\caption{Số dòng thiết bị ghi vào cơ sở dữ liệu theo từng phút quanh sự cố mất WAN.}
+\caption{Số dòng thiết bị ghi vào cơ sở dữ liệu theo từng phút quanh sự cố mất WAN: hình trên là lượt mất WAN 12 phút trước khi sửa lỗi (spout chưa tự đăng ký lại chủ đề nên mất dữ liệu sau khi mất mạng); hình dưới là lượt mất WAN 5 phút sau khi sửa lỗi (đủ 1.956 dòng/phút trong cả 13 phút).}
 \label{fig:kb2-e2e}
 \end{figure}
 
-Lượt đo kiểm chứng đầu--cuối tới cơ sở dữ liệu được thực hiện trên kịch bản mất kết nối WAN 300 giây (40 nhà, mất WAN từ 15:07:33 tới
-15:12:37; kịch bản mất kết nối 30 phút chỉ đo tới đoạn truyền từ gateway đến broker ở \Cref{tab:kb2}). Phía gateway, hàng đợi đạt đỉnh 240 lô và xả về 0 sau 71 giây. Phía
+Lượt đo kiểm chứng đầu--cuối tới cơ sở dữ liệu sau khi sửa lỗi được thực hiện trên kịch bản mất kết nối WAN 300 giây (40 nhà, mất WAN từ 15:07:33 tới
+15:12:37; kịch bản mất kết nối 30 phút chỉ đo tới đoạn truyền từ gateway đến broker ở \Cref{tab:kb2}). Phía gateway, hàng đợi đạt đỉnh 240 lô và xả về 0 sau 71 giây tính từ lúc broker đám mây hoạt động trở lại (cùng khoảng đo với thời gian phục hồi 106--122 s ở \Cref{tab:kb2}, nhưng nhanh hơn do mã sau khi sửa đã giới hạn độ trễ kết nối lại MQTT tối đa ở 5 giây thay vì chờ tăng dần 90--120 s). Phía
 DB, cả 13 phút quanh sự cố 300 giây đều có đủ 1.956 dòng mỗi phút, bằng đúng mức nền,
 không phút nào vắng hay thiếu (\Cref{fig:kb2-e2e}). Trong lượt đo 300 giây này, cơ chế lưu tạm và chuyển tiếp giữ
 được toàn vẹn dữ liệu từ biên tới cơ sở dữ liệu.
@@ -1583,7 +1586,7 @@ C5: v2 + ngưỡng 500 W & 16 & 0 & 4 & 1,000 & 0,800 & 0,889 \\
 \src{Số liệu thực nghiệm của tác giả (chi tiết tái lập xem \Cref{app:repro}).}
 \end{table}
 
-Phép phát lại ở dòng C1 của \Cref{tab:aiops-edge} tái hiện cơ chế của v1 trên tập phát lại lớn hơn (độ chính xác 1,4\%, 957 FP). Sửa đổi quyết định của v2 là ngưỡng sàn công suất 150 W (C3): chỉ nâng $z$ lên 4,5 (C2) không đủ vì $\sigma$ nền quá nhỏ, còn sàn 150 W đưa cảnh báo sai (FP) từ 957 về 0, nhờ đó không còn làm bỏ sót các xung bất thường thật do bị chặn bởi thời gian chờ (cooldown) (độ thu hồi tăng 70\%$\to$80\%; 4 trường hợp bỏ sót FN còn lại là các xung lặp lại trên cùng thiết bị trong cửa sổ cooldown 60 s, tính theo sự cố phân biệt độ thu hồi đạt 16/16). C4 và C5 (ngưỡng 500 W kích hoạt mức CRITICAL vượt qua cooldown của WARNING) đóng vai trò lưới an toàn (\Cref{fig:aiops-edge}). Bộ phát hiện tại biên là thành phần mở rộng hỗ trợ cảnh báo sớm, tách biệt với luồng tổng hợp dữ liệu cốt lõi.
+Dòng C1 của \Cref{tab:aiops-edge} cho thấy cùng xu hướng cảnh báo sai tràn ngập của phiên bản v1 (độ chính xác 1,4\%, 957 FP). Quy mô cảnh báo ở C1 (971 cảnh báo) lớn hơn phiên đo trực tiếp ở \Cref{tab:anomaly} (94 cảnh báo) do kịch bản phát lại chạy đồng thời trên 120 thiết bị nền trong đủ 600 giây, trong khi phiên đo trực tiếp chỉ theo dõi tập thiết bị hoạt động nhỏ hơn trong khung thời gian ngắn hơn. Sửa đổi quyết định của v2 là ngưỡng sàn công suất 150 W (C3): chỉ nâng $z$ lên 4,5 (C2) không đủ vì $\sigma$ nền quá nhỏ, còn sàn 150 W đưa cảnh báo sai (FP) từ 957 về 0, nhờ đó không còn làm bỏ sót các xung bất thường thật do bị chặn bởi thời gian chờ (cooldown) (độ thu hồi tăng 70\%$\to$80\%; 4 trường hợp bỏ sót FN còn lại là các xung lặp lại trên cùng thiết bị trong cửa sổ cooldown 60 s, tính theo sự cố phân biệt độ thu hồi đạt 16/16). C4 và C5 (ngưỡng 500 W kích hoạt mức CRITICAL vượt qua cooldown của WARNING) đóng vai trò lưới an toàn (\Cref{fig:aiops-edge}). Bộ phát hiện tại biên là thành phần mở rộng hỗ trợ cảnh báo sớm, tách biệt với luồng tổng hợp dữ liệu cốt lõi.
 
 \begin{figure}[!htbp]
 \centering
@@ -1600,7 +1603,7 @@ $\approx$ 140.000 mẫu) với 48 lỗi được tiêm có kiểm soát vào chu
 thuộc 4 loại: đột biến công suất (spike), cảm biến đứng giá trị (stuck), trôi giá trị (drift) và
 mất tín hiệu (dropout), chấm ở mức sự kiện ($\pm$60 s). V1 cho độ chính xác 1,6\% (độ thu hồi 81\%
 nhờ 2.445 cảnh báo sai trúng ngẫu nhiên); v2 giảm cảnh báo sai xuống 0,21/phút nhưng
-bỏ sót lỗi cảm biến đứng giá trị (stuck) và mất tín hiệu (dropout), là cơ sở định lượng cho v2.1. \Cref{tab:aiops-ml} đối chiếu v2.1 với hai mô hình học máy tổng quát \cite{chandola2009}: các kênh thống kê nhẹ chuyên biệt đạt F1 0,784 với chi phí $2{,}6\ \mu\text{s}$/mẫu và 0,1 MB RAM, phù hợp hơn với các lớp lỗi mà mô hình học máy tổng quát khó phát hiện trên tài nguyên biên hạn chế (Isolation Forest chỉ đạt F1 0,185 với chi phí gấp $\approx$ 170 lần). Kết quả này đóng vai trò đối chứng kỹ thuật cho mô-đun mở rộng tại biên.
+bỏ sót lỗi cảm biến đứng giá trị (stuck) và mất tín hiệu (dropout), là cơ sở định lượng cho v2.1. \Cref{tab:aiops-ml} đối chiếu v2.1 với hai mô hình học máy tổng quát là Isolation Forest \cite{liu2008} và Half-Space Trees \cite{tan2011} (tổng quan về phát hiện bất thường xem \cite{chandola2009}): các kênh thống kê nhẹ chuyên biệt đạt F1 0,784 trên 35 lỗi nằm trong vùng đánh giá (trong tổng số 48 lỗi được tiêm, sau 30 phút khởi động) với chi phí $2{,}6\ \mu\text{s}$/mẫu và 0,1 MB RAM, phù hợp hơn với các lớp lỗi mà mô hình học máy tổng quát khó phát hiện trên tài nguyên biên hạn chế (Isolation Forest chỉ đạt F1 0,185 với chi phí gấp $\approx$ 170 lần). Kết quả này đóng vai trò đối chứng kỹ thuật cho mô-đun mở rộng tại biên.
 
 \begin{table}[!htbp]
 \centering\footnotesize
@@ -1617,7 +1620,7 @@ Isolation Forest (sklearn) & 0,108 & 0,629 & 0,185 & 2/6 & \textbf{10/12} & 0/7 
 Half-Space Trees (online) & 0,110 & 0,400 & 0,173 & 1/6 & 6/12 & 0/7 & 63 & 123 MB \\
 \bottomrule
 \end{tabular}
-\src{Số liệu thực nghiệm của tác giả (chi tiết tái lập xem \Cref{app:repro}). Ghi chú cột: Độ CX = độ chính xác (precision), Độ TH = độ thu hồi (recall), Đứng GT = cảm biến đứng giá trị (stuck), Trôi = trôi giá trị (drift), Mất TH = mất tín hiệu (dropout). Lớp đột biến công suất (spike): cả bốn họ đạt 10/10, riêng Half-Space Trees 7/10.}
+\src{Số liệu thực nghiệm của tác giả (chi tiết tái lập xem \Cref{app:repro}). Ghi chú cột: Độ CX = độ chính xác (precision), Độ TH = độ thu hồi (recall), Đứng GT = cảm biến đứng giá trị (stuck), Trôi = trôi giá trị (drift), Mất TH = mất tín hiệu (dropout). Lớp đột biến công suất (spike): ba họ đầu đạt 10/10, riêng Half-Space Trees đạt 7/10.}
 \end{table}
 
 \subsection{Bộ điều khiển MAPE-K v2 và chiến lược phân bố tự thích ứng}
@@ -1695,7 +1698,7 @@ Luật SLO (\Cref{sec:design-slo-otel}) được đánh giá bằng phát lại 
 \subsection{Truy vết phân tán}
 \label{sec:eval-trace}
 
-Phép đo trên 24 vết (trace) hoàn chỉnh từ gateway tới đám mây (18 vết có công đoạn ghi DB, lấy mẫu 100\% ở tải 40 nhà, \Cref{fig:trace}) cho thấy: gateway nén và gửi một lô mất 49,6~ms (p50), truyền qua WAN 107,9~ms, gộp ở đám mây 0,8~ms và ghi DB 860,3~ms; tổng độ trễ đầu--cuối p50 của vết là 34,2 giây, trong đó 33,0 giây ($\approx$ 97\%) là thời gian lô nằm chờ nhịp ghi DB tiếp theo của \code{Bolt\_cloudMerge}, giải thích vì sao độ trễ theo mốc ghi đầu (first-write) 12--20 giây ở \Cref{sec:kb1} phụ thuộc lệch pha giữa hai nhịp 60 giây chứ không phụ thuộc mạng (đoạn truyền WAN chỉ chiếm $\approx 0{,}3\%$). Đo đối chứng A/B ở mức lấy mẫu 5\% cho thấy thông lượng không đổi, CPU gateway tăng 3,0\%, WAN tăng 3,2\%, RAM tăng 5,9\%, đồng thời xác nhận 12/12 lô xả từ hàng đợi sau sự cố đều có đoạn vết (span) nối đúng vào vết gốc tạo lúc mất mạng (\Cref{sec:kb2-e2e}). Mô-đun truy vết này là công cụ quan sát mở rộng trên nền kiến trúc Fog.
+Phép đo trên 24 vết (trace) hoàn chỉnh từ gateway tới đám mây (18 vết có công đoạn ghi DB, lấy mẫu 100\% ở tải 40 nhà, \Cref{fig:trace}) cho thấy: gateway nén và gửi một lô mất 49,6~ms (p50), truyền qua WAN 107,9~ms, gộp ở đám mây 0,8~ms và ghi DB 860,3~ms; tổng độ trễ đầu--cuối p50 của vết là 34,2 giây, trong đó 33,0 giây ($\approx$ 97\%) là thời gian lô nằm chờ nhịp ghi DB tiếp theo của \code{Bolt\_cloudMerge}, còn đoạn truyền WAN chỉ chiếm $\approx 0{,}3\%$. Lưu ý rằng con số 34,2 giây không mâu thuẫn với độ trễ e2e theo mốc ghi đầu 12--20 giây ở \Cref{sec:kb1} vì hai phép đo xuất phát từ hai mốc thời gian khác nhau: vết OpenTelemetry đo trọn chu kỳ của một lô từ lúc gateway nén lô cho đến khi \code{Bolt\_cloudMerge} ghi xong lô đó theo nhịp 60 giây, trong khi độ trễ mốc ghi đầu ở \Cref{sec:kb1} tính từ \code{event\_ts} của từng bản tin tới \code{firstWrittenAt} (trung bình phụ thuộc độ lệch pha giữa thời điểm phát bản tin và nhịp gửi/ghi gần nhất). Đo đối chứng A/B ở mức lấy mẫu 5\% cho thấy thông lượng không đổi, CPU gateway tăng 3,0\%, WAN tăng 3,2\%, RAM tăng 5,9\%, đồng thời xác nhận 12/12 lô xả từ hàng đợi sau sự cố đều có đoạn vết (span) nối đúng vào vết gốc tạo lúc mất mạng (\Cref{sec:kb2-e2e}). Mô-đun truy vết này là công cụ quan sát mở rộng trên nền kiến trúc Fog.
 
 \begin{figure}[!htbp]
 \centering
@@ -1708,7 +1711,7 @@ Phép đo trên 24 vết (trace) hoàn chỉnh từ gateway tới đám mây (18
 \label{sec:aiops-rca-eval}
 \label{sec:eval-rca2}
 
-Tác tử chẩn đoán (\Cref{sec:design-aiops-rca}, mô hình \code{gemini-3.5-flash-lite}) được đánh giá trên 11 sự cố có nhãn chuẩn sinh từ \code{Analyzer}, \code{Planner} và \code{IncidentManager} thuộc bốn lớp (mất kết nối WAN hoàn toàn, WAN suy thoái, đám mây suy thoái, và đối chứng âm xung nhiễu ngắn không phải sự cố), đồng thời được thử nghiệm với ba cấu hình ngữ cảnh: LLM đơn thuần, bổ sung truy xuất ca tương tự (RAG, loại trừ các ca cùng kịch bản để tránh rò rỉ dữ liệu kiểm thử) và bổ sung thứ tự khởi phát tín hiệu (\Cref{tab:aiops-rca}). Trong lượt đánh giá chuẩn ban đầu và ở cấu hình đầy đủ (RAG + khởi phát), tác tử phân loại đúng cả 11/11 ca (hai cấu hình không có khối khởi phát ở lượt chạy đối chứng nhầm 1 ca \code{cloud\_degradation\_s1} thành WAN suy thoái; phép kiểm định Granger bị loại vì báo nhân quả sai ở 5/11 chuỗi do vi phạm giả định chuỗi dừng). Độ bám dữ liệu (grounding --- tỉ lệ con số trong bằng chứng tồn tại thực trong dữ liệu đã truy vấn, đối chiếu độc lập với dung sai $\pm 1\%$) đạt trung bình 87--90\%, thời gian phản hồi trung bình 40 giây với tổng chi phí 0,103--0,122 USD cho 11 ca ($\approx$ 0,009--0,011 USD/ca).
+Tác tử chẩn đoán (\Cref{sec:design-aiops-rca}, mô hình \code{gemini-3.5-flash-lite}) được đánh giá trên 11 sự cố có nhãn chuẩn sinh từ \code{Analyzer}, \code{Planner} và \code{IncidentManager} thuộc bốn lớp (mất kết nối WAN hoàn toàn, WAN suy thoái, đám mây suy thoái, và đối chứng âm xung nhiễu ngắn không phải sự cố), đồng thời được thử nghiệm với ba cấu hình ngữ cảnh: LLM đơn thuần, bổ sung truy xuất ca tương tự (RAG \cite{lewis2020}, loại trừ các ca cùng kịch bản để tránh rò rỉ dữ liệu kiểm thử) và bổ sung thứ tự khởi phát tín hiệu (\Cref{tab:aiops-rca}). Trong lượt đánh giá chuẩn ban đầu và ở cấu hình đầy đủ (RAG + khởi phát), tác tử phân loại đúng cả 11/11 ca (hai cấu hình không có khối khởi phát ở lượt chạy đối chứng nhầm 1 ca \code{cloud\_degradation\_s1} thành WAN suy thoái; phép kiểm định Granger bị loại vì báo nhân quả sai ở 5/11 chuỗi do vi phạm giả định chuỗi dừng). Độ bám dữ liệu (grounding --- tỉ lệ con số trong bằng chứng tồn tại thực trong dữ liệu đã truy vấn, đối chiếu độc lập với dung sai $\pm 1\%$) đạt trung bình 87--90\%, thời gian phản hồi trung bình 40 giây với tổng chi phí 0,103--0,122 USD cho 11 ca ($\approx$ 0,009--0,011 USD/ca).
 
 \begin{table}[!htbp]
 \centering\footnotesize
@@ -1728,9 +1731,9 @@ Tác tử chẩn đoán (\Cref{sec:design-aiops-rca}, mô hình \code{gemini-3.5
 \quad \textbf{Tổng / Trung bình (11 ca)} & \textbf{11/11} & \textbf{90\%} & \textbf{0,110 USD (0,010 USD/ca)} & --- \\
 \midrule
 \multicolumn{5}{l}{\textit{Phần B --- So sánh ba cấu hình ngữ cảnh trên 11 ca (chống rò rỉ theo kịch bản):}} \\
-\quad LLM đơn thuần (\code{none}) & 10/11 & 0,873 (0,57--1,00) & 0,103 USD (0,009 USD/ca) & 18.374 \\
-\quad + Truy xuất ca tương tự (\code{rag}) & 10/11 & 0,869 (0,68--1,00) & 0,122 USD (0,011 USD/ca) & 24.876 \\
-\quad + RAG + thứ tự khởi phát (\code{rag\_causal}) & \textbf{11/11} & \textbf{0,879 (0,71--1,00)} & \textbf{0,117 USD (0,011 USD/ca)} & 23.995 \\
+\quad LLM đơn thuần (\code{none}) & 10/11 & 87,3\% (57--100\%) & 0,103 USD (0,009 USD/ca) & 18.374 \\
+\quad + Truy xuất ca tương tự (\code{rag}) & 10/11 & 86,9\% (68--100\%) & 0,122 USD (0,011 USD/ca) & 24.876 \\
+\quad + RAG + thứ tự khởi phát (\code{rag\_causal}) & \textbf{11/11} & \textbf{87,9\% (71--100\%)} & \textbf{0,117 USD (0,011 USD/ca)} & 23.995 \\
 \bottomrule
 \end{tabular}
 \src{Số liệu thực nghiệm của tác giả (chi tiết tái lập xem \Cref{app:repro}).}
@@ -1960,9 +1963,8 @@ với giả định thuận lợi cho Monolithic là thông lượng tăng tuy�
 lõi vCPU. Vì thực nghiệm quét mức độ song song cho thấy tăng số luồng trong cùng cấu trúc 32 bolt làm phát sinh thêm chi phí tranh chấp, nên
 \$286,2/tháng được xem là ước lượng cận dưới của phương án A.
 
-Với phương án B (Fog mở rộng ngang, scale-out), số đo KB1 xác nhận mức sử dụng bolt trên đám mây của
-Fog thấp (5--20\%) $\Rightarrow$ giữ nguyên t3.large (\$77,1/tháng), hoặc hạ
-xuống t3.small (\$19,3/tháng) ở phương án B$'$. Chi phí đầu tư một lần (giá tham khảo thị trường): mỗi bộ Pi 3 gồm bo mạch \$35 \cite{pi3-price}, nguồn 5V/2,5A $\approx$ \$10, thẻ nhớ microSD 32 GB 399.000 đ ($\approx$ \$15,3) và vỏ $\approx$ \$8, tổng $\approx$ \$68/bộ; do đó phương án B và B$'$ (8 Pi 3) cần $\approx$ \$544 và phương án C (1 Pi 3) cần $\approx$ \$68. Tiền điện biên giữ ở mức $\approx$ 9.000 đ/Pi/tháng (ước tính thận trọng, cao hơn mức tính từ công suất đỉnh 5,1 W; chênh lệch điện năng giữa các thế hệ Pi không đáng kể so với tổng chi phí sở hữu nên không tính lại). Chi phí hằng tháng của phương án B vì vậy là \$79,9 $=$ \$77,1 (EC2) $+$ \$2,8 (điện 8 Pi 3); phương án B$'$ và C thay số hạng EC2 bằng \$19,3 của t3.small.
+Với phương án B (Fog mở rộng ngang, scale-out), số đo KB1 trên máy ảo t3.large xác nhận mức sử dụng bolt trên đám mây của
+Fog thấp (5--20\%). Dựa trên số đo này, phương án B giữ nguyên cỡ máy t3.large (\$77,1/tháng) đã đo (quy đổi cho 8 thiết bị Pi 3 vật lý thay cho cấu hình thực nghiệm 1 Pi 3 thật + 7 container giả lập); phương án B$'$ và C là các phương án tính toán chi phí giả định hạ cỡ máy đám mây xuống t3.small (\$19,3/tháng, chưa đo trực tiếp trên t3.small). Chi phí đầu tư một lần (giá tham khảo thị trường): mỗi bộ Pi 3 gồm bo mạch \$35 \cite{pi3-price}, nguồn 5V/2,5A $\approx$ \$10, thẻ nhớ microSD 32 GB 399.000 đ ($\approx$ \$15,3) và vỏ $\approx$ \$8, tổng $\approx$ \$68/bộ; do đó phương án B và B$'$ (8 Pi 3) cần $\approx$ \$544 và phương án C (1 Pi 3) cần $\approx$ \$68. Tiền điện biên giữ ở mức $\approx$ 9.000 đ/Pi/tháng (ước tính thận trọng, cao hơn mức tính từ công suất đỉnh 5,1 W; chênh lệch điện năng giữa các thế hệ Pi không đáng kể so với tổng chi phí sở hữu nên không tính lại). Chi phí hằng tháng của phương án B vì vậy là \$79,9 $=$ \$77,1 (EC2) $+$ \$2,8 (điện 8 Pi 3); phương án B$'$ là \$22,1 $=$ \$19,3 $+$ \$2,8; phương án C là \$19,65 $=$ \$19,3 $+$ \$0,35 (điện 1 Pi 3).
 
 \begin{table}[!htbp]
 \centering\small
@@ -1972,13 +1974,13 @@ xuống t3.small (\$19,3/tháng) ở phương án B$'$. Chi phí đầu tư mộ
 \toprule
 \textbf{Phương án} & \textbf{Trả trước} & \textbf{Chi phí/tháng} & \textbf{TCO 12 th} & \textbf{TCO 36 th} \\
 \midrule
-A. Mono scale-up (c5.2xlarge) & \$0 & \$286,2 & \$3.434 & \textbf{\$10.303} \\
-B. Fog (t3.large + 8 Pi 3 + điện) & \$544 & \$79,9 & \$1.503 & \textbf{\$3.420} ($-$67\%) \\
-B$'$. Fog tối ưu (t3.small + 8 Pi 3 + điện) & \$544 & \$22,1 & \$809 & \textbf{\$1.340} ($-$87\%) \\
-C. Fog 1-GW (t3.small + 1 Pi 3 + điện) & \$68 & \$19,7 & \$304 & \textbf{\$775} ($-$92\%) \\
+A. Mono scale-up (c5.2xlarge) & \$0 & \$286,20 & \$3.434 & \textbf{\$10.303} \\
+B. Fog (t3.large + 8 Pi 3 + điện) & \$544 & \$79,90 & \$1.503 & \textbf{\$3.420} ($-$67\%) \\
+B$'$. Fog tối ưu (t3.small + 8 Pi 3 + điện) & \$544 & \$22,10 & \$809 & \textbf{\$1.340} ($-$87\%) \\
+C. Fog 1-GW (t3.small + 1 Pi 3 + điện) & \$68 & \$19,65 & \$304 & \textbf{\$775} ($-$92\%) \\
 \bottomrule
 \end{tabular}
-\src{Tính toán của tác giả từ biểu giá AWS EC2 \cite{awsprice}, giá niêm yết bo mạch Raspberry Pi 3 Model B+ (\$35 \cite{pi3-price}) và giá bán lẻ phụ kiện tham khảo: nguồn 5V/2,5A $\approx$ \$10 (CanaKit), thẻ nhớ SanDisk Ultra 32 GB 399.000 đ (FPT Shop), vỏ chính hãng cho Pi 3 B/B+ $\approx$ \$7,99 (Walmart).}
+\src{Tính toán của tác giả từ biểu giá AWS EC2 \cite{awsprice}, giá niêm yết bo mạch Raspberry Pi 3 Model B+ (\$35 \cite{pi3-price}) và giá bán lẻ phụ kiện tham khảo: nguồn 5V/2,5A $\approx$ \$10 (CanaKit), thẻ nhớ SanDisk Ultra 32 GB 399.000 đ (FPT Shop), vỏ chính hãng cho Pi 3 B/B+ $\approx$ \$7,99 (Walmart). Các giá trị TCO 12 và 36 tháng được tính từ chi phí hằng tháng chưa làm tròn rồi làm tròn tới hàng đơn vị USD.}
 \end{table}
 
 \begin{figure}[!htbp]
@@ -2059,10 +2061,10 @@ hành thông minh có ứng dụng cho người dùng cuối. Các kết quả c
   \item Độ tin cậy: không ghi nhận mất lô tại biên trên đoạn truyền từ gateway đến broker và không có dòng trùng qua sự cố
   mất kết nối WAN 30 phút (hàng đợi đạt 1.440 batch khớp lý thuyết, phục hồi trong 137 s), đồng thời kiểm chứng đầu--cuối tới
   cơ sở dữ liệu ghi nhận đủ dòng từng phút trên kịch bản mất kết nối WAN 300 giây; MTTR sự cố biên đạt 6,6 s với phạm vi ảnh hưởng của sự cố chỉ bằng 1/8 số nhà.
-  \item Tầng AIOps: bộ phát hiện biên v2.1 đạt F1 0,784 trên 48 lỗi được tiêm và gán nhãn chuẩn vào chuỗi công suất DEBS,
+  \item Tầng AIOps: bộ phát hiện biên v2.1 đạt F1 0,784 trên 35 lỗi nằm trong vùng đánh giá (trong 48 lỗi được tiêm vào chuỗi công suất DEBS),
   vượt Isolation Forest và Half-Space Trees trên cùng bộ đánh giá với chi phí $2{,}6\ \mu\text{s}$ mỗi mẫu; bộ điều khiển
-  MAPE-K v2 phát hiện mất WAN sau 15 s và sự cố trôi chậm trước 45 phút, không leo
-  thang sai khi hệ thống hoạt động bình thường; chiến lược chủ động (proactive) hành động sớm hơn 120 s; cảnh báo SLO
+  MAPE-K v2 phát hiện mất WAN sau 15 s và sự cố trôi chậm trước 45 phút, không nâng mức
+  sai khi hệ thống hoạt động bình thường; chiến lược chủ động (proactive) hành động sớm hơn 120 s; cảnh báo SLO
   gộp 8 cảnh báo của một sự cố thành 1; truy vết OpenTelemetry chỉ ra 97\% độ trễ
   đầu--cuối (34,2 s) nằm ở nhịp ghi DB; tác tử LLM chẩn đoán đúng 11/11 sự cố với khoảng
   0,010--0,011 USD mỗi ca và đo được độ bám dữ liệu (grounding).
@@ -2071,7 +2073,7 @@ hành thông minh có ứng dụng cho người dùng cuối. Các kết quả c
   đáp khóa phạm vi dữ liệu theo từng hộ, với 67 bài kiểm thử tự động.
   \item Phân tích kinh tế phục vụ lựa chọn kiến trúc: phương án Fog mở rộng ngang (scale-out) hòa vốn sau
   $\approx$ 2,6 tháng (8 gateway) hoặc $\approx$ 8 ngày (1 gateway), tiết kiệm
-  67--92\% TCO 3 năm (số liệu tính toán từ đơn giá thị trường cho Raspberry Pi 3 Model B+) và giảm $\approx$ 5 lần
+  67\% (trên cỡ máy chủ t3.large đã đo) đến 92\% (trên các cấu hình t3.small tính toán) TCO 3 năm (số liệu tính toán từ đơn giá thị trường cho Raspberry Pi 3 Model B+) và giảm $\approx$ 5 lần
   lưu lượng và chi phí đường lên 4G mỗi hộ so với Monolithic mở rộng dọc (scale-up).
 \end{enumerate}
 
@@ -2081,7 +2083,8 @@ hành thông minh có ứng dụng cho người dùng cuối. Các kết quả c
 Các kết quả thực nghiệm của đồ án được đặt trong phạm vi và điều kiện đo sau:
 \begin{enumerate}
   \item \textit{Dữ liệu phát lại từ bộ dữ liệu DEBS 2014:} Luồng tải cảm biến được phát lại từ bộ dữ liệu ổ cắm thông minh DEBS 2014 \cite{debs2014} ở chế độ tốc độ $\times 10$ (40 tiến trình publisher, tải danh nghĩa 400 msg/s, tải hữu ích sau lọc \texttt{property=1} $\approx$ 250 msg/s), gắn dấu thời gian phát và hệ số biến thiên biên độ trong khoảng $[0{,}9;\ 1{,}1]$.
-  \item \textit{Quy mô 40 nhà và cấu hình phần cứng biên:} Thực nghiệm đánh giá ở quy mô 40 hộ gia đình với máy chủ đám mây EC2 t3.large (2 vCPU, 7,8 GB RAM). Tầng biên sử dụng thiết bị vật lý Raspberry Pi 3 Model B+ (4 lõi, 1 GB RAM): kịch bản 1 gateway (KB1-B) dùng 1 Pi 3 thật phụ trách toàn bộ 40 nhà; các kịch bản 8 gateway dùng 1 Pi 3 thật kết hợp 7 gateway giả lập (container Docker giới hạn 1 vCPU/1 GB RAM trên máy trạm), mỗi gateway phụ trách 5 nhà.
+  \item \textit{Quy mô 40 nhà và cấu hình phần cứng biên:} Thực nghiệm đánh giá ở quy mô 40 hộ gia đình với máy chủ đám mây EC2 t3.large (2 vCPU, 7,8 GB RAM). Tầng biên sử dụng thiết bị vật lý Raspberry Pi 3 Model B+ (4 lõi, 1 GB RAM): kịch bản 1 gateway (KB1-B) dùng 1 Pi 3 thật phụ trách toàn bộ 40 nhà; các kịch bản 8 gateway dùng 1 Pi 3 thật kết hợp 7 gateway giả lập (container Docker giới hạn 1 vCPU/1 GB RAM trên máy trạm), mỗi gateway phụ trách 5 nhà. Các phương án chi phí dùng t3.small (B$'$, C) và 8 Pi 3 vật lý (B) ở \Cref{sec:cost} là các cấu hình tính toán từ đơn giá thị trường.
+  \item \textit{Cận dưới độ trễ gom lô của Fog ở tải thấp:} Do Fog gom và gửi lô theo chu kỳ 60 giây, độ trễ e2e đối xứng theo mốc ghi cuối có cận dưới thiết kế $\approx$ 82,5 s ở tải thấp (1 nhà), cao hơn mức 48 s của Monolithic (\Cref{tab:latency-sym}); ưu thế về độ trễ của Fog xuất hiện từ mức tải 20 nhà trở lên khi Monolithic bắt đầu quá tải.
   \item \textit{Điều kiện đo độ trễ đầu--cuối theo hai đồng hồ:} Độ trễ e2e được tính trên cửa sổ 1 phút (\code{sliceGap=1}) bằng hiệu giữa thời điểm ghi vào cơ sở dữ liệu theo đồng hồ máy chủ EC2 và dấu thời gian \code{event\_ts} do bộ phát gắn khi xuất bản tin (\Cref{sec:metrics}).
   \item \textit{Cỡ mẫu kịch bản và phạm vi kiểm chứng cơ sở dữ liệu:} Số lượt đo của từng kịch bản được thực hiện theo \Cref{tab:samplesize} (5 lượt cho RAMP, STEADY, KB1-A; 4 lượt cho KB1-B; 3 lượt 300 s và 1 lượt 1.800 s cho KB2; 1 phiên cho quét mức độ song song, MAPE-K, SLO trực tiếp và chaos engineering); phép kiểm chứng đầu--cuối tới cơ sở dữ liệu theo từng phút được thực hiện trên kịch bản mất kết nối WAN 300 giây (\Cref{sec:kb2-e2e}).
   \item \textit{Đối tượng so sánh kiến trúc:} Các phép đối chiếu ở \Cref{ch:sosanh} đánh giá hiệu quả tổng thể của giải pháp hệ Fog (kiến trúc phân tầng biên--mây kết hợp 11 cải tiến kỹ thuật) so với hệ cơ sở Monolithic tập trung trên cùng nền tảng Apache Storm.
@@ -2091,7 +2094,7 @@ Các kết quả thực nghiệm của đồ án được đặt trong phạm vi
 \addcontentsline{toc}{section}{3. Hướng phát triển}
 
 \begin{enumerate}
-  \item Mở rộng quy mô cụm thiết bị biên vật lý: từ cấu hình thực nghiệm hiện tại (1 Pi 3 thật phụ trách 40 nhà ở KB1-B và 1 Pi 3 thật kết hợp 7 gateway giả lập ở KB1-A), 
+  \item Mở rộng quy mô cụm thiết bị biên vật lý: từ cấu hình thực nghiệm hiện tại (1 Pi 3 thật phụ trách 40 nhà ở KB1-B và 1 Pi 3 thật kết hợp 7 gateway giả lập ở KB1-A), triển khai đồng bộ trên nhiều thiết bị Raspberry Pi 3 Model B+ vật lý (ví dụ 8 thiết bị thật, mỗi thiết bị phụ trách 5 nhà) và đo lại ở các mức tải cao hơn cùng các sự cố mất kết nối dài hơn 30 phút.
   \item MLOps cho dự báo: theo dõi sai số dự báo (MAE) như chỉ số Prometheus, cảnh
   báo trôi mô hình (model drift), huấn luyện lại định kỳ tại mây và đẩy hệ số xuống gateway qua
   chủ đề cấu hình.
@@ -2103,8 +2106,8 @@ Các kết quả thực nghiệm của đồ án được đặt trong phạm vi
   \item Bền vững hóa trạng thái tại biên: lưu bộ tích lũy xuống đĩa hoặc gắn số
   thứ tự lô và định danh lần khởi động để đám mây đối chiếu phiên của bản chụp trạng thái; thêm thời hạn hiệu lực (TTL) cho
   chế độ điều khiển MAPE-K khi bộ điều khiển ngừng hoạt động.
-  \item Mở rộng so sánh nền tảng xử lý luồng: đánh giá đóng góp riêng lẻ của từng nhóm cải tiến; thêm Apache Flink hoặc Spark Streaming làm hệ cơ sở thứ
-  ba; bổ sung TLS cho MQTT và đánh giá chi phí mã hóa tại biên.
+  \item Đánh giá tách biệt đóng góp của từng nhóm cải tiến: đo lần lượt từng nhóm cải tiến kỹ thuật (gộp topology, nén GZIP theo lô, lưu tạm và chuyển tiếp) để định lượng riêng tác động của việc chuyển xử lý xuống biên so với việc tái cấu trúc pipeline.
+  \item Mở rộng nền tảng xử lý luồng và bảo mật đường truyền: bổ sung Apache Flink hoặc Spark Streaming làm hệ cơ sở so sánh thứ hai, đồng thời bật TLS cùng xác thực cho MQTT và đánh giá chi phí mã hóa tại thiết bị biên.
 \end{enumerate}
 
 
@@ -2171,7 +2174,29 @@ Toàn bộ biểu đồ vector (\code{images/fig/*.pdf}) được sinh tự đ�
   \item \textit{Hạ tầng và trạng thái ban đầu:} Khởi tạo hai máy ảo EC2 t3.large (ap-southeast-1) cho hai hệ. Ở tầng biên, biên dịch ảnh Docker đa kiến trúc (\code{docker buildx build --platform linux/amd64,linux/arm64 -t fog-gateway:latest ./fog-gateway}) và triển khai trên thiết bị Raspberry Pi 3 Model B+ thật (4 lõi 1,4 GHz, 1 GB RAM, chạy Linux 64-bit ARM64, kết nối Wi-Fi tới broker cục bộ và EC2, JVM \code{-Xmx384m -XX:+UseSerialGC}); trong kịch bản 1-GW (KB1-B), một mình Pi 3 xử lý toàn bộ 40 nhà, còn trong các kịch bản 8-GW, Pi 3 đóng vai trò gateway \code{gw-01} kết hợp với 7 container gateway giả lập \code{gw-02}..\code{gw-08} trên máy trạm (\code{docker compose -f docker-compose.gateway.yml --profile multi up -d}, giới hạn 1 vCPU/1 GB RAM kiểm tra bằng \code{docker inspect}). Trước mỗi phiên, chạy \code{reset\_fog.sh} hoặc \code{reset\_mono.sh} để làm sạch DB (\code{TRUNCATE}), xóa TSDB Prometheus, triển khai lại topology (chờ \code{storm kill} hoàn tất 30 s) và xác nhận trạng thái \code{ACTIVE}.
   \item \textit{Kịch bản RAMP, quét mức độ song song, STEADY và KB1-A/B:} Chạy \code{measure\_ramp.sh} (5 mức tải $\times$ 360 s, lấy mẫu 2 s, bỏ 90 s đầu), tổng hợp bằng \code{agg\_runs.py} ra \code{summary\_*\_run*.csv} và trích xuất độ trễ e2e từ MySQL bằng \code{latency\_report.sh} trước khi khởi tạo lại.
   \item \textit{Kịch bản chịu lỗi và vận hành (KB2, Chaos, MAPE-K, AIOps, Web):} Chạy \code{kb2\_\allowbreak offline\_\allowbreak recovery.sh} (dừng broker đám mây 300 s hoặc 1.800 s) kèm \code{kb2\_e2e\_check.py} kiểm tra số dòng DB theo từng phút; chạy các kịch bản tiêm lỗi (\code{chaos}), phát hiện bất thường (\code{anomaly\_score.py}) và thích ứng (\code{kb\_adapt.sh}) trong \code{tools/}. Với tầng AIOps và ứng dụng web, chạy bộ phát lại tất định (\code{aiops\_replay.py}, \code{aiops\_\allowbreak policy\_\allowbreak replay.py}, \code{aiops\_\allowbreak ml\_\allowbreak benchmark.py}, \code{slo\_replay.py}, \code{trace\_breakdown.py}, \code{aiops\_rca\_eval.py}) và bộ kiểm thử \code{npm test} (67 ca trong \code{cloud/webapp/\allowbreak iot-data-api}).
+  \item \textit{Kiểm đếm tỷ lệ \texttt{property=0/1} trên bộ dữ liệu DEBS:} Chạy lệnh \code{head -n 100000 iot-data-publisher/\allowbreak data-file/\allowbreak house-0.csv | cut -d, -f4 | sort | uniq -c} cho kết quả 49.976 dòng \texttt{property=0} (49,98\%) và 50.024 dòng \texttt{property=1} (50,02\%).
 \end{enumerate}
+
+\Cref{tab:src-map} tổng hợp vị trí các lớp mã nguồn chính tương ứng với các chức năng được mô tả trong \Cref{ch:thietke,ch:ketqua-mono}.
+
+\begin{table}[!htbp]
+\centering\footnotesize
+\caption{Ánh xạ các thành phần chức năng chính tới tệp mã nguồn trong kho lưu trữ}
+\label{tab:src-map}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{L{4.8cm} L{6.2cm} L{3.2cm}}
+\toprule
+\textbf{Thành phần / Chức năng} & \textbf{Tệp mã nguồn} & \textbf{Hệ thống / Tầng} \\
+\midrule
+Khởi tạo topology 32 bolt (\code{shuffleGrouping}) & \code{MainTopo.java} & Monolithic (mây) \\
+Spout đọc MQTT và lọc \texttt{property=1} & \code{Spout\_data.java} & Monolithic (mây) \\
+Topology 1 bolt biên (\code{Bolt\_ingest}) & \code{GatewayMainTopo.java} & Fog (gateway) \\
+Spout đọc MQTT cục bộ và lọc \texttt{property=1} & \code{Spout\_rawData.java} & Fog (gateway) \\
+Topology hợp nhất trên đám mây & \code{CloudMainTopo.java} & Fog (mây) \\
+Ghi đè lũy đẳng (\code{upsert}, \code{REPLACE INTO}) & \code{FogDB\_store.java} & Fog (mây) \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 % ============================================================================
 % TÀI LIỆU THAM KHẢO (Phụ lục 04 của Quy định trình bày ĐATN)
@@ -2209,6 +2234,9 @@ and S. Thorne, Eds., \textit{The Site Reliability Workbook: Practical Ways to
 Implement SRE}. Sebastopol, CA, USA: O'Reilly Media, 2018, ch. 5
 (Alerting on SLOs).
 
+\bibitem{qd1279} Bộ Công Thương, ``Quyết định số 1279/QĐ-BCT quy định về giá bán điện,''
+ban hành ngày 09/05/2025.
+
 \bibitem{bonomi2012} F. Bonomi, R. Milito, J. Zhu, and S. Addepalli, ``Fog
 computing and its role in the Internet of Things,'' in \textit{Proc. 1st ACM
 MCC Workshop on Mobile Cloud Computing}, Helsinki, Finland, 2012, pp. 13--16.
@@ -2232,6 +2260,10 @@ Raspberry Pi Dramble. [Online]. Available:
 \bibitem{grafana} Grafana Labs, ``Grafana documentation.'' [Online].
 Available: \url{https://grafana.com/docs/}. [Truy cập: 07/2026].
 
+\bibitem{holt2004} C. C. Holt, ``Forecasting seasonals and trends by exponentially
+weighted moving averages,'' \textit{International Journal of Forecasting},
+vol. 20, no. 1, pp. 5--10, Jan.--Mar. 2004 (tái bản từ báo cáo năm 1957).
+
 \bibitem{nist2018} M. Iorga, L. Feldman, R. Barton, M. J. Martin, N. Goren,
 and C. Mahmoudi, ``Fog computing conceptual model,'' NIST, Gaithersburg, MD,
 USA, Special Publication 500-325, Mar. 2018.
@@ -2244,9 +2276,17 @@ devices,'' Market report, 2025. [Online]. Available:
 \bibitem{kephart2003} J. O. Kephart and D. M. Chess, ``The vision of autonomic
 computing,'' \textit{Computer}, vol. 36, no. 1, pp. 41--50, Jan. 2003.
 
+\bibitem{lewis2020} P. Lewis \textit{et al.}, ``Retrieval-augmented generation for
+knowledge-intensive NLP tasks,'' in \textit{Advances in Neural Information
+Processing Systems (NeurIPS)}, vol. 33, 2020, pp. 9459--9474.
+
 \bibitem{light2017} R. A. Light, ``Mosquitto: Server and client implementation
 of the MQTT protocol,'' \textit{Journal of Open Source Software}, vol. 2,
 no. 13, p. 265, 2017.
+
+\bibitem{liu2008} F. T. Liu, K. M. Ting, and Z.-H. Zhou, ``Isolation Forest,''
+in \textit{Proc. 8th IEEE Int. Conf. on Data Mining (ICDM)}, Pisa, Italy,
+Dec. 2008, pp. 413--422.
 
 \bibitem{mahmud2018} R. Mahmud, R. Kotagiri, and R. Buyya, ``Fog computing: A
 taxonomy, survey and future directions,'' in \textit{Internet of Everything},
@@ -2270,6 +2310,9 @@ https://opentelemetry.io/docs/specs/otel/
 \bibitem{mysql} Oracle Corp., ``MySQL 8.4 reference manual.'' [Online].
 Available: \url{https://dev.mysql.com/doc/}. [Truy cập: 07/2026].
 
+\bibitem{page1954} E. S. Page, ``Continuous inspection schemes,''
+\textit{Biometrika}, vol. 41, no. 1/2, pp. 100--115, Jun. 1954.
+
 \bibitem{prometheus} Prometheus Authors, ``Prometheus: Monitoring system and
 time series database.'' [Online]. Available: \url{https://prometheus.io/}.
 [Truy cập: 07/2026].
@@ -2289,6 +2332,10 @@ time series database.'' [Online]. Available: \url{https://prometheus.io/}.
 \bibitem{shi2016} W. Shi, J. Cao, Q. Zhang, Y. Li, and L. Xu, ``Edge
 computing: Vision and challenges,'' \textit{IEEE Internet of Things Journal},
 vol. 3, no. 5, pp. 637--646, Oct. 2016.
+
+\bibitem{tan2011} S. C. Tan, K. M. Ting, and T. F. Liu, ``Fast anomaly
+detection for streaming data,'' in \textit{Proc. 22nd Int. Joint Conf. on
+Artificial Intelligence (IJCAI)}, Barcelona, Spain, Jul. 2011, pp. 1511--1516.
 
 \bibitem{taneja2017} M. Taneja and A. Davy, ``Resource aware placement of IoT
 application modules in Fog-Cloud Computing Paradigm,'' in \textit{Proc.
