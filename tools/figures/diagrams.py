@@ -144,7 +144,7 @@ def efc():
     w, h, y = 1.72, 0.8, 0.82
     data = [("Edge: thiết bị", ["ổ cắm, cảm biến;", "năng lực rất hạn chế"], F_GREEN),
             ("Fog: gateway", ["Raspberry Pi, mini-PC trong LAN;", "chạy tiếp khi mất WAN"], F_BLUE),
-            ("Cloud: trung tâm dữ liệu", ["năng lực gần như vô hạn;", "cách nguồn một chặng WAN"], F_ORANGE)]
+            ("Cloud: trung tâm dữ liệu", ["năng lực gần như vô hạn;", "cách nguồn một đoạn WAN"], F_ORANGE)]
     xs = [0.12, 2.19, 4.26]
     bs = [box(ax, x, y, w, h, t, b, fc=fc, tfs=FS) for x, (t, b, fc) in zip(xs, data)]
     arrow(ax, bs[0].right(), bs[1].left())
@@ -329,7 +329,7 @@ def bolt_mapping():
              fc=F_GREEN, ec=FOG8, align="left", tfs=FS, italic_last=True)
     cl = box(ax, 2.75, 0.1, 3.25, 1.42, "Fog cloud: Bolt_cloudMerge",
              ["• hợp nhất lô; avg = sum / count (nửa sau của avg)", "• roll-up household, house (thay sum)",
-              "• suy cửa sổ 60 và 120 phút từ lát 30 phút", "• dự báo (thay forecast), ghi DB",
+              "• suy cửa sổ 60 và 120 phút từ cửa sổ 30 phút", "• dự báo (thay forecast), ghi DB",
               "chạy theo lô mỗi 60 s; capacity 5-20 % ở tải đỉnh"],
              fc=F_ORANGE, ec=FOG1, align="left", tfs=FS, italic_last=True)
     arrow(ax, bs[0].right(), gw.left(0.62), color=FOG8)

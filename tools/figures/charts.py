@@ -144,7 +144,7 @@ def fog_gwcap():
     ax.text(40, 1.17, "1,12 %", ha="center", fontsize=FS_S)
     ax.text(40, 0.30, "0,25 %", ha="center", fontsize=FS_S)
     houses_axis(ax)
-    ax.set_ylabel("Mức bận bolt biên, gwcap (%)")
+    ax.set_ylabel("Mức sử dụng bolt tại gateway, gwcap (%)")
     ax.set_ylim(0, 1.35)
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: vn(v, 1)))
     ax.legend(loc="upper left")
@@ -312,7 +312,7 @@ def edge_sweep():
         ax.bar([i + (k - 1) * 0.26 for i in range(len(rows))], [float(r[key]) for r in rows], width=0.24, color=c, label=lab)
     for i, r in enumerate(rows):
         top = max(float(r["precision"]), float(r["recall"]), float(r["f1"]))
-        ax.text(i, top + 0.035, f"{vn(int(r['fp']))} báo giả", ha="center", fontsize=FS_S, color=MUTED)
+        ax.text(i, top + 0.035, f"{vn(int(r['fp']))} FP", ha="center", fontsize=FS_S, color=MUTED)
     ax.set_xticks(range(len(rows)))
     ax.set_xticklabels(labels)
     ax.set_ylim(0, 1.24)
