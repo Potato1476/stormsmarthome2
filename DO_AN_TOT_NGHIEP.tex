@@ -488,10 +488,7 @@ tải đỉnh; tăng mức độ song song của bolt chịu tải cao nhất t�
 \addcontentsline{toc}{section}{3. Mục tiêu nghiên cứu}
 
 \begin{enumerate}
-  \item Xây dựng hai hệ thống trên hạ tầng thực nghiệm gồm máy ảo AWS, thiết bị biên vật lý Raspberry Pi 3 Model B+ (4 lõi, 1 GB RAM) và các container gateway giả lập, với luồng dữ liệu phát lại từ bộ dữ liệu DEBS 2014, trên cùng nền tảng Apache Storm: (a) Monolithic: xử lý tập trung trên
-  đám mây; (b) Fog: kịch bản 1 gateway chạy trên 1 Pi 3 thật phụ trách 40 nhà, các kịch bản 8 gateway gồm 1 Pi 3 thật kết hợp 7 gateway giả lập (container Docker giới hạn 1 vCPU/1 GB RAM trên máy trạm, mỗi gateway 5 nhà), tổng
-  hợp cục bộ, nén và gửi theo lô, kèm 11 cải tiến kỹ thuật
-  (\Cref{sec:improvements}).
+  \item Xây dựng hai hệ thống trên cùng nền tảng Apache Storm với luồng dữ liệu phát lại từ bộ dữ liệu DEBS 2014: (a) Monolithic xử lý tập trung trên máy ảo đám mây AWS; (b) Fog bổ sung tầng gateway biên sử dụng thiết bị vật lý Raspberry Pi 3 Model B+ để tổng hợp cục bộ, nén và gửi theo lô cùng 11 cải tiến kỹ thuật (\Cref{sec:improvements}). Tầng biên được triển khai theo hai cấu hình: cấu hình 1 gateway và cấu hình 8 gateway (\Cref{sec:fog-gw}).
   \item Thực hiện các phép đo có kiểm soát cả hai hệ trên cùng bộ công cụ đo, cùng
   dữ liệu, cùng cấu hình máy chủ đám mây (2 vCPU/7,8 GB), qua 8 kịch bản thực nghiệm: (1) tăng dần
   tải (RAMP), (2) quét mức độ song song, (3) tải bền vững (STEADY), (4) khả năng mở rộng Fog 8 gateway
@@ -513,7 +510,7 @@ tải đỉnh; tăng mức độ song song của bolt chịu tải cao nhất t�
 Đồ án giải bài toán giám sát điện năng 40 nhà với bộ dữ liệu DEBS 2014 (ổ
 cắm thông minh), trên
 nền tảng Apache Storm 2.x, MQTT (Mosquitto \cite{light2017}), MySQL, Docker và
-Prometheus/Grafana. Tầng đám mây chạy trên AWS EC2 (Singapore). Ở tầng biên, mọi kịch bản có gateway đều sử dụng phần cứng biên thật là Pi 3 (4 lõi ARM Cortex-A53 1,4 GHz, 1 GB RAM): kịch bản 1 gateway (KB1-B) dùng 1 Pi 3 thật phụ trách cả 40 nhà; các kịch bản 8 gateway (KB1-A, KB2, MAPE-K, chaos\dots) gồm 1 Pi 3 thật (đóng vai trò gateway \code{gw-01}) kết hợp với 7 gateway giả lập (container Docker \code{gw-02}..\code{gw-08} giới hạn 1 vCPU/1 GB RAM chạy trên máy trạm), mỗi gateway phụ trách 5 nhà. Bộ
+Prometheus/Grafana. Tầng đám mây chạy trên AWS EC2 (Singapore). Ở tầng biên, thực nghiệm triển khai cấu hình 1 gateway cho KB1-B và cấu hình 8 gateway cho các kịch bản còn lại (chi tiết phần cứng Raspberry Pi 3 Model B+ và 7 container giả lập tại \Cref{sec:fog-gw}). Bộ
 phát dữ liệu và 7 container gateway giả lập chạy trên máy trạm, nên tải thực nghiệm là
 tải mà bộ phát thực tế tạo ra trong lượt chạy ($\approx$ 250 msg/s hữu ích, bằng $\approx$ 62,5\% tải danh nghĩa 400 msg/s), không
 phải tải lý thuyết tính thuần từ cấu hình. Đối tượng so sánh là hai
@@ -631,7 +628,7 @@ Chi phí mở rộng & Theo từng thiết bị & Thêm nút chi phí thấp (m�
 \end{tabular}
 \end{table}
 
-Trong đồ án, tầng Fog sử dụng thiết bị biên thật là Raspberry Pi 3 Model B+ (4 lõi, 1 GB RAM; phụ trách cả 40 nhà trong kịch bản 1 gateway, hoặc đóng vai trò gateway \code{gw-01} kết hợp với 7 container gateway giả lập \code{gw-02}..\code{gw-08} giới hạn 1 vCPU/1 GB RAM trên máy trạm trong các kịch bản 8 gateway, mỗi gateway phụ trách 5 ngôi nhà); đám mây chỉ còn nhiệm vụ hợp nhất và lưu trữ.
+Trong đồ án, tầng Fog triển khai các gateway biên theo cấu hình 1 gateway và cấu hình 8 gateway trên nền thiết bị Raspberry Pi 3 Model B+ thật (\Cref{sec:fog-gw}); đám mây chỉ còn nhiệm vụ hợp nhất và lưu trữ.
 
 \subsection{Lưu tạm và chuyển tiếp (Store-and-Forward)}
 
@@ -848,10 +845,9 @@ $w \in \{1,5,10,15,20,30,60,120\}$ phút có chuỗi
 bolt. Trong đồ án, thuật ngữ \textit{phân nhánh tuple (fan-out)} dùng để chỉ cơ chế phân nhánh và phát sinh
 tuple trung gian: một tuple đầu vào được bolt phát tiếp thành nhiều tuple cho các
 nhánh xử lý phía sau. Cấu trúc một chuỗi 4 bolt riêng cho mỗi cửa sổ thời gian được chọn vì
-mỗi cửa sổ có chu kỳ chốt khác nhau và cần tham số tổng hợp/dự báo độc lập;
-đây là lựa chọn tổ chức pipeline, gắn liền với việc triển khai tập
-trung trên một máy ảo 2 vCPU: cùng cấu trúc này, nếu chạy trên nhiều máy ảo
-(mở rộng ngang tại đám mây) sẽ không bị giới hạn ở ngưỡng $\approx$ 2.700 tuple nội bộ/s
+mỗi cửa sổ có chu kỳ chốt khác nhau và cần tham số tổng hợp/dự báo độc lập. Đây là lựa chọn tổ chức pipeline gắn với việc triển khai tập
+trung trên một máy ảo 2 vCPU. Nếu chạy cùng cấu trúc này trên nhiều máy ảo
+(mở rộng ngang tại đám mây), hệ sẽ không bị giới hạn ở ngưỡng $\approx$ 2.700 tuple nội bộ/s
 ($\approx$ 73 msg/s quy đổi, \Cref{sec:goc-re}), nhưng chi phí xử lý vẫn tỷ lệ với số
 tuple nội bộ thay vì số bản tin.
 
@@ -875,8 +871,11 @@ lần và giữ thời điểm ghi bản tin cuối lúc 10:00:59. Phép đo đ�
 \label{sec:design-fog}
 
 \subsection{Gateway biên và topology cục bộ}
+\label{sec:fog-gw}
 
-Cấu hình triển khai tầng biên của kịch bản 8 gateway gồm 1 thiết bị Raspberry Pi 3 Model B+ thật (4 lõi ARM Cortex-A53 1,4 GHz, 1 GB RAM, đóng vai trò gateway \code{gw-01}, chạy Linux 64-bit ARM64 và kết nối mạng không dây Wi-Fi tới máy trạm cùng broker) kết hợp với 7 container Docker giả lập \code{gw-02}..\code{gw-08} trên máy trạm (tổng cộng \code{gw-01}..\code{gw-08}, mỗi gateway phụ trách 5 ngôi nhà); kịch bản 1 gateway chạy trên 1 thiết bị Pi 3 thật phụ trách cả 40 nhà. Mỗi container giả lập được giới hạn tài nguyên ở mức 1 vCPU và 1 GB RAM (\code{cpus: 1.0}, \code{memory: 1g}, xác nhận bằng \code{docker inspect}); cả Pi 3 và các container đều chạy JVM heap \code{-Xmx384m -XX:+UseSerialGC}. Mỗi gateway chạy Storm LocalCluster với topology tối giản gồm hai spout và đúng một bolt (lớp \code{GatewayMainTopo}, \Cref{app:repro}): \code{Spout\_rawData} (đăng ký nhận tin MQTT cục
+Tầng biên được triển khai theo hai cấu hình dùng chung phần cứng vật lý Raspberry Pi 3 Model B+ (4 lõi ARM Cortex-A53 1,4 GHz, 1 GB RAM, Linux 64-bit ARM64, kết nối Wi-Fi tới máy trạm và broker). \textit{Cấu hình 8 gateway} gồm 1 thiết bị Pi 3 thật (đóng vai trò \code{gw-01}) kết hợp 7 container Docker giả lập \code{gw-02}..\code{gw-08} trên máy trạm, mỗi gateway phụ trách 5 ngôi nhà. \textit{Cấu hình 1 gateway} chạy trên một thiết bị Pi 3 thật đơn lẻ phụ trách cả 40 nhà. Mỗi container giả lập được giới hạn ở mức 1 vCPU và 1 GB RAM (\code{cpus: 1.0}, \code{memory: 1g}, kiểm chứng bằng \code{docker inspect}); cả Pi 3 lẫn các container đều chạy JVM với \code{-Xmx384m -XX:+UseSerialGC}.
+
+Mỗi gateway chạy Storm LocalCluster với topology tối giản gồm hai spout và đúng một bolt (lớp \code{GatewayMainTopo}, \Cref{app:repro}): \code{Spout\_rawData} (đăng ký nhận tin MQTT cục
 bộ và lọc \texttt{property=1}) và
 \code{Spout\_trigger} (nhịp thời gian) cùng chuyển tới \code{Bolt\_ingest}.
 Với mỗi bản tin, \code{Bolt\_ingest} chỉ cập nhật các bộ tích lũy (accumulator)
@@ -1366,7 +1365,7 @@ với Monolithic được trình bày riêng tại \Cref{sec:latency-symmetric}.
 \section{KB1-A: khả năng mở rộng với 8 gateway}
 \label{sec:kb1}
 
-Hệ thống gồm 8 gateway (1 Raspberry Pi 3 Model B+ thật 4 lõi/1 GB RAM đóng vai trò gateway \code{gw-01} và 7 container giả lập \code{gw-02}..\code{gw-08} giới hạn 1 vCPU/1 GB RAM trên máy trạm), mỗi gateway phụ trách 5 nhà; chỉ số mức sử dụng bolt tại gateway (\code{gwcap}) trong \Cref{tab:fog-kb1a} được tính theo giá trị trung bình trên cả 8 gateway (gồm Pi 3 thật \code{gw-01} và 7 container giả lập).
+Kịch bản sử dụng cấu hình 8 gateway (\Cref{sec:fog-gw}), mỗi gateway phụ trách 5 nhà; chỉ số mức sử dụng bolt tại gateway (\code{gwcap}) trong \Cref{tab:fog-kb1a} được tính theo giá trị trung bình trên cả 8 gateway.
 
 \begin{table}[!htbp]
 \centering\footnotesize
@@ -1408,7 +1407,7 @@ Thông lượng bằng $\approx$ 62,5--68\% tải danh nghĩa vì bộ lọc và
 \section{KB1-B: một gateway đơn lẻ xử lý 40 nhà}
 \label{sec:kb1b}
 
-Trong kịch bản này một thiết bị Raspberry Pi 3 thật (4 lõi, 1 GB RAM, JVM \code{-Xmx384m}) đơn lẻ phụ trách cả 40 ngôi nhà.
+Kịch bản sử dụng cấu hình 1 gateway trên một thiết bị Raspberry Pi 3 thật đơn lẻ phụ trách cả 40 nhà (\Cref{sec:fog-gw}).
 
 \begin{table}[!htbp]
 \centering\footnotesize
@@ -1430,7 +1429,7 @@ Trong kịch bản này một thiết bị Raspberry Pi 3 thật (4 lõi, 1 GB R
 
 Một thiết bị Raspberry Pi 3 thật xử lý tương đương cấu hình 8 gateway ở tải 40 nhà: 248,8 msg/s, 0 lỗi, độ trễ
 ổn định, mức sử dụng bolt tại gateway (\code{gwcap}) đo trực tiếp trên Pi 3 chỉ 1,12\%, tăng tuyến tính theo tải
-(hệ số góc hồi quy tuyến tính qua 5 mức tải của \Cref{tab:fog-kb1b} đạt $\approx 0{,}00445\%$ mỗi msg/s với $R^2 = 0{,}987$; tại tải đỉnh đạt $1{,}12\% / 248{,}8 \approx 0{,}0045\%$ mỗi msg/s). Mức sử dụng CPU thực của gateway ở cấu hình 8 gateway là $\approx$ 12,9\% so với tổng CPU khả dụng của mỗi gateway (lấy trung bình trên cả 8 gateway gồm Pi 3 thật \code{gw-01} và 7 container giả lập, \Cref{sec:energy}).
+(hệ số góc hồi quy tuyến tính qua 5 mức tải của \Cref{tab:fog-kb1b} đạt $\approx 0{,}00445\%$ mỗi msg/s với $R^2 = 0{,}987$; tại tải đỉnh đạt $1{,}12\% / 248{,}8 \approx 0{,}0045\%$ mỗi msg/s). Mức sử dụng CPU thực của gateway ở cấu hình 8 gateway (\Cref{sec:fog-gw}) là $\approx$ 12,9\% so với tổng CPU khả dụng của mỗi gateway (\Cref{sec:energy}).
 
 Ở tải mục tiêu hai cấu hình tương đương về thông lượng và độ trễ. Cấu hình 8 gateway
 có thêm dư tài nguyên CPU/RAM gấp 8 lần (bộ tích lũy 1-GW trên Pi 3 giữ cả 40 nhà), phạm vi ảnh hưởng của sự cố chỉ bằng 1/8 (một
@@ -1725,8 +1724,8 @@ Tác tử chẩn đoán (\Cref{sec:design-aiops-rca}, mô hình \code{gemini-3.5
 \section{Thực nghiệm tiêm lỗi (Chaos engineering) tại biên}
 \label{sec:chaos}
 
-Trong 600 s ở tải đỉnh trên cấu hình 8 gateway (1 Pi 3 thật + 7 container giả lập), kịch bản tiêm 5 lần dừng tiến trình đột ngột
-(\code{SIGSEGV} vào PID 1 của gateway chọn ngẫu nhiên trên cả 8 gateway, gồm \code{gw-01} trên Pi 3 thật và 7 container giả lập trên máy trạm; các gateway bị tiêm lỗi là \code{gw-02}, \code{gw-05}, \code{gw-06}, \code{gw-07}).
+Trong 600 s ở tải đỉnh trên cấu hình 8 gateway (\Cref{sec:fog-gw}), kịch bản tiêm 5 lần dừng tiến trình đột ngột
+(\code{SIGSEGV} vào PID 1 của gateway chọn ngẫu nhiên trên cả 8 gateway, gồm cả \code{gw-01} trên Pi 3 thật; các gateway bị tiêm lỗi là \code{gw-02}, \code{gw-05}, \code{gw-06}, \code{gw-07}).
 
 \begin{table}[!htbp]
 \centering\small
@@ -1942,8 +1941,9 @@ với giả định thuận lợi cho Monolithic là thông lượng tăng tuy�
 lõi vCPU. Vì thực nghiệm quét mức độ song song cho thấy tăng số luồng trong cùng cấu trúc 32 bolt làm phát sinh thêm chi phí tranh chấp, nên
 286,2 USD/tháng được xem là ước lượng cận dưới của phương án A.
 
-Với phương án B (Fog mở rộng ngang, scale-out), số đo KB1 trên máy ảo t3.large xác nhận mức sử dụng bolt trên đám mây của
-Fog thấp (5--20\%). Dựa trên số đo này, phương án B giữ nguyên cấu hình máy ảo t3.large (77,1 USD/tháng) đã đo (quy đổi cho 8 thiết bị Pi 3 vật lý thay cho cấu hình thực nghiệm 1 Pi 3 thật + 7 container giả lập); phương án B$'$ và C là các phương án tính toán chi phí giả định hạ cấu hình máy ảo đám mây xuống t3.small (19,3 USD/tháng, chưa đo trực tiếp trên t3.small). Chi phí đầu tư một lần (giá tham khảo thị trường): mỗi bộ Pi 3 gồm bo mạch 35 USD \cite{pi3-price}, nguồn 5V/2,5A $\approx$ 10 USD, thẻ nhớ microSD 32 GB 399.000 đồng ($\approx$ 15,3 USD) và vỏ $\approx$ 8 USD, tổng $\approx$ 68 USD/bộ; do đó phương án B và B$'$ (8 Pi 3) cần $\approx$ 544 USD và phương án C (1 Pi 3) cần $\approx$ 68 USD. Tiền điện biên giữ ở mức $\approx$ 9.000 đồng/Pi/tháng (ước tính thận trọng, cao hơn mức tính từ công suất đỉnh 5,1 W; chênh lệch điện năng giữa các thế hệ Pi không đáng kể so với tổng chi phí sở hữu nên không tính lại). Chi phí hằng tháng của phương án B vì vậy là 79,9 USD $=$ 77,1 USD (EC2) $+$ 2,8 USD (điện 8 Pi 3); phương án B$'$ là 22,1 USD $=$ 19,3 USD $+$ 2,8 USD; phương án C là 19,65 USD $=$ 19,3 USD $+$ 0,35 USD (điện 1 Pi 3).
+Với phương án B (Fog mở rộng ngang, scale-out), số đo KB1 trên máy ảo t3.large xác nhận mức sử dụng bolt trên đám mây của Fog thấp (5--20\%). Dựa trên số đo này, phương án B giữ nguyên cấu hình máy ảo t3.large (77,1 USD/tháng) đã đo, quy đổi cho 8 thiết bị Pi 3 vật lý thay cho cấu hình 8 gateway thực nghiệm (\Cref{sec:fog-gw}). Phương án B$'$ và C là các phương án tính toán chi phí giả định hạ cấu hình máy ảo đám mây xuống t3.small (19,3 USD/tháng, chưa đo trực tiếp trên t3.small).
+
+Chi phí đầu tư một lần (giá tham khảo thị trường) cho mỗi bộ Pi 3 gồm bo mạch 35 USD \cite{pi3-price}, nguồn 5V/2,5A $\approx$ 10 USD, thẻ nhớ microSD 32 GB 399.000 đồng ($\approx$ 15,3 USD) và vỏ $\approx$ 8 USD, tổng $\approx$ 68 USD/bộ. Như vậy, phương án B và B$'$ (8 Pi 3) cần $\approx$ 544 USD, còn phương án C (1 Pi 3) cần $\approx$ 68 USD. Tiền điện biên được ước tính thận trọng ở mức $\approx$ 9.000 đồng/Pi/tháng (cao hơn mức tính từ công suất đỉnh 5,1 W; chênh lệch điện năng giữa các thế hệ Pi không đáng kể so với tổng chi phí sở hữu nên không tính lại). Do đó, chi phí hằng tháng là 79,9 USD với phương án B ($77{,}1$ USD EC2 $+$ $2{,}8$ USD điện 8 Pi 3), 22,1 USD với phương án B$'$ ($19{,}3 + 2{,}8$ USD), và 19,65 USD với phương án C ($19{,}3 + 0{,}35$ USD điện 1 Pi 3).
 
 \begin{table}[!htbp]
 \centering\small
@@ -1978,7 +1978,7 @@ vốn lên $\approx$ 3,8--4,4 tháng nhưng không đổi kết luận tương �
 \section{Năng lượng và phát thải carbon}
 \label{sec:energy}
 
-Mức sử dụng CPU ở tải đỉnh trên hệ Fog được đo bằng \code{docker stats} tại tầng biên (trung bình 12,9\% tổng CPU khả dụng mỗi gateway trên cả 8 gateway gồm Pi 3 thật \code{gw-01} và 7 container giả lập \code{gw-02}..\code{gw-08}) và \code{top} trên đám mây. Vì trang sản phẩm chính thức \cite{pi3} không công bố công suất tiêu thụ, đồ án quy đổi CPU sang công suất bằng mô hình tuyến tính dựa trên số đo tham chiếu của Geerling \cite{geerling-power} cho Raspberry Pi 3 Model B+ (nhàn rỗi 1,9 W / 350 mA; đỉnh 5,1 W / 980 mA khi tải 4 lõi 100\%): công suất biên đạt $8 \times [1{,}9 + (5{,}1 - 1{,}9) \times 0{,}129] \approx 18{,}50$~W, còn phần đám mây tính theo $\approx$ 8,5 W/vCPU (Monolithic giả định 50\% CPU trên c5.2xlarge). Hệ số phát thải lấy theo Bộ TN\&MT (lưới điện Việt Nam, 0,72 kgCO$_2$/kWh) và EMA Singapore (0,41 kgCO$_2$/kWh).
+Mức sử dụng CPU ở tải đỉnh trên hệ Fog được đo bằng \code{docker stats} tại tầng biên (trung bình 12,9\% tổng CPU khả dụng mỗi gateway trên cả 8 gateway của cấu hình 8 gateway, \Cref{sec:fog-gw}) và \code{top} trên đám mây. Vì trang sản phẩm chính thức \cite{pi3} không công bố công suất tiêu thụ, đồ án quy đổi CPU sang công suất bằng mô hình tuyến tính dựa trên số đo tham chiếu của Geerling \cite{geerling-power} cho Raspberry Pi 3 Model B+ (nhàn rỗi 1,9 W / 350 mA; đỉnh 5,1 W / 980 mA khi tải 4 lõi 100\%): công suất biên đạt $8 \times [1{,}9 + (5{,}1 - 1{,}9) \times 0{,}129] \approx 18{,}50$~W, còn phần đám mây tính theo $\approx$ 8,5 W/vCPU (Monolithic giả định 50\% CPU trên c5.2xlarge). Hệ số phát thải lấy theo Bộ TN\&MT (lưới điện Việt Nam, 0,72 kgCO$_2$/kWh) và EMA Singapore (0,41 kgCO$_2$/kWh).
 
 Các giá trị trong \Cref{tab:energy} là \textit{ước tính theo mô hình} chứ không đo trực tiếp bằng đồng hồ công suất. Tổng điện năng ước tính của Fog thấp hơn Monolithic 37,6\% (15,27 so với 24,48 kWh/tháng; 21,20 so với 34,00 W). Tuy nhiên, do Fog chuyển $\approx$ 87\% điện năng ($18{,}50 / 21{,}20$~W) từ trung tâm dữ liệu Singapore về lưới điện Việt Nam có hệ số phát thải cao hơn, lượng phát thải ước tính của hai hệ gần tương đương (10,39 so với 10,04 kgCO$_2$/tháng, chênh $\approx$ 3,5\%; lượng phát thải của Fog có thể thấp hơn Monolithic nếu gateway dùng điện mặt trời mái nhà), đồng thời việc giảm $\approx$ 5 lần lưu lượng WAN cũng giúp tiết kiệm năng lượng truyền dẫn trung gian.
 
@@ -2061,7 +2061,7 @@ hành thông minh có ứng dụng cho người dùng cuối. Các kết quả c
 Các kết quả thực nghiệm của đồ án được đặt trong phạm vi và điều kiện đo sau:
 \begin{enumerate}
   \item \textit{Dữ liệu phát lại từ bộ dữ liệu DEBS 2014:} Luồng tải cảm biến được phát lại từ bộ dữ liệu ổ cắm thông minh DEBS 2014 \cite{debs2014} ở chế độ tốc độ $\times 10$ (40 tiến trình publisher, tải danh nghĩa 400 msg/s, tải hữu ích sau lọc \texttt{property=1} $\approx$ 250 msg/s), gắn dấu thời gian phát và hệ số biến thiên biên độ trong khoảng $[0{,}9;\ 1{,}1]$.
-  \item \textit{Quy mô 40 nhà và cấu hình phần cứng biên:} Thực nghiệm đánh giá ở quy mô 40 nhà với máy chủ đám mây EC2 t3.large (2 vCPU, 7,8 GB RAM). Tầng biên sử dụng thiết bị vật lý Raspberry Pi 3 Model B+ (4 lõi, 1 GB RAM): kịch bản 1 gateway (KB1-B) dùng 1 Pi 3 thật phụ trách toàn bộ 40 nhà; các kịch bản 8 gateway dùng 1 Pi 3 thật kết hợp 7 gateway giả lập (container Docker giới hạn 1 vCPU/1 GB RAM trên máy trạm), mỗi gateway phụ trách 5 nhà. Các phương án chi phí dùng t3.small (B$'$, C) và 8 Pi 3 vật lý (B) ở \Cref{sec:cost} là các cấu hình tính toán từ đơn giá thị trường.
+  \item \textit{Quy mô 40 nhà và cấu hình phần cứng biên:} Thực nghiệm đánh giá ở quy mô 40 nhà với máy chủ đám mây EC2 t3.large (2 vCPU, 7,8 GB RAM) và tầng biên dùng cấu hình 1 gateway (KB1-B) cùng cấu hình 8 gateway trên nền Raspberry Pi 3 Model B+ thật (\Cref{sec:fog-gw}). Các phương án chi phí dùng t3.small (B$'$, C) và 8 Pi 3 vật lý (B) ở \Cref{sec:cost} là các cấu hình tính toán từ đơn giá thị trường.
   \item \textit{Cận dưới độ trễ gom lô của Fog ở tải thấp:} Do Fog gom và gửi lô theo chu kỳ 60 giây, độ trễ e2e đối xứng theo mốc ghi cuối có cận dưới thiết kế $\approx$ 82,5 s ở tải thấp (1 nhà), cao hơn mức 48 s của Monolithic (\Cref{tab:latency-sym}); ưu thế về độ trễ của Fog xuất hiện từ mức tải 20 nhà trở lên khi Monolithic bắt đầu quá tải.
   \item \textit{Điều kiện đo độ trễ đầu--cuối theo hai đồng hồ:} Độ trễ e2e được tính trên khoảng dữ liệu 1 phút (\code{sliceGap=1}) bằng hiệu giữa thời điểm ghi vào cơ sở dữ liệu theo đồng hồ máy chủ EC2 và dấu thời gian \code{event\_ts} do bộ phát gắn khi xuất bản tin (\Cref{sec:metrics}).
   \item \textit{Cỡ mẫu kịch bản và phạm vi kiểm chứng cơ sở dữ liệu:} Số lượt chạy của từng kịch bản được thực hiện theo \Cref{tab:samplesize} (5 lượt cho RAMP, STEADY, KB1-A; 4 lượt cho KB1-B; 3 lượt 300 s và 1 lượt 1.800 s cho KB2; 1 phiên cho quét mức độ song song, MAPE-K, SLO trực tiếp và chaos engineering); phép kiểm chứng toàn vẹn dữ liệu từ biên tới cơ sở dữ liệu theo từng phút được thực hiện trên kịch bản mất kết nối WAN 300 giây (\Cref{sec:kb2-e2e}).
@@ -2072,7 +2072,7 @@ Các kết quả thực nghiệm của đồ án được đặt trong phạm vi
 \addcontentsline{toc}{section}{3. Hướng phát triển}
 
 \begin{enumerate}
-  \item Mở rộng quy mô cụm thiết bị biên vật lý: từ cấu hình thực nghiệm hiện tại (1 Pi 3 thật phụ trách 40 nhà ở KB1-B và 1 Pi 3 thật kết hợp 7 gateway giả lập ở KB1-A), triển khai đồng bộ trên nhiều thiết bị Raspberry Pi 3 Model B+ vật lý (ví dụ 8 thiết bị thật, mỗi thiết bị phụ trách 5 nhà) và đo lại ở các mức tải cao hơn cùng các sự cố mất kết nối dài hơn 30 phút.
+  \item Mở rộng quy mô cụm thiết bị biên vật lý: từ hai cấu hình thực nghiệm hiện tại (\Cref{sec:fog-gw}), triển khai đồng bộ trên nhiều thiết bị Raspberry Pi 3 Model B+ vật lý (ví dụ 8 thiết bị thật, mỗi thiết bị phụ trách 5 nhà) và đo lại ở các mức tải cao hơn cùng các sự cố mất kết nối dài hơn 30 phút.
   \item MLOps cho dự báo: theo dõi sai số dự báo (MAE) như chỉ số Prometheus, cảnh
   báo trôi mô hình (model drift), huấn luyện lại định kỳ tại đám mây và gửi hệ số mô hình xuống gateway qua
   chủ đề cấu hình.
