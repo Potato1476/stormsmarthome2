@@ -54,6 +54,11 @@ public class SlackNotifier {
     private volatile long failed = 0L;
     private volatile long dropped = 0L;
 
+    /** Nhận kết quả giao thật sự (Slack trả 2xx hay không) — dùng cho metric. */
+    public interface DeliveryListener { void onDelivery(boolean ok); }
+    private volatile DeliveryListener listener;
+    public void setDeliveryListener(DeliveryListener l) { this.listener = l; }
+
     /** Route-aware: each alert is delivered to its house's channel (or the default). */
     public SlackNotifier(RouteRegistry registry, boolean enabled, long minIntervalMs) {
         this.registry = registry != null ? registry : RouteRegistry.fromJson("{}", "");
@@ -113,13 +118,31 @@ public class SlackNotifier {
                 try { Thread.sleep(wait); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
             }
         }
-        boolean ok = post(webhookUrl, buildPayload(alert));
-        lastSentByUrl.put(webhookUrl, System.currentTimeMillis());
+        long t0 = System.currentTimeMillis();
+        int code = postStatus(webhookUrl, buildPayload(alert));
+        long t1 = System.currentTimeMillis();
+        lastSentByUrl.put(webhookUrl, t1);
+        boolean ok = code >= 200 && code < 300;
         if (ok) sent++; else failed++;
+        // Bằng chứng giao thật: một dòng cho MỖI cảnh báo, kèm mã HTTP Slack trả về
+        // và độ trễ từ lúc phát hiện (alert_ts) tới lúc Slack xác nhận (acked_ts).
+        System.out.printf("[SlackNotifier] %s gw=%s house=%d hh=%d plug=%d severity=%s value=%.1f http=%d "
+                        + "alert_ts=%d acked_ts=%d detect_to_ack_ms=%d post_ms=%d%n",
+                ok ? "DELIVERED" : "FAILED", alert.getGatewayId(), alert.getHouseId(),
+                alert.getHouseholdId(), alert.getPlugId(), alert.getSeverity(), alert.getValue(),
+                code, alert.getTimestampMs(), t1, t1 - alert.getTimestampMs(), t1 - t0);
+        DeliveryListener l = listener;
+        if (l != null) l.onDelivery(ok);
     }
 
     /** Blocking HTTP POST. Returns true on 2xx. */
     static boolean post(String webhookUrl, String jsonPayload) {
+        int code = postStatus(webhookUrl, jsonPayload);
+        return code >= 200 && code < 300;
+    }
+
+    /** Blocking HTTP POST. Returns the HTTP status, or -1 if the request failed. */
+    static int postStatus(String webhookUrl, String jsonPayload) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(webhookUrl).openConnection();
@@ -133,12 +156,11 @@ public class SlackNotifier {
                 os.write(body);
             }
             int code = conn.getResponseCode();
-            if (code >= 200 && code < 300) return true;
-            System.err.println("[SlackNotifier] Slack returned HTTP " + code);
-            return false;
+            if (code < 200 || code >= 300) System.err.println("[SlackNotifier] Slack returned HTTP " + code);
+            return code;
         } catch (Exception e) {
             System.err.println("[SlackNotifier] POST failed: " + e.getMessage());
-            return false;
+            return -1;
         } finally {
             if (conn != null) conn.disconnect();
         }

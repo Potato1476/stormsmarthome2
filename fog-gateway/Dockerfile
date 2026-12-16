@@ -4,6 +4,9 @@
 
 FROM maven:3.8-eclipse-temurin-8 AS builder
 WORKDIR /build
+# Máy build không có tuyến IPv6: không ép IPv4 thì Maven chết ở bước tải dependency
+# với 'Network is unreachable' (repo.maven.apache.org trả cả bản ghi AAAA).
+ENV MAVEN_OPTS="-Djava.net.preferIPv4Stack=true"
 COPY pom.xml .
 # Cache dependency downloads separately for faster rebuilds
 RUN mvn dependency:go-offline -q

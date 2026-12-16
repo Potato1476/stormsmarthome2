@@ -14,6 +14,12 @@ public class AggregatedBatch {
     public long flushTimestamp;   // epoch ms of this flush
     public int windowSizeMin;     // window size in minutes (1, 5, 10, 15, 20, 30)
     public List<AggregatedRecord> deviceRecords;
+    /**
+     * [P5] W3C traceparent của span đã tạo batch. null khi OpenTelemetry tắt —
+     * Gson bỏ trường null nên payload khi đó giống hệt bản trước. Bên nhận phiên
+     * bản cũ không có trường này vẫn đọc được (Gson bỏ qua trường lạ).
+     */
+    public String traceparent;
 
     public AggregatedBatch() {}
 

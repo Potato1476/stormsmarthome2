@@ -12,6 +12,11 @@ import com.storm.iotdata.fog.anomaly.DeviceLivenessTracker;
 import com.storm.iotdata.fog.metrics.PrometheusMetricsServer;
 import com.storm.iotdata.fog.models.AggregatedBatch;
 import com.storm.iotdata.fog.models.AggregatedRecord;
+import com.storm.iotdata.fog.telemetry.Tracing;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.context.Scope;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.storm.task.OutputCollector;
 import org.apache.storm.task.TopologyContext;
@@ -30,6 +35,8 @@ import java.util.*;
 import java.util.zip.Deflater;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Core Fog Computing innovation:
@@ -125,6 +132,7 @@ public class Bolt_ingest extends BaseRichBolt {
         RouteRegistry routes = RouteRegistry.fromJsonFile(
                 config.getAlertRoutesFile(), config.getSlackWebhookUrl());
         slack = new SlackNotifier(routes, true, config.getAlertMinIntervalMs());
+        if (metrics != null) slack.setDeliveryListener(metrics::recordAlertDelivery);
         lastAlertAt = new HashMap<>();
         lastAlertSeverity = new HashMap<>();
         alertCooldownMs = config.getAlertCooldownSec() * 1000L;
@@ -353,9 +361,22 @@ public class Bolt_ingest extends BaseRichBolt {
     }
 
     private void publishOrQueue(AggregatedBatch batch) {
+        // [P5] Một span cho mỗi batch. OTel tắt → span rỗng, traceparent = null,
+        // payload giống hệt bản trước (xem telemetry/Tracing.java).
+        long freshest = 0L;
+        for (AggregatedRecord r : batch.deviceRecords) freshest = Math.max(freshest, r.eventTsMs);
+        Span span = Tracing.tracer().spanBuilder("gateway.flush_batch")
+            .setSpanKind(SpanKind.PRODUCER)
+            .setAttribute("fog.gateway_id", batch.gatewayId)
+            .setAttribute("fog.window_min", batch.windowSizeMin)
+            .setAttribute("fog.records", batch.deviceRecords.size())
+            .setAttribute("fog.freshest_event_ms", freshest)
+            .startSpan();
+        batch.traceparent = Tracing.traceparent(Context.root().with(span));
         String json = gson.toJson(batch);
-        try {
+        try (Scope ignored = span.makeCurrent()) {
             byte[] payload = gzip(json.getBytes(StandardCharsets.UTF_8));
+            span.setAttribute("fog.payload_bytes", payload.length);
             if (cloudClient == null || !cloudClient.isConnected()) {
                 initCloudClient();
             }
@@ -364,11 +385,15 @@ public class Bolt_ingest extends BaseRichBolt {
             msg.setRetained(false);
             cloudClient.publish(config.getAggTopic(), msg);
             if (metrics != null) metrics.incrementMqttPublished();
+            span.setAttribute("fog.outcome", "published");
         } catch (Exception e) {
             System.err.printf("[Bolt_ingest-%s] MQTT publish failed, queuing: %s%n",
                 config.getGatewayId(), e.getMessage());
             appendToQueue(json);
             if (metrics != null) metrics.incrementQueueEnqueued();
+            span.setAttribute("fog.outcome", "queued");
+        } finally {
+            span.end();
         }
     }
 
@@ -393,17 +418,34 @@ public class Bolt_ingest extends BaseRichBolt {
             while ((line = br.readLine()) != null) {
                 line = line.trim();
                 if (line.isEmpty()) continue;
+                // [P5] Span xả hàng đợi là CON của span đã tạo batch, nên trên trace
+                // khoảng trống giữa hai span chính là thời gian batch nằm chờ khi
+                // mất WAN. traceparent trong dòng được thay bằng của span này để
+                // phía cloud nối tiếp đúng chỗ. OTel tắt → không có traceparent, bỏ qua.
+                String tp = extractTraceparent(line);
+                Span drain = null;
+                if (tp != null) {
+                    drain = Tracing.tracer().spanBuilder("gateway.drain_publish")
+                        .setSpanKind(SpanKind.PRODUCER)
+                        .setParent(Tracing.fromTraceparent(tp))
+                        .setAttribute("fog.gateway_id", config.getGatewayId())
+                        .startSpan();
+                    String ntp = Tracing.traceparent(Context.root().with(drain));
+                    if (ntp != null) line = line.replace(tp, ntp);
+                }
                 try {
                     byte[] payload = gzip(line.getBytes(StandardCharsets.UTF_8));
                     MqttMessage msg = new MqttMessage(payload);
                     msg.setQos(1);
                     cloudClient.publish(config.getAggTopic(), msg);
+                    if (drain != null) drain.end();
                     if (metrics != null) {
                         metrics.incrementMqttPublished();
                         metrics.incrementQueueDrained();
                         metrics.addQueueSize(-1);
                     }
                 } catch (Exception e) {
+                    if (drain != null) { drain.setAttribute("fog.outcome", "requeued"); drain.end(); }
                     remaining.add(line);
                 }
             }
@@ -472,6 +514,14 @@ public class Bolt_ingest extends BaseRichBolt {
      * Nén để upload WAN. Khi adaptive bật, mức nén là núm phân bố do controller
      * đặt (NORMAL=6 cân bằng, DEGRADED/CRITICAL=9 — đổi thêm CPU biên lấy WAN).
      */
+    private static final Pattern TRACEPARENT = Pattern.compile("\"traceparent\":\"([0-9a-f-]{55})\"");
+
+    /** [P5] traceparent trong một dòng JSON của hàng đợi; null nếu batch được tạo khi OTel tắt. */
+    private static String extractTraceparent(String json) {
+        Matcher m = TRACEPARENT.matcher(json);
+        return m.find() ? m.group(1) : null;
+    }
+
     private byte[] gzip(byte[] data) throws IOException {
         final int level = config.isAdaptiveEnabled()
                 ? AdaptiveFlushState.currentGzipLevel()

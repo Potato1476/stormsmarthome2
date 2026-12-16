@@ -8,8 +8,11 @@ import org.apache.storm.topology.base.BaseRichSpout;
 import org.apache.storm.topology.OutputFieldsDeclarer;
 import org.apache.storm.tuple.Fields;
 import org.apache.storm.tuple.Values;
+import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken;
+import org.eclipse.paho.client.mqttv3.MqttCallbackExtended;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
+import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 
 import java.util.Map;
@@ -30,6 +33,9 @@ public class Spout_trigger extends BaseRichSpout {
     private final GatewayConfig config;
     private SpoutOutputCollector collector;
     private transient MqttClient controlClient;
+    private transient long lastControlAttemptMs;
+    private transient volatile boolean everConnected;
+    private static final long CONTROL_RETRY_MS = 15000L;
 
     public Spout_trigger(GatewayConfig config) {
         this.config = config;
@@ -44,28 +50,69 @@ public class Spout_trigger extends BaseRichSpout {
         }
     }
 
-    /** Subscriber điều khiển: mọi lỗi chỉ log — không bao giờ được làm gãy spout. */
+    /**
+     * Subscriber điều khiển: mọi lỗi chỉ log — không bao giờ được làm gãy spout.
+     *
+     * Đăng ký topic nằm trong connectComplete nên được làm lại sau MỖI lần nối
+     * lại: với cleanSession mặc định, broker cloud khởi động lại (mất WAN) là mất
+     * đăng ký; trước đây spout chỉ subscribe một lần nên sau sự cố không còn nhận
+     * lệnh MAPE-K nữa (cùng lỗi đã sửa ở Spout_aggregated phía cloud). Lần nối
+     * đầu thất bại (cloud chưa lên) được thử lại từ nextTuple mỗi 15 s.
+     */
     private void subscribeControlTopic() {
+        lastControlAttemptMs = System.currentTimeMillis();
         try {
-            controlClient = new MqttClient(config.getCloudMqttUrl(),
-                                           "gateway-control-" + config.getGatewayId(),
-                                           new MemoryPersistence());
+            if (controlClient == null) {
+                controlClient = new MqttClient(config.getCloudMqttUrl(),
+                                               "gateway-control-" + config.getGatewayId(),
+                                               new MemoryPersistence());
+                controlClient.setCallback(new MqttCallbackExtended() {
+                    @Override public void connectComplete(boolean reconnect, String serverURI) {
+                        everConnected = true;
+                        try {
+                            controlClient.subscribe(config.getControlTopic(), 1);
+                            System.out.printf("[Spout_trigger-%s] Adaptive ON — %s %s @ %s%n",
+                                    config.getGatewayId(), reconnect ? "re-subscribed" : "subscribed",
+                                    config.getControlTopic(), serverURI);
+                        } catch (Exception e) {
+                            System.err.printf("[Spout_trigger-%s] control subscribe failed: %s%n",
+                                    config.getGatewayId(), e.getMessage());
+                        }
+                    }
+                    @Override public void messageArrived(String topic, MqttMessage msg) throws Exception {
+                        AdaptiveFlushState.applyControlMessage(new String(msg.getPayload(), "UTF-8"));
+                    }
+                    @Override public void connectionLost(Throwable cause) {
+                        System.err.printf("[Spout_trigger-%s] control connection lost: %s%n",
+                                config.getGatewayId(), cause == null ? "?" : cause.getMessage());
+                    }
+                    @Override public void deliveryComplete(IMqttDeliveryToken token) {}
+                });
+            }
             MqttConnectOptions opts = new MqttConnectOptions();
             opts.setAutomaticReconnect(true);
+            opts.setMaxReconnectDelay(5000);
             opts.setConnectionTimeout(10);
             controlClient.connect(opts);
-            controlClient.subscribe(config.getControlTopic(), (topic, msg) ->
-                    AdaptiveFlushState.applyControlMessage(new String(msg.getPayload(), "UTF-8")));
-            System.out.printf("[Spout_trigger-%s] Adaptive ON — subscribed %s @ %s%n",
-                    config.getGatewayId(), config.getControlTopic(), config.getCloudMqttUrl());
         } catch (Exception e) {
-            System.err.printf("[Spout_trigger-%s] control subscribe failed (chạy tiếp với mode NORMAL): %s%n",
-                    config.getGatewayId(), e.getMessage());
+            System.err.printf("[Spout_trigger-%s] control connect failed (mode giữ nguyên, thử lại sau %ds): %s%n",
+                    config.getGatewayId(), CONTROL_RETRY_MS / 1000, e.getMessage());
         }
+    }
+
+    /** Lần nối đầu thất bại thì automaticReconnect của Paho không chạy — tự thử lại. */
+    private void ensureControlConnected() {
+        if (!config.isAdaptiveEnabled()) return;
+        if (controlClient != null && controlClient.isConnected()) return;
+        if (System.currentTimeMillis() - lastControlAttemptMs < CONTROL_RETRY_MS) return;
+        // Đã từng nối thành công thì Paho tự nối lại; chỉ can thiệp khi chưa từng nối.
+        if (controlClient != null && everConnected) return;
+        subscribeControlTopic();
     }
 
     @Override
     public void nextTuple() {
+        ensureControlConnected();
         // Ngủ theo nhịp HIỆU DỤNG, cắt lát 1s để lệnh hạ mode áp dụng nhanh
         // (không phải đợi hết chu kỳ dài 240s mới nhận lệnh quay về NORMAL).
         int slept = 0;

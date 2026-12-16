@@ -5,6 +5,12 @@ import com.storm.iotdata.fog.CloudConfig;
 import com.storm.iotdata.fog.functions.FogDB_store;
 import com.storm.iotdata.fog.models.AggregatedBatch;
 import com.storm.iotdata.fog.models.AggregatedRecord;
+import com.storm.iotdata.fog.telemetry.Tracing;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Context;
+import io.opentelemetry.api.trace.SpanBuilder;
+import io.opentelemetry.api.trace.SpanContext;
 import org.apache.storm.task.OutputCollector;
 import org.apache.storm.task.TopologyContext;
 import org.apache.storm.topology.OutputFieldsDeclarer;
@@ -68,6 +74,13 @@ public class Bolt_cloudMerge extends BaseRichBolt {
 
     private long triggerCount = 0;
 
+    // [P5] Ngữ cảnh các batch ĐÃ LẤY MẪU được gộp từ lần ghi DB trước. Ghi DB
+    // chạy theo nhịp trigger và gộp nhiều batch một lúc, nên cloud.db_write nối
+    // về chúng bằng span LINK, không phải quan hệ cha-con. Giới hạn để một đợt
+    // xả hàng đợi lớn sau khi mất WAN không làm phình span.
+    private static final int MAX_LINKS = 128;
+    private transient List<SpanContext> pendingLinks;
+
     public Bolt_cloudMerge(CloudConfig config) {
         this.config = config;
     }
@@ -77,6 +90,7 @@ public class Bolt_cloudMerge extends BaseRichBolt {
         this.collector = collector;
         this.gson = new Gson();
         this.db = new FogDB_store(config);
+        this.pendingLinks = new ArrayList<>();
 
         // Initialize maps for all windows (gateway + derived)
         for (int w : config.getGatewayWindows()) {
@@ -117,6 +131,22 @@ public class Bolt_cloudMerge extends BaseRichBolt {
      */
     private void processBatch(AggregatedBatch batch) {
         if (batch.deviceRecords == null || batch.deviceRecords.isEmpty()) return;
+        // [P5] cloud.merge là con của cloud.receive (traceparent do spout đặt lại)
+        Span span = Tracing.tracer().spanBuilder("cloud.merge")
+            .setParent(Tracing.fromTraceparent(batch.traceparent))
+            .setAttribute("fog.window_min", batch.windowSizeMin)
+            .setAttribute("fog.records", batch.deviceRecords.size())
+            .startSpan();
+        try {
+            mergeRecords(batch);
+        } finally {
+            span.end();
+        }
+        SpanContext sc = span.getSpanContext();
+        if (sc.isSampled() && pendingLinks.size() < MAX_LINKS) pendingLinks.add(sc);
+    }
+
+    private void mergeRecords(AggregatedBatch batch) {
 
         int w = batch.windowSizeMin;
         // Only process windows we have accumulators for (gateway windows)
@@ -141,6 +171,27 @@ public class Bolt_cloudMerge extends BaseRichBolt {
      * Then runs threshold alerting on the configured window.
      */
     private void mergeAndSave() {
+        // [P5] Một span cho mỗi lần ghi DB, link tới các batch đã lấy mẫu được gộp.
+        // Không có batch lấy mẫu nào thì không tạo span — trace rỗng chỉ tốn chỗ.
+        if (pendingLinks.isEmpty()) {
+            doMergeAndSave();
+            return;
+        }
+        SpanBuilder b = Tracing.tracer().spanBuilder("cloud.db_write")
+            .setSpanKind(SpanKind.CLIENT)
+            .setNoParent()
+            .setAttribute("fog.linked_batches", pendingLinks.size());
+        for (SpanContext sc : pendingLinks) b.addLink(sc);
+        pendingLinks.clear();
+        Span span = b.startSpan();
+        try {
+            doMergeAndSave();
+        } finally {
+            span.end();
+        }
+    }
+
+    private void doMergeAndSave() {
         triggerCount++;
         long now = System.currentTimeMillis();
 

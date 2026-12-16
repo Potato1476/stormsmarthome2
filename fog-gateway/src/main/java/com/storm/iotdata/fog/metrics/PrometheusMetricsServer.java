@@ -28,6 +28,8 @@ public class PrometheusMetricsServer {
     // Anomaly alerting counters
     private final AtomicLong alertsFired      = new AtomicLong(); // anomalies dispatched to a channel
     private final AtomicLong alertsSuppressed = new AtomicLong(); // anomalies muted by per-device cooldown
+    private final AtomicLong alertsDelivered  = new AtomicLong(); // Slack answered 2xx
+    private final AtomicLong alertsFailed     = new AtomicLong(); // Slack non-2xx or network error
 
     // Placement actuator (AIOps v2): fine windows rerouted to the queue in COARSE scope
     private final AtomicLong windowsDeferred  = new AtomicLong();
@@ -81,6 +83,10 @@ public class PrometheusMetricsServer {
                "Anomaly alerts dispatched to an external channel (e.g. Slack)", lbl, alertsFired.get());
         metric(sb, "fog_gateway_alerts_suppressed_total", "counter",
                "Anomaly alerts muted by per-device cooldown", lbl, alertsSuppressed.get());
+        metric(sb, "fog_gateway_alerts_delivered_total", "counter",
+               "Alerts acknowledged by Slack with HTTP 2xx", lbl, alertsDelivered.get());
+        metric(sb, "fog_gateway_alerts_delivery_failed_total", "counter",
+               "Alerts Slack rejected (non-2xx) or that failed on the network", lbl, alertsFailed.get());
         metric(sb, "fog_gateway_windows_deferred_total", "counter",
                "Fine-grained window batches deferred to the queue by COARSE placement", lbl, windowsDeferred.get());
 
@@ -133,6 +139,7 @@ public class PrometheusMetricsServer {
     public void incrementQueueDrained()         { queueDrained.incrementAndGet(); }
     public void incrementAlertsFired()          { alertsFired.incrementAndGet(); }
     public void incrementAlertsSuppressed()     { alertsSuppressed.incrementAndGet(); }
+    public void recordAlertDelivery(boolean ok) { (ok ? alertsDelivered : alertsFailed).incrementAndGet(); }
     public void incrementWindowsDeferred()      { windowsDeferred.incrementAndGet(); }
 
     /**
