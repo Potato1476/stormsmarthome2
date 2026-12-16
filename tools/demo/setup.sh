@@ -43,12 +43,22 @@ RESUBMIT=0
 if [[ "$LOCAL_SUM" != "$REMOTE_SUM" ]]; then
   say "Cấu hình cloud thay đổi → chép .env.cloud lên EC2"
   scp -q -i "$KEY" -o LogLevel=ERROR .env.cloud "ec2-user@$CLOUD_IP:stormsmarthome2/.env.cloud"
-  "${SSH[@]}" "chmod 600 ~/stormsmarthome2/.env.cloud"
+  "${SSH[@]}" "chmod 600 ~/stormsmarthome2/.env.cloud; \
+    if [ -d $GITOPS_DIR ]; then cp ~/stormsmarthome2/.env.cloud $GITOPS_DIR/.env.cloud; chmod 600 $GITOPS_DIR/.env.cloud; fi"
   RESUBMIT=1
 fi
 say "Bật dịch vụ cloud (docker compose up -d)..."
-"${SSH[@]}" "cd ~/stormsmarthome2 && docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d \
+# Nếu EC2 đã có gitops-agent (deploy/README.md): chạy compose ở thư mục GitOps với override
+# + tag image trong Git, để bước này KHÔNG đổi iot-data-api/home-web/topology về image build
+# tay (agent sẽ phải kéo lại). Không có thư mục GitOps thì chạy như cũ.
+CLOUD_DC="if [ -d $GITOPS_DIR ]; then cd $GITOPS_DIR && set -a && . deploy/cloud/images.env && set +a && \
+  DC='docker compose -p stormsmarthome2 -f docker-compose.cloud.yml -f deploy/cloud/compose.override.yml --env-file .env.cloud'; \
+  else cd ~/stormsmarthome2 && DC='docker compose -f docker-compose.cloud.yml --env-file .env.cloud'; fi"
+"${SSH[@]}" "$CLOUD_DC && \$DC up -d \
   cloud-mqtt cloud-mysql cloud-zookeeper cloud-nimbus cloud-supervisor jaeger cloud-storm-exporter iot-data-api home-web 2>&1 | tail -1"
+"${SSH[@]}" "test -d $GITOPS_DIR" && ok "Cloud do GitOps quản lý · $("${SSH[@]}" "cat $GITOPS_DIR/.gitops-state/cloud/status.json 2>/dev/null" | python3 -c 'import sys,json
+try: d=json.load(sys.stdin); print(d["status"], d["revision"][:7])
+except Exception: print("chưa có trạng thái")')"
 
 # Topology: nộp lại nếu chưa có hoặc cấu hình vừa đổi (ngưỡng cảnh báo nằm trong topology).
 # Sau khi EC2 khởi động lại, Nimbus có thể lên TRƯỚC ZooKeeper, gặp ConnectionLoss
@@ -68,10 +78,10 @@ try: print(" ".join(t["status"] for t in json.load(sys.stdin)["topologies"] if t
 except Exception: print("")' || true)
 if [[ "$TOPO" != "ACTIVE" || $RESUBMIT -eq 1 ]]; then
   say "Nộp topology fog-cloud (khoảng 1–2 phút)..."
-  "${SSH[@]}" "cd ~/stormsmarthome2 && \
+  "${SSH[@]}" "$CLOUD_DC && \
     (docker exec cloud-nimbus storm kill fog-cloud -w 1 >/dev/null 2>&1 || true) && \
     until ! docker exec cloud-nimbus storm list 2>/dev/null | grep -q fog-cloud; do sleep 3; done && \
-    docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d --force-recreate cloud-topo-submit >/dev/null 2>&1 && \
+    \$DC up -d --force-recreate cloud-topo-submit >/dev/null 2>&1 && \
     until [ \"\$(docker inspect -f '{{.State.Status}}' cloud-topo-submit)\" = exited ]; do sleep 5; done && \
     docker logs cloud-topo-submit 2>&1 | tail -1"
 fi

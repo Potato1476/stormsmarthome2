@@ -19,6 +19,11 @@ on:
       - "**.md"
       - "THESIS*/**"
       - "results/**"
+      - "tools/**"
+      - "demo.sh"
+      - "deploy/agent/**"
+      - "deploy/README.md"
+      - "*.docx"
   workflow_dispatch:
 
 concurrency:

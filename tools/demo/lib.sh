@@ -11,6 +11,7 @@ PROM="${PROM:-http://localhost:9090}"
 COMPOSE_GW=(docker compose -f docker-compose.gateway.yml --env-file .env.gateway --profile multi)
 PUBLISHER_DIR="${PUBLISHER_DIR:-$HOME/iot-data-publisher}"
 STATE_DIR="$ROOT/results/demo"; mkdir -p "$STATE_DIR"
+GITOPS_DIR="${GITOPS_DIR:-/opt/stormsmarthome2-gitops}"   # clone của gitops-agent trên EC2
 
 B=$'\033[1m'; G=$'\033[32m'; R=$'\033[31m'; Y=$'\033[33m'; C=$'\033[36m'; N=$'\033[0m'
 
