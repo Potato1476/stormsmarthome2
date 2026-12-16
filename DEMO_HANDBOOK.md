@@ -68,7 +68,7 @@ Chi tiết từng bước có trong [DEMO_RUNBOOK.md](DEMO_RUNBOOK.md). File nà
 
 ### Tối nay (bắt buộc)
 
-- [ ] **Giải phóng ổ EC2.** Ổ đang đầy 96% (còn 1,4 GB). Khi có data, MySQL ghi binlog khoảng **1,1 GB mỗi 6–7 phút**. Không dọn thì bật data khoảng 10 phút là ổ đầy và MySQL dừng ghi, hỏng bước ①, ③, ⑥. Xem lệnh ở [mục 7](#7-dọn-binlog-mysql-trên-ec2).
+- [x] **Giải phóng ổ EC2** (đã làm 16/12: xoá 22 GB binlog MySQL, giữ binlog tối đa 1 giờ, ổ còn 29%). Sáng mai vẫn kiểm tra `df -h /` ở bước 15 phút trước.
 - [ ] Sạc laptop, tắt thông báo hệ thống, tắt tự ngủ: `caffeinate -d &`.
 - [ ] Kiểm tra `.env.demo` có `DEMO_WEB_USER` / `DEMO_WEB_PASS`.
 
