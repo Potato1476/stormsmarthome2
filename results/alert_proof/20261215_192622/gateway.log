@@ -1,0 +1,6 @@
+[Bolt_ingest-gw-01] ALERT CRITICAL house=0 hh=0 plug=90 reading 3001W exceeds absolute ceiling 2500W
+[Bolt_ingest-gw-01] ALERT CRITICAL house=1 hh=0 plug=91 reading 3002W exceeds absolute ceiling 2500W
+[Bolt_ingest-gw-01] ALERT CRITICAL house=3 hh=0 plug=92 reading 3003W exceeds absolute ceiling 2500W
+[SlackNotifier] DELIVERED gw=gw-01 house=0 hh=0 plug=90 severity=CRITICAL value=3001.0 http=200 alert_ts=1797337584144 acked_ts=1797337585097 detect_to_ack_ms=953 post_ms=640
+[SlackNotifier] DELIVERED gw=gw-01 house=1 hh=0 plug=91 severity=CRITICAL value=3002.0 http=200 alert_ts=1797337584553 acked_ts=1797337585498 detect_to_ack_ms=945 post_ms=401
+[SlackNotifier] DELIVERED gw=gw-01 house=3 hh=0 plug=92 severity=CRITICAL value=3003.0 http=200 alert_ts=1797337584859 acked_ts=1797337585905 detect_to_ack_ms=1046 post_ms=407

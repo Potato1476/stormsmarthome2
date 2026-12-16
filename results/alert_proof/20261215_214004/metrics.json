@@ -1,0 +1,102 @@
+{
+  "before": {
+    "gw-01": {
+      "fog_gateway_alerts_fired_total": 77,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 70,
+      "fog_gateway_alerts_delivery_failed_total": 7
+    },
+    "gw-02": {
+      "fog_gateway_alerts_fired_total": 91,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 67,
+      "fog_gateway_alerts_delivery_failed_total": 24
+    },
+    "gw-03": {
+      "fog_gateway_alerts_fired_total": 82,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 57,
+      "fog_gateway_alerts_delivery_failed_total": 25
+    },
+    "gw-04": {
+      "fog_gateway_alerts_fired_total": 73,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 52,
+      "fog_gateway_alerts_delivery_failed_total": 21
+    },
+    "gw-05": {
+      "fog_gateway_alerts_fired_total": 0,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 0,
+      "fog_gateway_alerts_delivery_failed_total": 0
+    },
+    "gw-06": {
+      "fog_gateway_alerts_fired_total": 124,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 92,
+      "fog_gateway_alerts_delivery_failed_total": 32
+    },
+    "gw-07": {
+      "fog_gateway_alerts_fired_total": 35,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 35,
+      "fog_gateway_alerts_delivery_failed_total": 0
+    },
+    "gw-08": {
+      "fog_gateway_alerts_fired_total": 96,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 57,
+      "fog_gateway_alerts_delivery_failed_total": 39
+    }
+  },
+  "after": {
+    "gw-01": {
+      "fog_gateway_alerts_fired_total": 79,
+      "fog_gateway_alerts_suppressed_total": 9,
+      "fog_gateway_alerts_delivered_total": 72,
+      "fog_gateway_alerts_delivery_failed_total": 7
+    },
+    "gw-02": {
+      "fog_gateway_alerts_fired_total": 91,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 67,
+      "fog_gateway_alerts_delivery_failed_total": 24
+    },
+    "gw-03": {
+      "fog_gateway_alerts_fired_total": 82,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 57,
+      "fog_gateway_alerts_delivery_failed_total": 25
+    },
+    "gw-04": {
+      "fog_gateway_alerts_fired_total": 73,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 52,
+      "fog_gateway_alerts_delivery_failed_total": 21
+    },
+    "gw-05": {
+      "fog_gateway_alerts_fired_total": 0,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 0,
+      "fog_gateway_alerts_delivery_failed_total": 0
+    },
+    "gw-06": {
+      "fog_gateway_alerts_fired_total": 124,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 92,
+      "fog_gateway_alerts_delivery_failed_total": 32
+    },
+    "gw-07": {
+      "fog_gateway_alerts_fired_total": 35,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 35,
+      "fog_gateway_alerts_delivery_failed_total": 0
+    },
+    "gw-08": {
+      "fog_gateway_alerts_fired_total": 96,
+      "fog_gateway_alerts_suppressed_total": 0,
+      "fog_gateway_alerts_delivered_total": 57,
+      "fog_gateway_alerts_delivery_failed_total": 39
+    }
+  }
+}

@@ -1,0 +1,2 @@
+1797341967.209316466 fog-alerts/1 {"gatewayId":"gw-01","houseId":1,"householdId":0,"plugId":91,"value":4000.3,"baseline":1488.781644560288,"zScore":0.0,"severity":"CRITICAL","type":"HARD_CEILING","reason":"reading 4000W exceeds absolute ceiling 3500W","timestampMs":1797341966893}
+1797341967.249775716 fog-alerts/3 {"gatewayId":"gw-01","houseId":3,"householdId":0,"plugId":92,"value":720.0,"baseline":120.07104617366649,"zScore":188.17044934894005,"severity":"WARNING","type":"Z_SCORE","reason":"reading 720W is 188.2 sigma from baseline 120W","timestampMs":1797341967210}
