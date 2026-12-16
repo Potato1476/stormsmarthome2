@@ -1,0 +1,83 @@
+# Unit test cho slo-rules.yml — chạy bằng chính bộ đánh giá của Prometheus:
+#   docker run --rm -v "$PWD/fog-monitoring/prometheus:/r:ro" --entrypoint promtool \
+#     prom/prometheus:v2.53.1 test rules /r/slo-rules.test.yml
+#
+# Mốc thời gian tính tay (SLO freshness 99% → ngưỡng nhanh 14,4 × 1% = 14,4%):
+#   lỗi cửa sổ 1h vượt 14,4% sau ~8,6 phút hàng đợi khác rỗng, + for 2m ≈ 11 phút.
+# (SLO delivery 99,9% → ngưỡng 1,44% → vượt sau < 1 phút, + for 2m ≈ 3 phút.)
+rule_files:
+  - slo-rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  # 1. Khoẻ: hàng đợi luôn rỗng, mọi batch thử gửi đều gửi được → không cảnh báo
+  - interval: 15s
+    input_series:
+      - series: 'fog_gateway_store_queue_size{gateway_id="gw-01"}'
+        values: '0x480'
+      - series: 'fog_gateway_flush_total{gateway_id="gw-01"}'
+        values: '0+1x480'
+      - series: 'fog_gateway_mqtt_published_total{gateway_id="gw-01"}'
+        values: '0+1x480'
+    alert_rule_test:
+      - eval_time: 119m
+        alertname: SLOFastBurn
+        exp_alerts: []
+      - eval_time: 119m
+        alertname: SLOSlowBurn
+        exp_alerts: []
+
+  # 2. Mất WAN 30 phút từ phút 60 (như KB2): hàng đợi phình → freshness cháy nhanh
+  - interval: 15s
+    input_series:
+      - series: 'fog_gateway_store_queue_size{gateway_id="gw-01"}'
+        values: '0x240 5x120'
+    alert_rule_test:
+      - eval_time: 66m
+        alertname: SLOFastBurn
+        exp_alerts: []          # mới 6 phút: cửa sổ 1h chưa vượt 14,4%
+      - eval_time: 75m
+        alertname: SLOFastBurn
+        exp_alerts:
+          - exp_labels: { slo: freshness, severity: critical, layer: slo }
+            exp_annotations:
+              summary: "SLO freshness đang cháy ngân sách nhanh (>14.4× ở cả 1h và 5m)"
+              description: "Với tốc độ này, 2% ngân sách lỗi 30 ngày cháy hết trong 1 giờ. Người dùng đang chịu ảnh hưởng thật — xử lý ngay."
+
+  # 3. Gửi không thành công 10 phút từ phút 60: flush vẫn tăng, published đứng yên
+  - interval: 15s
+    input_series:
+      - series: 'fog_gateway_flush_total{gateway_id="gw-01"}'
+        values: '0+1x480'
+      - series: 'fog_gateway_mqtt_published_total{gateway_id="gw-01"}'
+        values: '0+1x240 240x40 241+1x200'
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: SLOFastBurn
+        exp_alerts: []
+      - eval_time: 66m
+        alertname: SLOFastBurn
+        exp_alerts:
+          - exp_labels: { slo: delivery, severity: critical, layer: slo }
+            exp_annotations:
+              summary: "SLO delivery đang cháy ngân sách nhanh (>14.4× ở cả 1h và 5m)"
+              description: "Với tốc độ này, 2% ngân sách lỗi 30 ngày cháy hết trong 1 giờ. Người dùng đang chịu ảnh hưởng thật — xử lý ngay."
+
+  # 4. Nhiễu ngắn 3 phút (phút 60–63): lỗi cửa sổ 1h chỉ 5% < 14,4% → KHÔNG
+  #    được gọi người dậy. Phải kiểm DÀY suốt khoảng có thể kích (62–69): cảnh
+  #    báo kích rồi tự tắt khi cửa sổ 5m sạch, nên một mốc kiểm duy nhất sau đó
+  #    sẽ đạt cả khi cảnh báo ĐÃ bắn — bản đầu của test này mắc đúng lỗi ấy.
+  - interval: 15s
+    input_series:
+      - series: 'fog_gateway_store_queue_size{gateway_id="gw-01"}'
+        values: '0x240 5x12 0x200'
+    alert_rule_test:
+      - { eval_time: 62m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 63m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 64m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 65m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 66m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 67m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 68m, alertname: SLOFastBurn, exp_alerts: [] }
+      - { eval_time: 69m, alertname: SLOFastBurn, exp_alerts: [] }

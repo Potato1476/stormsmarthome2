@@ -226,7 +226,7 @@
       },
       "targets": [
         {
-          "expr": "bolts_capacity",
+          "expr": "bolts_process_latency",
           "legendFormat": "{{component}} \u2014 capacity (600s)",
           "refId": "A"
         }
@@ -495,7 +495,7 @@
       },
       "targets": [
         {
-          "expr": "100 * (1 - sum(topology_stats_acked{window=\"600\"}) / 400)",
+          "expr": "100 * (1 - sum(topology_stats_acked{window=\"600\"}) / 240000)",
           "legendFormat": "Acked reduction vs 400/s baseline",
           "refId": "A",
           "instant": true
@@ -557,7 +557,7 @@
       },
       "targets": [
         {
-          "expr": "100 * (1 - sum(topology_stats_emitted{window=\"600\"}) / 800)",
+          "expr": "100 * (1 - sum(topology_stats_emitted{window=\"600\"}) / 480000)",
           "legendFormat": "Emitted reduction vs 800/s baseline",
           "refId": "A",
           "instant": true
@@ -619,7 +619,7 @@
       },
       "targets": [
         {
-          "expr": "100 * (1 - sum(topology_stats_trasferred{window=\"600\"}) / 800)",
+          "expr": "100 * (1 - sum(topology_stats_trasferred{window=\"600\"}) / 480000)",
           "legendFormat": "Transferred reduction vs 800/s baseline",
           "refId": "A",
           "instant": true
@@ -743,7 +743,7 @@
       },
       "targets": [
         {
-          "expr": "max(bolts_capacity)",
+          "expr": "max(bolts_process_latency)",
           "legendFormat": "Max bolt capacity",
           "refId": "A",
           "instant": true
@@ -833,12 +833,8 @@
                 "value": null
               },
               {
-                "color": "yellow",
-                "value": 4
-              },
-              {
                 "color": "green",
-                "value": 8
+                "value": 1
               }
             ]
           },
@@ -867,14 +863,14 @@
       },
       "targets": [
         {
-          "expr": "count(up{job=~\"fog-gateway-gw-.*\"} == 1)",
+          "expr": "count(up{job=~\"fog-gateway-(gw-.*|single)\"} == 1)",
           "legendFormat": "Active gateways",
           "refId": "A",
           "instant": true
         }
       ],
-      "title": "Active Gateway Count (target: 8)",
-      "description": "All 8 gateways should be up and scraping.",
+      "title": "Active Gateway Count",
+      "description": "Active gateways scraping status.",
       "type": "stat"
     },
     {

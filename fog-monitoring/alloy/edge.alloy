@@ -1,0 +1,269 @@
+// ============================================================================
+// GRAFANA ALLOY PHÍA BIÊN (fog-alloy) — tác tử thu thập duy nhất ở máy local
+//
+//   1. LOG    : log mọi container của stack (8 gateway, broker, Prometheus,
+//               Grafana, Loki, Alertmanager, Alloy) → lọc nhiễu, tách trường
+//               → gửi SONG SONG tới 2 nơi:
+//                 · fog-loki (local, 24 giờ) — xem được cả khi mất WAN
+//                 · Loki cloud → S3 (90 ngày) — có WAL trên đĩa: mất WAN thì
+//                   log chờ ở biên, có WAN thì gửi tiếp (store-and-forward)
+//               Sinh thêm metric từ log cho Prometheus.
+//   2. METRIC : cAdvisor (CPU/RAM/mạng từng container — gateway bị giới hạn
+//               1 vCPU / 1 GB như Pi 3) + node exporter (máy chạy Docker).
+//               Prometheus KÉO về qua /api/v0/component/<id>/metrics.
+//   3. TRACE  : thay otel-collector — nhận OTLP từ gateway, đệm TRÊN ĐĨA, đẩy
+//               lên Jaeger trên cloud; WAN đứt thì span chờ ở biên (cùng tinh
+//               thần store-and-forward của dữ liệu đo).
+//
+// UI gỡ lỗi pipeline: http://localhost:12345
+// ============================================================================
+
+// ─────────────────────────────── 1. LOG ─────────────────────────────────────
+discovery.docker "stack" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+  // Chỉ container của dự án này (bỏ qua container khác trên máy)
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT")]
+  }
+}
+
+discovery.relabel "stack" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+  // gateway_id cho 8 gateway (gw-01..gw-08, gw-single) — khớp nhãn bên Prometheus
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(gw-.*)"
+    target_label  = "gateway_id"
+  }
+}
+
+loki.source.docker "stack" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.stack.targets
+  relabel_rules = discovery.relabel.stack.rules
+  labels        = {tier = "edge"}
+  forward_to    = [loki.process.edge.receiver]
+}
+
+loki.process "edge" {
+  // ── Gateway (Storm LocalCluster) ──────────────────────────────────────────
+  stage.match {
+    selector = "{service=~\"gw-.*\"}"
+
+    // Gộp stack trace Java (dòng "\tat ...", "Caused by") vào dòng gây lỗi
+    stage.multiline {
+      firstline     = "^(\\d{2}:\\d{2}:\\d{2}\\.\\d{3} |\\[[A-Za-z]|#)"
+      max_wait_time = "3s"
+      max_lines     = 200
+    }
+
+    // Lọc nhiễu: Storm/ZooKeeper nội bộ in INFO ~650 dòng/phút/gateway (vòng
+    // Curator kết nối lại), không mang thông tin vận hành. Giữ WARN/ERROR và
+    // toàn bộ dòng của ứng dụng (dạng "[Component-gw-xx] ...").
+    stage.drop {
+      expression          = "^\\d{2}:\\d{2}:\\d{2}\\.\\d{3} \\[[^\\]]*\\] (INFO|DEBUG|TRACE) "
+      drop_counter_reason = "storm_internal_info"
+    }
+    stage.drop {
+      expression          = "(task\\.heartbeat\\.frequency\\.secs is a deprecated|Unable to read additional data from client sessionid|CGroupMemoryUsage is disabled)"
+      drop_counter_reason = "known_benign_warn"
+    }
+
+    stage.regex {
+      expression = "^\\d{2}:\\d{2}:\\d{2}\\.\\d{3} \\[[^\\]]*\\] (?P<level>[A-Z]+) +(?P<logger>\\S+)"
+    }
+    stage.regex {
+      expression = "^\\[(?P<component>[A-Za-z]+(?:_[A-Za-z]+)?)"
+    }
+
+    // Cảnh báo bất thường tại biên: ALERT <SEVERITY> house=.. hh=.. plug=.. <lý do>
+    stage.match {
+      selector = "{service=~\"gw-.*\"} |= \"ALERT \""
+      stage.regex {
+        expression = "ALERT (?P<severity>CRITICAL|WARNING|INFO) house=(?P<house>\\d+) hh=(?P<hh>\\d+) plug=(?P<plug>\\d+) (?P<reason>.*)$"
+      }
+      stage.regex {
+        expression = "(?P<alert_kind_raw>absolute ceiling|sigma from baseline|device silent|reading frozen)"
+      }
+      stage.template {
+        source   = "alert_kind"
+        template = "{{ if eq .alert_kind_raw \"absolute ceiling\" }}ceiling{{ else if eq .alert_kind_raw \"sigma from baseline\" }}zscore{{ else if eq .alert_kind_raw \"device silent\" }}silence{{ else if eq .alert_kind_raw \"reading frozen\" }}stuck{{ end }}"
+      }
+      stage.labels {
+        values = {severity = "", alert_kind = ""}
+      }
+      stage.structured_metadata {
+        values = {house = "", household = "hh", plug = ""}
+      }
+      stage.metrics {
+        metric.counter {
+          name              = "gateway_anomaly_alerts_total"
+          description       = "Cảnh báo bất thường gateway phát ra (đếm từ log)"
+          match_all         = true
+          action            = "inc"
+          max_idle_duration = "24h"
+        }
+      }
+    }
+
+    // Kết quả giao Slack: DELIVERED|FAILED ... detect_to_ack_ms=..
+    stage.match {
+      selector = "{service=~\"gw-.*\"} |= \"[SlackNotifier]\""
+      stage.regex {
+        expression = "\\[SlackNotifier\\] (?P<delivery>DELIVERED|FAILED) .*house=(?P<house>\\d+) .*plug=(?P<plug>\\d+) severity=(?P<severity>\\w+) .*http=(?P<http>-?\\d+) .*detect_to_ack_ms=(?P<ack_ms>-?\\d+)"
+      }
+      stage.labels {
+        values = {delivery = "", severity = ""}
+      }
+      stage.structured_metadata {
+        values = {house = "", plug = "", http = ""}
+      }
+      stage.metrics {
+        metric.histogram {
+          name              = "slack_detect_to_ack_ms"
+          description       = "Phát hiện bất thường → Slack xác nhận (ms), đo từ log"
+          source            = "ack_ms"
+          buckets           = [100, 250, 500, 1000, 2000, 5000, 10000]
+          max_idle_duration = "24h"
+        }
+      }
+    }
+  }
+
+  // ── Các container còn lại (Prometheus, Grafana, Loki, Alloy, Alertmanager: logfmt) ─
+  stage.match {
+    selector = "{service!~\"gw-.*\"}"
+    stage.regex {
+      expression = "level=(?P<level>[A-Za-z]+)"
+    }
+  }
+
+  // ── Chuẩn hoá mức log cho mọi dòng ────────────────────────────────────────
+  stage.regex {
+    expression = "(?i)(?P<errword>\\b(exception|failed|failure|error|fatal|refused|timed? ?out)\\b)"
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if .level }}{{ ToLower .level }}{{ else if .errword }}error{{ else }}info{{ end }}"
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if eq .level \"warning\" }}warn{{ else if eq .level \"err\" }}error{{ else if eq .level \"eror\" }}error{{ else if eq .level \"dbug\" }}debug{{ else }}{{ .level }}{{ end }}"
+  }
+  stage.labels {
+    values = {level = "", component = ""}
+  }
+
+  // Số dòng log theo service × level — Prometheus cảnh báo khi lỗi tăng đột biến
+  stage.metrics {
+    metric.counter {
+      name              = "log_lines_total"
+      description       = "Số dòng log đã nhận theo service và mức (sau lọc nhiễu)"
+      match_all         = true
+      action            = "inc"
+      max_idle_duration = "24h"
+    }
+  }
+
+  forward_to = [loki.write.edge.receiver, loki.write.cloud.receiver]
+}
+
+loki.write "edge" {
+  endpoint {
+    url = "http://fog-loki:3100/loki/api/v1/push"
+  }
+  external_labels = {site = "edge"}
+}
+
+// Kho dài hạn: Loki cloud (S3). Mật khẩu chỉ để qua cổng nginx của Loki cloud;
+// Loki → S3 dùng IAM role của EC2.
+loki.write "cloud" {
+  endpoint {
+    url = sys.env("LOKI_CLOUD_URL")
+    basic_auth {
+      username = sys.env("LOKI_CLOUD_USER")
+      password = sys.env("LOKI_CLOUD_PASSWORD")
+    }
+    // Mất WAN dài: thử lại tối đa ~1 giờ trước khi bỏ một lô (WAL giữ phần chưa gửi)
+    max_backoff_period  = "5m"
+    max_backoff_retries = 20
+  }
+  wal {
+    enabled         = true
+    max_segment_age = "2h"
+  }
+  external_labels = {site = "edge"}
+}
+
+// ────────────────────────────── 2. METRIC ───────────────────────────────────
+prometheus.exporter.cadvisor "edge" {
+  docker_host             = "unix:///var/run/docker.sock"
+  docker_only             = true
+  storage_duration        = "1m"
+  store_container_labels  = false
+  allowlisted_container_labels = ["com.docker.compose.service", "com.docker.compose.project"]
+  disabled_metrics        = ["advtcp", "cpu_topology", "cpuset", "hugetlb", "memory_numa", "percpu", "referenced_memory", "resctrl", "sched", "tcp", "udp", "process", "disk", "diskIO"]
+}
+
+prometheus.exporter.unix "edge" {
+  set_collectors = ["cpu", "meminfo", "loadavg", "filesystem", "netdev", "uname", "time"]
+}
+
+// ─────────────────────────────── 3. TRACE ───────────────────────────────────
+otelcol.receiver.otlp "gateways" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    traces = [otelcol.processor.memory_limiter.edge.input]
+  }
+}
+
+otelcol.processor.memory_limiter "edge" {
+  check_interval = "1s"
+  limit          = "128MiB"
+  output {
+    traces = [otelcol.processor.batch.edge.input]
+  }
+}
+
+otelcol.processor.batch "edge" {
+  timeout = "5s"
+  output {
+    traces = [otelcol.exporter.otlp.cloud_jaeger.input]
+  }
+}
+
+otelcol.storage.file "queue" {
+  directory = "/var/lib/alloy/otel-queue"
+}
+
+otelcol.exporter.otlp "cloud_jaeger" {
+  client {
+    endpoint = sys.env("CLOUD_OTLP_ENDPOINT")
+    tls {
+      insecure = true
+    }
+  }
+  sending_queue {
+    enabled    = true
+    queue_size = 5000
+    storage    = otelcol.storage.file.queue.handler
+  }
+  retry_on_failure {
+    enabled          = true
+    max_elapsed_time = "0s"   // thử lại tới khi WAN về, không bỏ span
+  }
+}

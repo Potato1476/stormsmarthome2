@@ -90,6 +90,11 @@ class OfflineTraceSource:
             pts = pts[::step]
         return {"signal": signal, "points": pts, "n": len(pts)}
 
+    def full_points(self, signal, start_rel, end_rel):
+        """Đủ độ phân giải, KHÔNG giảm mẫu — cho bằng chứng khởi phát (evidence.py):
+        giảm mẫu làm lệch mốc khởi phát vài bước, đủ để đảo thứ tự hai tín hiệu."""
+        return [(r["t"], float(r[signal])) for r in self.rows if start_rel <= r["t"] <= end_rel]
+
 
 class PrometheusSource:
     """MetricsSource live: range query Prometheus, t_rel tính từ epoch t0."""
@@ -106,26 +111,41 @@ class PrometheusSource:
         self.t0 = t0_epoch
         self.step = step_sec
 
-    def query(self, signal, start_rel, end_rel):
+    def _range(self, signal, start_rel, end_rel):
         import urllib.parse
         import urllib.request
         expr = self.QUERIES.get(signal)
         if not expr:
-            return {"error": f"tín hiệu không tồn tại; hợp lệ: {list(self.QUERIES)}"}
+            raise KeyError(f"tín hiệu không tồn tại; hợp lệ: {list(self.QUERIES)}")
         url = (self.prom_url + "/api/v1/query_range?"
                + urllib.parse.urlencode({
                    "query": expr, "start": self.t0 + start_rel,
                    "end": self.t0 + end_rel, "step": self.step}))
+        with urllib.request.urlopen(url, timeout=10) as r:
+            res = json.load(r)["data"]["result"]
+        return [] if not res else [(int(float(ts) - self.t0), float(v)) for ts, v in res[0]["values"]]
+
+    def query(self, signal, start_rel, end_rel):
         try:
-            with urllib.request.urlopen(url, timeout=10) as r:
-                res = json.load(r)["data"]["result"]
-            if not res:
-                return {"signal": signal, "points": [], "n": 0}
-            pts = [(int(float(ts) - self.t0), round(float(v), 2))
-                   for ts, v in res[0]["values"]]
-            return {"signal": signal, "points": pts[:120], "n": len(pts)}
+            pts = [(t, round(v, 2)) for t, v in self._range(signal, start_rel, end_rel)]
+        except KeyError as e:
+            return {"error": str(e.args[0])}
         except Exception as e:
             return {"error": f"prometheus query lỗi: {e}"}
+        n = len(pts)
+        # GIẢM MẪU ĐỀU như OfflineTraceSource. Bản trước cắt cụt pts[:120] — 120
+        # điểm × 15 s = 30 phút đầu — nên với sự cố ≥ 30' trên hệ thật agent không
+        # bao giờ thấy giai đoạn phục hồi (bản eval offline giảm mẫu nên không lộ).
+        if n > 120:
+            pts = pts[::n // 120 + 1]
+        return {"signal": signal, "points": pts, "n": n}
+
+    def full_points(self, signal, start_rel, end_rel):
+        """Đủ độ phân giải, không giảm mẫu — cho evidence.onset_order()."""
+        try:
+            return self._range(signal, start_rel, end_rel)
+        except Exception:
+            return []
 
 
 # ───────────────── bộ tool dùng chung (spec + closure) ───────────────────────
@@ -332,9 +352,63 @@ def _run_anthropic(model, user_msg, fns, usage, sink):
             break
 
 
-def diagnose(incident, source, decisions=None, baselines=None):
+CONTEXT_MODES = ("none", "rag", "rag_causal")
+
+
+def build_context(incident, source, mode="none", store=None, exclude=None, k=3):
+    """Khối ngữ cảnh bổ sung đặt trước lệnh điều tra (Phase P6).
+
+    mode='none'       → chuỗi rỗng: agent chạy đúng như bản gốc
+    mode='rag'        → + k incident đã đóng giống nhất kèm chẩn đoán đã chốt
+                        (KnowledgeStore.search_similar)
+    mode='rag_causal' → + thứ tự khởi phát tín hiệu tính TẤT ĐỊNH (evidence.py)
+
+    Ca tương tự chỉ là THAM KHẢO: dặn rõ agent không được dùng chẩn đoán cũ làm
+    bằng chứng cho incident này — nếu không, truy xuất biến thành sao chép đáp án.
+    """
+    from .evidence import onset_order
+    if mode not in CONTEXT_MODES:
+        raise ValueError(f"mode phải thuộc {CONTEXT_MODES}")
+    blocks = []
+    if mode in ("rag", "rag_causal") and store is not None:
+        hits = store.search_similar(incident, k=k, exclude=exclude)
+        blocks.append(
+            "## Incident tương tự trong quá khứ (CHỈ THAM KHẢO)\n"
+            "Đây là các incident ĐÃ ĐÓNG có dấu vân tay gần nhất, kèm chẩn đoán đã chốt. "
+            "KHÔNG được dùng chúng làm bằng chứng cho incident hiện tại: kết luận phải dựa "
+            "trên dữ liệu của chính incident này lấy qua tool. Nếu dữ liệu hiện tại mâu "
+            "thuẫn với ca cũ, tin dữ liệu hiện tại.\n```json\n"
+            + json.dumps(hits, ensure_ascii=False, indent=1) + "\n```"
+            if hits else
+            "## Incident tương tự trong quá khứ\nKhông có incident đã chẩn đoán nào trong kho.")
+    if mode == "rag_causal":
+        opened = incident.get("opened_at_rel", 0)
+        resolved = incident.get("resolved_at_rel", opened)
+        signals = list(OfflineTraceSource.SIGNALS)
+        by_t = {}
+        for s in signals:
+            for t, v in source.full_points(s, opened - 600, resolved):
+                by_t.setdefault(t, {"t": t})[s] = v
+        # Engine mở incident SAU khi sự cố bắt đầu (trễ phát hiện ≥ 1 chu kỳ poll),
+        # nên nền dừng 60 s trước lúc mở để không lẫn mẫu đầu của chính sự cố.
+        ev = onset_order(sorted(by_t.values(), key=lambda r: r["t"]), signals,
+                         baseline_end=opened - 60)
+        blocks.append(
+            "## Bằng chứng khởi phát (tính tất định trên dữ liệu thật, KHÔNG phải suy đoán)\n"
+            "Tín hiệu nào lệch khỏi nền (9 phút, dừng 1 phút trước lúc mở incident), và "
+            "lệch theo thứ tự nào. Khởi phát có thể SỚM HƠN lúc mở incident — đó là độ "
+            "trễ phát hiện của engine, không phải mâu thuẫn. "
+            "Dùng bảng này cho thứ tự sự kiện; không tự suy ra thứ tự trái với nó. "
+            "'simultaneous' = khởi phát cách nhau ≤ 1 bước lấy mẫu → KHÔNG có quan hệ "
+            "trước-sau giữa chúng.\n```json\n"
+            + json.dumps(ev, ensure_ascii=False, indent=1) + "\n```")
+    return "\n\n".join(blocks)
+
+
+def diagnose(incident, source, decisions=None, baselines=None, extra_context=""):
     """Chạy agent trên MỘT incident. Trả về (diagnosis|None, usage, n_calls).
 
+    extra_context: khối từ build_context(); rỗng = hành vi gốc.
     Lỗi API không raise ra ngoài — RCA là tầng phụ fail-safe."""
     provider = pick_provider()
     if provider is None:
@@ -349,6 +423,8 @@ def diagnose(incident, source, decisions=None, baselines=None):
     user_msg = ("Điều tra incident sau và chốt chẩn đoán bằng submit_diagnosis.\n\n"
                 "```json\n" + json.dumps(incident, ensure_ascii=False, indent=1)
                 + "\n```")
+    if extra_context:
+        user_msg += "\n\n" + extra_context
     usage = {"input_tokens": 0, "output_tokens": 0, "n_calls": 0, "model": model}
     t0 = time.time()
     try:

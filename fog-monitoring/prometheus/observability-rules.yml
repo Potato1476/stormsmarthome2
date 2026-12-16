@@ -1,0 +1,111 @@
+# ============================================================================
+# LUẬT CẢNH BÁO TẦNG CONTAINER, LOG VÀ CHÍNH HỆ GIÁM SÁT
+# Nguồn: cAdvisor + node exporter (qua Alloy), metric sinh từ log (Alloy
+# loki.process → loki_process_custom_*), metric pipeline trace (otelcol_*).
+# Bổ sung cho alert-rules.yml (gateway/queue/cloud) và slo-rules.yml (SLO).
+# ============================================================================
+groups:
+  - name: fog-containers
+    rules:
+      # Gateway giả lập Pi 3 bị giới hạn 1 GB: gần trần thì JVM sắp OOM-kill
+      - alert: GatewayMemoryNearLimit
+        expr: |
+          max by (name) (container_memory_working_set_bytes{site="edge", name=~"gw-.*"})
+            / max by (name) (container_spec_memory_limit_bytes{site="edge", name=~"gw-.*"} > 0) > 0.85
+        for: 5m
+        labels: {severity: warning, layer: container}
+        annotations:
+          summary: "{{ $labels.name }} dùng {{ $value | humanizePercentage }} RAM giới hạn 1 GB"
+          description: "Sắp chạm trần bộ nhớ của Pi 3 giả lập — JVM có thể bị OOM-kill. Kiểm tra số khoá tích luỹ (accKeys) và hàng đợi offline."
+
+      # 1 vCPU bị dùng hết liên tục = gateway không theo kịp tải
+      - alert: GatewayCpuSaturated
+        expr: sum by (name) (rate(container_cpu_usage_seconds_total{site="edge", name=~"gw-.*"}[2m])) > 0.9
+        for: 5m
+        labels: {severity: warning, layer: container}
+        annotations:
+          summary: "{{ $labels.name }} dùng {{ $value | humanizePercentage }} của 1 vCPU trong 5 phút"
+          description: "Gateway sát trần CPU — độ trễ xử lý sẽ tăng. Xem bảng Container và fog_gateway_bolt_capacity."
+
+      # Container khởi động lại nhiều lần = crash loop (self-healing đang che lỗi)
+      - alert: ContainerRestartLoop
+        expr: changes(container_start_time_seconds{name!=""}[15m]) >= 3
+        labels: {severity: critical, layer: container}
+        annotations:
+          summary: "{{ $labels.name }} ({{ $labels.site }}) khởi động lại {{ $value }} lần trong 15 phút"
+          description: "Restart policy đang kéo container dậy liên tục — lỗi không tự hết. Xem log: Grafana → Logs, service={{ $labels.name }}."
+
+      - alert: CloudHostMemoryLow
+        expr: node_memory_MemAvailable_bytes{site="cloud"} / node_memory_MemTotal_bytes{site="cloud"} < 0.10
+        for: 5m
+        labels: {severity: warning, layer: host}
+        annotations:
+          summary: "EC2 chỉ còn {{ $value | humanizePercentage }} RAM trống"
+          description: "EC2 không có swap — hết RAM thì kernel OOM-kill Storm worker hoặc MySQL."
+
+      - alert: CloudDiskFilling
+        expr: |
+          node_filesystem_avail_bytes{site="cloud", mountpoint="/", fstype!~"tmpfs|overlay"}
+            / node_filesystem_size_bytes{site="cloud", mountpoint="/", fstype!~"tmpfs|overlay"} < 0.15
+        for: 10m
+        labels: {severity: warning, layer: host}
+        annotations:
+          summary: "Ổ đĩa EC2 chỉ còn {{ $value | humanizePercentage }} trống"
+          description: "MySQL, Loki và log Storm cùng nằm trên ổ gốc."
+
+  - name: fog-logs
+    rules:
+      # Lỗi trong log tăng đột biến (đếm sau khi Alloy lọc nhiễu)
+      - alert: LogErrorBurst
+        expr: sum by (site, service) (rate(loki_process_custom_log_lines_total{level="error"}[5m])) * 60 > 20
+        for: 5m
+        labels: {severity: warning, layer: logs}
+        annotations:
+          summary: "{{ $labels.service }} ({{ $labels.site }}) ghi {{ $value | printf \"%.0f\" }} dòng lỗi/phút"
+          description: "Mở Grafana → Logs, lọc service={{ $labels.service }} level=error để xem nội dung."
+
+      # Slack từ chối/không tới được = cảnh báo bất thường đang KHÔNG đến người dùng
+      - alert: SlackDeliveryFailing
+        expr: sum by (gateway_id) (increase(fog_gateway_alerts_delivery_failed_total[10m])) > 0
+        labels: {severity: critical, layer: logs}
+        annotations:
+          summary: "{{ $labels.gateway_id }} gửi Slack thất bại {{ $value | printf \"%.0f\" }} lần trong 10 phút"
+          description: "Cảnh báo bất thường vẫn lên bus fog-alerts nội bộ nhưng không tới Slack. Kiểm tra webhook trong alert-routes.json và mạng ra Internet."
+
+  - name: fog-observability
+    rules:
+      # Thành phần giám sát rơi = mù một phần hệ thống
+      - alert: ObservabilityComponentDown
+        expr: up{tier=~"observability|container|host"} == 0
+        for: 2m
+        labels: {severity: warning, layer: observability}
+        annotations:
+          summary: "Mất {{ $labels.job }} ({{ $labels.site }}) > 2 phút"
+          description: "Không thu được metric từ {{ $labels.instance }}. Phía cloud: EC2 tắt hoặc security group chặn cổng 12345/3100."
+
+      # Alloy không đẩy được log sang Loki (log đang dồn/rơi)
+      - alert: LogShippingFailing
+        expr: sum by (site) (rate(loki_write_dropped_entries_total[5m])) > 0
+        for: 5m
+        labels: {severity: warning, layer: observability}
+        annotations:
+          summary: "Alloy ({{ $labels.site }}) đang bỏ dòng log không gửi được"
+          description: "Loki không nhận ghi — kiểm tra container Loki và dung lượng đĩa."
+
+      # Loki cloud không cất được khối log lên S3 (IAM role, bucket, mạng)
+      - alert: LokiS3WriteFailing
+        expr: sum(rate(loki_s3_request_duration_seconds_count{site="cloud", operation="S3.PutObject", status_code!~"2.."}[10m])) > 0
+        for: 10m
+        labels: {severity: critical, layer: observability}
+        annotations:
+          summary: "Loki cloud ghi S3 thất bại liên tục 10 phút"
+          description: "Log đang nằm lại trong WAL trên đĩa EC2. Kiểm tra instance profile fog-cloud-node-profile, quyền loki-s3-logs và bucket (terraform output log_bucket)."
+
+      # Span gateway không lên được Jaeger cloud (đang đệm trên đĩa của Alloy)
+      - alert: TraceExportBacklog
+        expr: max by (site) (otelcol_exporter_queue_size{site="edge"}) > 1000
+        for: 10m
+        labels: {severity: warning, layer: observability}
+        annotations:
+          summary: "Hàng đợi span của Alloy biên = {{ $value }} (Jaeger cloud không nhận)"
+          description: "Span đang được đệm trên đĩa và sẽ gửi khi WAN/Jaeger hồi phục — không mất, nhưng trace bị trễ."

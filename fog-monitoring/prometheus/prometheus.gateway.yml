@@ -6,6 +6,14 @@ global:
 # Xem cảnh báo đang bắn: http://localhost:9090/alerts
 rule_files:
   - /etc/prometheus/alert-rules.yml
+  - /etc/prometheus/slo-rules.yml   # Phase P4: SLO + burn-rate
+  - /etc/prometheus/observability-rules.yml   # container, log, pipeline giám sát
+
+# Cảnh báo đang bắn được Alertmanager gom nhóm, chống lặp rồi gửi Slack.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['fog-alertmanager:9093']
 
 scrape_configs:
 
@@ -22,7 +30,7 @@ scrape_configs:
   # Ví dụ sau khi thay: targets: ['13.250.1.2:8000']
   - job_name: 'cloud-storm-exporter'
     static_configs:
-      - targets: ['52.74.153.60:8000']
+      - targets: ['13.55.158.135:8000']
         labels:
           tier: 'cloud'
 
@@ -92,3 +100,91 @@ scrape_configs:
         labels:
           tier: 'gateway'
           gateway_id: 'gw-single'
+
+  # ══════════════════════ HỆ GIÁM SÁT TỰ QUAN SÁT ═════════════════════════════
+  # Phía biên: Alloy (log → metric, trace pipeline), cAdvisor, node, Loki,
+  # Alertmanager, Grafana, chính Prometheus.
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels: {tier: 'observability', site: 'edge'}
+
+  - job_name: 'edge-alloy'
+    static_configs:
+      - targets: ['fog-alloy:12345']
+        labels: {tier: 'observability', site: 'edge'}
+
+  - job_name: 'edge-cadvisor'
+    scrape_interval: 10s
+    metrics_path: /api/v0/component/prometheus.exporter.cadvisor.edge/metrics
+    static_configs:
+      - targets: ['fog-alloy:12345']
+        labels: {tier: 'container', site: 'edge'}
+    metric_relabel_configs:
+      # Chỉ giữ container của dự án (và cgroup gốc "/"), bỏ container khác trên máy
+      - source_labels: [container_label_com_docker_compose_project]
+        regex: 'stormsmarthome2|'
+        action: keep
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - regex: 'container_label_com_docker_compose_(project|service)|id'
+        action: labeldrop
+
+  - job_name: 'edge-node'
+    scrape_interval: 15s
+    metrics_path: /api/v0/component/prometheus.exporter.unix.edge/metrics
+    static_configs:
+      - targets: ['fog-alloy:12345']
+        labels: {tier: 'host', site: 'edge'}
+
+  - job_name: 'edge-loki'
+    static_configs:
+      - targets: ['fog-loki:3100']
+        labels: {tier: 'observability', site: 'edge'}
+
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['fog-alertmanager:9093']
+        labels: {tier: 'observability', site: 'edge'}
+
+  - job_name: 'grafana'
+    static_configs:
+      - targets: ['fog-grafana:3000']
+        labels: {tier: 'observability', site: 'edge'}
+
+  # Phía cloud (EC2): Alloy trên EC2 phơi cAdvisor + node qua cổng 12345, Loki
+  # cloud qua 3100. Kéo qua WAN nên giãn chu kỳ 15 s. IP do set-cloud-ip.sh thay.
+  - job_name: 'cloud-alloy'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['13.55.158.135:12345']
+        labels: {tier: 'observability', site: 'cloud'}
+
+  - job_name: 'cloud-cadvisor'
+    scrape_interval: 15s
+    metrics_path: /api/v0/component/prometheus.exporter.cadvisor.cloud/metrics
+    static_configs:
+      - targets: ['13.55.158.135:12345']
+        labels: {tier: 'container', site: 'cloud'}
+    metric_relabel_configs:
+      # Chỉ giữ container của dự án (và cgroup gốc "/"), bỏ container khác trên máy
+      - source_labels: [container_label_com_docker_compose_project]
+        regex: 'stormsmarthome2|'
+        action: keep
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - regex: 'container_label_com_docker_compose_(project|service)|id'
+        action: labeldrop
+
+  - job_name: 'cloud-node'
+    scrape_interval: 15s
+    metrics_path: /api/v0/component/prometheus.exporter.unix.cloud/metrics
+    static_configs:
+      - targets: ['13.55.158.135:12345']
+        labels: {tier: 'host', site: 'cloud'}
+
+  - job_name: 'cloud-loki'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['13.55.158.135:3100']
+        labels: {tier: 'observability', site: 'cloud'}

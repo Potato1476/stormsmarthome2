@@ -23,7 +23,6 @@
 #   docker compose -f docker-compose.gateway.yml --env-file .env.gateway up -d
 # ============================================================================
 
-version: '3.8'
 
 x-gateway-base: &gateway-base
   image: fog-gateway:latest
@@ -80,6 +79,18 @@ x-gateway-base: &gateway-base
     ALERT_WARMUP: ${ALERT_WARMUP:-20}
     ALERT_COOLDOWN_SEC: ${ALERT_COOLDOWN_SEC:-60}
     ALERT_MIN_INTERVAL_MS: ${ALERT_MIN_INTERVAL_MS:-1000}
+    # ── Phase P5: OpenTelemetry — TẮT mặc định (payload khi đó giống hệt bản trước) ─
+    # Bật: OTEL_ENABLED=true + docker compose --profile tracing up -d
+    OTEL_ENABLED: ${OTEL_ENABLED:-false}
+    OTEL_SERVICE_NAME: fog-gateway
+    # Span đi vào Alloy biên (đệm trên đĩa → Jaeger cloud)
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_GATEWAY_ENDPOINT:-http://fog-alloy:4318}
+    OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    # Lấy mẫu 5% batch: thiết bị biên 1 GB RAM / 1 vCPU, trace 100% làm méo chính số đang đo
+    OTEL_TRACES_SAMPLER: parentbased_traceidratio
+    OTEL_TRACES_SAMPLER_ARG: ${OTEL_SAMPLE_RATIO:-0.05}
+    OTEL_METRICS_EXPORTER: none
+    OTEL_LOGS_EXPORTER: none
   volumes:
     - fog_queue:/var/fog-queue
     # Per-house Slack routing table (read-only). Must exist on host before `up`,
@@ -226,6 +237,8 @@ services:
     volumes:
       - ./fog-monitoring/prometheus/prometheus.gateway.yml:/etc/prometheus/prometheus.yml
       - ./fog-monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+      - ./fog-monitoring/prometheus/slo-rules.yml:/etc/prometheus/slo-rules.yml:ro
+      - ./fog-monitoring/prometheus/observability-rules.yml:/etc/prometheus/observability-rules.yml:ro
       # Giữ dữ liệu đo qua các lần restart — cần cho kịch bản chạy nhiều nấc (KB1)
       - fog_prom_data:/prometheus
     ports:
@@ -233,6 +246,85 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
+      - '--storage.tsdb.retention.time=30d'
+      - '--web.enable-lifecycle'          # POST /-/reload sau khi sửa luật
+    restart: unless-stopped
+
+  # ══════════════════ HỆ GIÁM SÁT: LOG · TRACE · CẢNH BÁO ══════════════════════
+  # Prometheus (metric) + Loki (log) + Alloy (tác tử thu log/metric container/
+  # trace) + Alertmanager (cảnh báo hạ tầng → Slack) + Grafana (giao diện chung).
+  # Phía cloud có cặp cloud-loki + cloud-alloy tương ứng (docker-compose.cloud.yml).
+
+  fog-loki:
+    image: grafana/loki:3.4.2
+    container_name: fog-loki
+    networks:
+      - fog_net
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./fog-monitoring/loki/loki-edge.yaml:/etc/loki/loki.yaml:ro
+      - fog_loki_data:/loki
+    ports:
+      - "3100:3100"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    restart: unless-stopped
+
+  fog-alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: fog-alloy
+    networks:
+      - fog_net
+    # cAdvisor cần quyền đọc cgroup của mọi container
+    privileged: true
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      # experimental: cần cho WAL của loki.write (log gửi lên cloud chờ trên đĩa khi mất WAN)
+      - --stability.level=experimental
+      - /etc/alloy/config.alloy
+    environment:
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-stormsmarthome2}
+      CLOUD_OTLP_ENDPOINT: ${CLOUD_PUBLIC_IP:?Phai dat CLOUD_PUBLIC_IP trong .env.gateway}:4317
+      # Log dài hạn: Loki cloud (→ S3) qua cổng có xác thực
+      LOKI_CLOUD_URL: http://${CLOUD_PUBLIC_IP}:3100/loki/api/v1/push
+      LOKI_CLOUD_USER: ${LOKI_CLOUD_USER:-alloy-edge}
+      LOKI_CLOUD_PASSWORD: ${LOKI_CLOUD_PASSWORD:?Phai dat LOKI_CLOUD_PASSWORD trong .env.gateway}
+    volumes:
+      - ./fog-monitoring/alloy/edge.alloy:/etc/alloy/config.alloy:ro
+      - fog_alloy_data:/var/lib/alloy
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /:/rootfs:ro
+    ports:
+      - "12345:12345"   # UI gỡ lỗi pipeline
+      - "4318:4318"     # OTLP HTTP (gateway gửi span)
+    depends_on:
+      - fog-loki
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    restart: unless-stopped
+
+  fog-alertmanager:
+    image: prom/alertmanager:v0.28.1
+    container_name: fog-alertmanager
+    networks:
+      - fog_net
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    # Ghi webhook (bí mật, nằm trong .env.gateway) ra file rồi mới chạy
+    entrypoint: ["/bin/sh", "-c", "printf '%s' \"$$SLACK_WEBHOOK_URL\" > /tmp/slack_webhook && exec /bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml --storage.path=/alertmanager --web.external-url=http://localhost:9193"]
+    volumes:
+      - ./fog-monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - fog_am_data:/alertmanager
+    ports:
+      - "9193:9093"   # 9092–9099 đã dành cho cổng metrics gw-01..gw-single
     restart: unless-stopped
 
   # ── FOG-AIOPS: vòng MAPE-K hoàn chỉnh (thay fog-controller v1) ───────────────
@@ -293,6 +385,25 @@ services:
       - fog-aiops
     restart: unless-stopped
 
+  # ── OTel Collector phía biên (Phase P5) — ĐÃ THAY bằng fog-alloy ─────────────
+  # Giữ lại để tái lập số đo Phase P5: bật bằng --profile otelcol-legacy và đặt
+  # OTEL_GATEWAY_ENDPOINT=http://otel-collector:4318 trong .env.gateway.
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.111.0
+    container_name: otel-collector
+    profiles: ["otelcol-legacy"]
+    # chạy root để ghi được hàng đợi vào named volume (image mặc định uid 10001)
+    user: "0:0"
+    command: ["--config=/etc/otel/collector.yaml"]
+    networks:
+      - fog_net
+    environment:
+      CLOUD_OTLP_ENDPOINT: ${CLOUD_PUBLIC_IP:?Phai dat CLOUD_PUBLIC_IP trong .env.gateway}:4317
+    volumes:
+      - ./fog-monitoring/otel/collector.yaml:/etc/otel/collector.yaml:ro
+      - fog_otel_queue:/var/otel-queue
+    restart: unless-stopped
+
   fog-grafana:
     image: grafana/grafana:11.1.0
     container_name: fog-grafana
@@ -301,12 +412,20 @@ services:
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
+      # Datasource Loki/Jaeger/Alloy phía cloud đọc IP này (provisioning thay $CLOUD_PUBLIC_IP)
+      - CLOUD_PUBLIC_IP=${CLOUD_PUBLIC_IP:?Phai dat CLOUD_PUBLIC_IP trong .env.gateway}
+      - LOKI_CLOUD_USER=${LOKI_CLOUD_USER:-alloy-edge}
+      - LOKI_CLOUD_PASSWORD=${LOKI_CLOUD_PASSWORD:?Phai dat LOKI_CLOUD_PASSWORD trong .env.gateway}
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/json/fog-overview.json
+      - GF_USERS_DEFAULT_THEME=dark
     volumes:
       - ./fog-monitoring/grafana/provisioning:/etc/grafana/provisioning
+      - fog_grafana_data:/var/lib/grafana
     ports:
       - "3000:3000"
     depends_on:
       - fog-prometheus
+      - fog-loki
     restart: unless-stopped
 
 networks:
@@ -315,5 +434,10 @@ networks:
 
 volumes:
   fog_queue:
+  fog_loki_data:
+  fog_alloy_data:
+  fog_am_data:
+  fog_grafana_data:
   fog_prom_data:
   fog_aiops_data:
+  fog_otel_queue:

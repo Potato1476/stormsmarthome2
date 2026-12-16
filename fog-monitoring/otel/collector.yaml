@@ -1,0 +1,48 @@
+# ============================================================================
+# OTel Collector PHÍA BIÊN (Phase P5) — chạy cạnh Prometheus trên máy gateway.
+#
+# Gateway gửi span vào đây qua mạng nội bộ (nhanh, không phụ thuộc WAN), rồi
+# collector đẩy lên Jaeger trên cloud. Hàng đợi gửi nằm TRÊN ĐĨA (file_storage)
+# và thử lại vô hạn: khi WAN đứt, span chờ ở biên và đi tiếp khi WAN về — cùng
+# tinh thần store-and-forward của chính dữ liệu đo. Nhờ vậy trace của một đợt
+# mất WAN vẫn đầy đủ, kể cả các span tạo ra ngay trong lúc mất kết nối.
+# ============================================================================
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Thiết bị biên lớp 1 GB RAM: chặn collector không ăn quá 128 MiB
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+  batch:
+    timeout: 5s
+
+extensions:
+  file_storage:
+    directory: /var/otel-queue
+    create_directory: true
+
+exporters:
+  otlp:
+    endpoint: ${env:CLOUD_OTLP_ENDPOINT}
+    tls:
+      insecure: true          # lab: SG chỉ mở 4317 cho IP nhà; production dùng TLS
+    sending_queue:
+      enabled: true
+      storage: file_storage
+      queue_size: 5000
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0     # thử lại tới khi WAN về, không bỏ span
+
+service:
+  extensions: [file_storage]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp]

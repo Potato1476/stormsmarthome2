@@ -36,11 +36,11 @@ fi
 
 # ── 2) prometheus.gateway.yml (target cloud-storm-exporter kết thúc bằng :8000) ─
 PROM="$REPO_ROOT/fog-monitoring/prometheus/prometheus.gateway.yml"
-sed -i.bak -E "s/- targets: \['[^']*:8000'\]/- targets: ['$IP:8000']/" "$PROM" && rm -f "$PROM.bak"
+sed -i.bak -E "s/- targets: \['([0-9.]+|CLOUD_PUBLIC_IP):(8000|12345|3100)'\]/- targets: ['$IP:\\2']/" "$PROM" && rm -f "$PROM.bak"
 
 echo "[set-ip] Đã cập nhật:"
 grep -n '^CLOUD_PUBLIC_IP=' "$ENV_FILE" | sed 's/^/  .env.gateway:        /'
-grep -n ":8000'" "$PROM"               | sed 's/^/  prometheus.gateway:  /'
+grep -nE ":(8000|12345|3100)'" "$PROM"               | sed 's/^/  prometheus.gateway:  /'
 echo "[set-ip] Nhớ restart nếu gateway đang chạy:"
 echo "  docker compose -f docker-compose.gateway.yml --env-file .env.gateway up -d"
 echo "  docker compose -f docker-compose.gateway.yml restart fog-prometheus"

@@ -1,0 +1,79 @@
+# ============================================================================
+# LOKI CLOUD (cloud-loki, EC2) — kho log DÀI HẠN, lưu trên S3, giữ 90 ngày.
+#
+# Nhận log của cả 2 tầng: cloud-alloy (cùng máy) và Alloy biên (qua WAN, đi
+# qua cloud-loki-gateway có xác thực). Chỉ mục TSDB và khối log nén nằm trên
+# S3; đĩa EC2 chỉ giữ WAL + cache, mất máy không mất log.
+#
+# Xác thực S3: IAM role của EC2 (instance profile fog-cloud-node-profile) —
+# AWS SDK tự lấy credential tạm thời qua IMDSv2. KHÔNG có access key ở đây.
+# ${LOKI_S3_BUCKET}, ${AWS_REGION} thay lúc khởi động (-config.expand-env=true).
+# ============================================================================
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    s3:
+      bucketnames: ${LOKI_S3_BUCKET}
+      region: ${AWS_REGION}
+      s3forcepathstyle: false
+
+storage_config:
+  tsdb_shipper:
+    active_index_directory: /loki/tsdb-index
+    cache_location: /loki/tsdb-cache
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: s3
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+ingester:
+  # Khối log được đẩy lên S3 khi đủ lớn hoặc sau tối đa 15 phút
+  chunk_idle_period: 5m
+  max_chunk_age: 15m
+  wal:
+    enabled: true
+    dir: /loki/wal
+
+limits_config:
+  retention_period: 2160h           # 90 ngày
+  allow_structured_metadata: true
+  volume_enabled: true
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+  max_query_lookback: 2160h
+  # Log biên đến trễ sau khi mất WAN (WAL của Alloy xả lại) vẫn được nhận
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: s3
+  compaction_interval: 10m
+
+query_range:
+  results_cache:
+    cache:
+      embedded_cache:
+        enabled: true
+        max_size_mb: 64
+
+analytics:
+  reporting_enabled: false

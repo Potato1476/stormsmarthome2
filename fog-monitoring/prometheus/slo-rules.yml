@@ -1,0 +1,106 @@
+# ============================================================================
+# SLO, ERROR BUDGET VÀ CẢNH BÁO BURN-RATE (AIOps — Phase P4)
+#
+# Thay cho cảnh báo ngưỡng thô ở alert-rules.yml (giữ song song, nhãn
+# legacy="true", để so sánh). Ngưỡng thô kiểu "queue > 10" không trả lời được
+# câu "người dùng có đang chịu ảnh hưởng vượt mức đã cam kết không"; burn-rate
+# trả lời đúng câu đó: tốc độ đang tiêu ngân sách lỗi của SLO.
+#
+# CHỈ DÙNG METRIC ĐÃ CÓ của gateway (fog-gateway, cổng 9091):
+#   fog_gateway_store_queue_size     gauge   số batch đang nằm trong hàng đợi offline
+#   fog_gateway_flush_total          counter số batch ĐÃ THỬ gửi lên cloud
+#   fog_gateway_mqtt_published_total counter số batch gửi THÀNH CÔNG (kể cả xả hàng đợi)
+# Không có SLO về độ trễ end-to-end: hiện chưa đo được đáng tin (độ trễ dao
+# động tới 9.070× giữa các lần chạy khi không đổi gì) — chờ Phase P5 (tracing).
+#
+# SLO (mục tiêu là QUYẾT ĐỊNH SẢN PHẨM, sửa ở luật slo:objective:ratio):
+#   freshness  99%   thời gian mà hàng đợi offline của gateway trống
+#                    → ngân sách 1% ≈ 7,2 giờ dữ liệu bị chậm mỗi 30 ngày
+#   delivery   99.9% batch được gửi lên cloud ngay trong cửa sổ nó được tạo
+#                    → mất dữ liệu đã đo là 0% nhờ store-and-forward; SLI này đo
+#                      GIAO KỊP THỜI, không phải giao cuối cùng
+#
+# Cảnh báo đa cửa sổ theo Google SRE Workbook (ch. 5, "Multiwindow, Multi-Burn-Rate"):
+#   SLOFastBurn  burn > 14.4 ở cả 1h VÀ 5m  → 2% ngân sách 30 ngày cháy trong 1 giờ
+#   SLOSlowBurn  burn > 6    ở cả 6h VÀ 30m → 5% ngân sách cháy trong 6 giờ
+# Cửa sổ ngắn để cảnh báo TẮT nhanh khi sự cố hết; cửa sổ dài để chặn nhiễu ngắn.
+#
+# Mọi recording rule đọc THẲNG metric gốc (không xếp chồng recording rule):
+# `promtool tsdb create-blocks-from rules` — dùng để replay — không backfill
+# đúng luật phụ thuộc luật khác.
+#
+# Giới hạn đã biết: gateway chết hẳn (up == 0) biến mất khỏi avg() nên không
+# bị tính là "không tươi" — trường hợp đó do GatewayDown (alert-rules.yml) lo.
+# ============================================================================
+groups:
+  - name: slo-sli
+    interval: 15s
+    rules:
+      # ── Mục tiêu ─────────────────────────────────────────────────────────────
+      - record: slo:objective:ratio
+        labels: { slo: freshness }
+        expr: vector(0.99)
+      - record: slo:objective:ratio
+        labels: { slo: delivery }
+        expr: vector(0.999)
+
+      # ── freshness: tỉ lệ (gateway × thời gian) có hàng đợi KHÁC rỗng ──────────
+      # avg(queue == bool 0) = phần gateway đang tươi tại một thời điểm; lấy trung
+      # bình theo thời gian bằng subquery bước 15s (= nhịp scrape của gateway).
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: freshness }
+        expr: 1 - avg_over_time((avg(fog_gateway_store_queue_size == bool 0))[5m:15s])
+      - record: slo:sli_error:ratio_rate30m
+        labels: { slo: freshness }
+        expr: 1 - avg_over_time((avg(fog_gateway_store_queue_size == bool 0))[30m:15s])
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: freshness }
+        expr: 1 - avg_over_time((avg(fog_gateway_store_queue_size == bool 0))[1h:15s])
+      - record: slo:sli_error:ratio_rate6h
+        labels: { slo: freshness }
+        expr: 1 - avg_over_time((avg(fog_gateway_store_queue_size == bool 0))[6h:15s])
+
+      # ── delivery: 1 − (gửi thành công / đã thử gửi) ───────────────────────────
+      # Sau khi WAN trở lại, xả hàng đợi làm published > flush trong một lúc →
+      # tỉ lệ lỗi âm; clamp về 0 (giao bù không được "trả nợ" ngân sách đã cháy).
+      # Không có batch nào được thử (gateway rảnh) → chia 0 → không có mẫu → không cảnh báo.
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: delivery }
+        expr: clamp_min(1 - sum(rate(fog_gateway_mqtt_published_total[5m])) / sum(rate(fog_gateway_flush_total[5m])), 0)
+      - record: slo:sli_error:ratio_rate30m
+        labels: { slo: delivery }
+        expr: clamp_min(1 - sum(rate(fog_gateway_mqtt_published_total[30m])) / sum(rate(fog_gateway_flush_total[30m])), 0)
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: delivery }
+        expr: clamp_min(1 - sum(rate(fog_gateway_mqtt_published_total[1h])) / sum(rate(fog_gateway_flush_total[1h])), 0)
+      - record: slo:sli_error:ratio_rate6h
+        labels: { slo: delivery }
+        expr: clamp_min(1 - sum(rate(fog_gateway_mqtt_published_total[6h])) / sum(rate(fog_gateway_flush_total[6h])), 0)
+
+  - name: slo-burn-alerts
+    rules:
+      - alert: SLOFastBurn
+        expr: |
+          (slo:sli_error:ratio_rate1h > on(slo) (14.4 * (1 - slo:objective:ratio)))
+          and on(slo)
+          (slo:sli_error:ratio_rate5m > on(slo) (14.4 * (1 - slo:objective:ratio)))
+        for: 2m
+        labels:
+          severity: critical
+          layer: slo
+        annotations:
+          summary: "SLO {{ $labels.slo }} đang cháy ngân sách nhanh (>14.4× ở cả 1h và 5m)"
+          description: "Với tốc độ này, 2% ngân sách lỗi 30 ngày cháy hết trong 1 giờ. Người dùng đang chịu ảnh hưởng thật — xử lý ngay."
+
+      - alert: SLOSlowBurn
+        expr: |
+          (slo:sli_error:ratio_rate6h > on(slo) (6 * (1 - slo:objective:ratio)))
+          and on(slo)
+          (slo:sli_error:ratio_rate30m > on(slo) (6 * (1 - slo:objective:ratio)))
+        for: 15m
+        labels:
+          severity: warning
+          layer: slo
+        annotations:
+          summary: "SLO {{ $labels.slo }} đang cháy ngân sách âm ỉ (>6× ở cả 6h và 30m)"
+          description: "Sự cố kéo dài hoặc lặp lại; 5% ngân sách cháy trong 6 giờ. Không cần xử lý giữa đêm nhưng phải xử lý trong ngày."

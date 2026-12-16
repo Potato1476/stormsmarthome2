@@ -1,0 +1,46 @@
+# ============================================================================
+# ALERTMANAGER — nhận cảnh báo HẠ TẦNG từ Prometheus (gateway rơi, queue phình,
+# SLO burn, container, log, hệ giám sát) → gom nhóm, chống lặp → Slack.
+#
+# Khác với cảnh báo BẤT THƯỜNG DỮ LIỆU (gateway gửi thẳng Slack từ Bolt_ingest,
+# định tuyến theo từng nhà): luồng này dành cho NGƯỜI VẬN HÀNH, đi kênh admin
+# (SLACK_WEBHOOK_URL trong .env.gateway). Webhook không ghi vào file này —
+# entrypoint ghi nó ra /tmp/slack_webhook lúc khởi động.
+# ============================================================================
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: slack-ops
+  group_by: [alertname, site, gateway_id, name]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # OfflineQueueGrowing (ngưỡng thô, legacy) trùng nội dung với SLO freshness
+    # burn-rate — chỉ hiện trên UI, không gửi Slack để khỏi báo 2 lần một sự cố.
+    - matchers: [alertname="OfflineQueueGrowing"]
+      receiver: blackhole
+
+inhibit_rules:
+  # Gateway đã báo rơi thì không báo thêm các cảnh báo khác của cùng gateway
+  - source_matchers: [alertname="GatewayDown"]
+    target_matchers: [severity=~"warning|info"]
+    equal: [gateway_id]
+  # Cloud mất hẳn (exporter + alloy cloud) thì bỏ các cảnh báo con phía cloud
+  - source_matchers: [alertname="CloudExporterDown"]
+    target_matchers: [site="cloud"]
+
+receivers:
+  - name: blackhole
+  - name: slack-ops
+    slack_configs:
+      - api_url_file: /tmp/slack_webhook
+        send_resolved: true
+        title: '{{ if eq .Status "firing" }}🔥{{ else }}✅{{ end }} [{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}'
+        text: >-
+          {{ range .Alerts }}
+          *{{ .Labels.severity | toUpper }}* · {{ .Annotations.summary }}
+          {{ .Annotations.description }}
+          {{ end }}
+          <http://localhost:3000/d/fog-overview|Mở Grafana> · <http://localhost:9193|Alertmanager>

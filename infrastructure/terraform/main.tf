@@ -108,6 +108,40 @@ resource "aws_security_group" "cloud_sg" {
     cidr_blocks = [var.your_ip_cidr]
   }
 
+  # Phase P5 — OTLP gRPC: OTel Collector phía biên (sau NAT) đẩy span lên Jaeger trên cloud
+  ingress {
+    description = "OTLP gRPC from edge OTel Collector"
+    from_port   = 4317
+    to_port     = 4317
+    protocol    = "tcp"
+    cidr_blocks = [var.your_ip_cidr]
+  }
+
+  # Phase P5 — Jaeger UI xem trace
+  ingress {
+    description = "Jaeger UI"
+    from_port   = 16686
+    to_port     = 16686
+    protocol    = "tcp"
+    cidr_blocks = [var.your_ip_cidr]
+  }
+
+  ingress {
+    description = "Loki cloud (Grafana local doc log)"
+    from_port   = 3100
+    to_port     = 3100
+    protocol    = "tcp"
+    cidr_blocks = [var.your_ip_cidr]
+  }
+
+  ingress {
+    description = "Alloy cloud: cAdvisor + node exporter (Prometheus local keo)"
+    from_port   = 12345
+    to_port     = 12345
+    protocol    = "tcp"
+    cidr_blocks = [var.your_ip_cidr]
+  }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -126,6 +160,15 @@ resource "aws_instance" "cloud" {
   key_name               = var.key_pair_name
   subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.cloud_sg.id]
+  # IAM role (logs.tf): Loki ghi log vào S3 bằng credential tạm thời, không key
+  iam_instance_profile = aws_iam_instance_profile.cloud_node.name
+
+  # IMDSv2 bắt buộc; hop limit 2 để container (sau Docker bridge) lấy được credential
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 2
+  }
 
   root_block_device {
     volume_size = 30

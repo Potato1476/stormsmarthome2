@@ -1,0 +1,167 @@
+// ============================================================================
+// GRAFANA ALLOY PHÍA ĐÁM MÂY (cloud-alloy, chạy trên EC2)
+//
+//   1. LOG    : stdout các container (MySQL, MQTT, web, Jaeger, exporter...)
+//               + FILE log của Storm (nimbus.log, ui.log, supervisor.log và
+//               worker.log của từng worker topology — Storm không in ra stdout)
+//               → cloud-loki (cùng máy).
+//   2. METRIC : cAdvisor + node exporter của EC2. Prometheus LOCAL kéo về qua
+//               cổng 12345 (máy local sau NAT nên cloud không đẩy về được —
+//               cùng mô hình với cloud-storm-exporter :8000).
+//
+// Grafana local đọc log cloud trực tiếp từ cloud-loki (:3100).
+// ============================================================================
+
+// ─────────────────────────── 1a. LOG container ──────────────────────────────
+discovery.docker "stack" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "15s"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT")]
+  }
+}
+
+discovery.relabel "stack" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "stack" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.stack.targets
+  relabel_rules = discovery.relabel.stack.rules
+  labels        = {tier = "cloud"}
+  forward_to    = [loki.process.cloud.receiver]
+}
+
+// ─────────────────────────── 1b. LOG file Storm ─────────────────────────────
+local.file_match "storm" {
+  path_targets = [
+    {"__path__" = "/storm-logs/nimbus/nimbus.log",                         "service" = "cloud-nimbus",     "component" = "nimbus"},
+    {"__path__" = "/storm-logs/nimbus/ui.log",                             "service" = "cloud-nimbus",     "component" = "ui"},
+    {"__path__" = "/storm-logs/supervisor/supervisor.log",                 "service" = "cloud-supervisor", "component" = "supervisor"},
+    {"__path__" = "/storm-logs/supervisor/workers-artifacts/*/*/worker.log", "service" = "cloud-supervisor", "component" = "worker"},
+  ]
+  sync_period = "15s"
+}
+
+loki.source.file "storm" {
+  targets    = local.file_match.storm.targets
+  forward_to = [loki.process.storm.receiver]
+}
+
+loki.process "storm" {
+  stage.static_labels {
+    values = {tier = "cloud"}
+  }
+  // "2026-12-16 11:43:35.638 c.s.i.f.s.Bolt_cloudMerge Thread-16-... [INFO] msg"
+  stage.multiline {
+    firstline     = "^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3} "
+    max_wait_time = "3s"
+    max_lines     = 200
+  }
+  stage.regex {
+    expression = "^(?P<ts>\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3}) (?P<logger>\\S+) .*?\\[(?P<level>[A-Z]+)\\] (?P<msg>.*)"
+  }
+  stage.timestamp {
+    source   = "ts"
+    format   = "2006-01-02 15:04:05.000"
+    location = "UTC"
+  }
+  // Tách topology/cổng worker từ đường dẫn file
+  stage.regex {
+    source     = "filename"
+    expression = "workers-artifacts/(?P<topology>[^/]+)/(?P<port>\\d+)/"
+  }
+  stage.structured_metadata {
+    values = {topology = "", worker_port = "port"}
+  }
+  stage.drop {
+    expression          = "task\\.heartbeat\\.frequency\\.secs is a deprecated"
+    drop_counter_reason = "known_benign_warn"
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if .level }}{{ ToLower .level }}{{ else }}info{{ end }}"
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  stage.label_drop {
+    values = ["filename"]
+  }
+  stage.metrics {
+    metric.counter {
+      name              = "log_lines_total"
+      description       = "Số dòng log đã nhận theo service và mức"
+      match_all         = true
+      action            = "inc"
+      max_idle_duration = "24h"
+    }
+  }
+  forward_to = [loki.write.cloud.receiver]
+}
+
+loki.process "cloud" {
+  // MySQL: "... [Warning] [MY-...] ..." · logfmt: "level=info"
+  stage.regex {
+    expression = "(?:level=(?P<level>[A-Za-z]+)|\\[(?P<mysql_level>System|Warning|Note|ERROR|Error)\\])"
+  }
+  stage.regex {
+    expression = "(?i)(?P<errword>\\b(exception|failed|failure|error|fatal|refused|timed? ?out)\\b)"
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if .level }}{{ ToLower .level }}{{ else if eq .mysql_level \"Warning\" }}warn{{ else if or (eq .mysql_level \"ERROR\") (eq .mysql_level \"Error\") }}error{{ else if .mysql_level }}info{{ else if .errword }}error{{ else }}info{{ end }}"
+  }
+  stage.template {
+    source   = "level"
+    template = "{{ if eq .level \"warning\" }}warn{{ else }}{{ .level }}{{ end }}"
+  }
+  stage.labels {
+    values = {level = ""}
+  }
+  stage.metrics {
+    metric.counter {
+      name              = "log_lines_total"
+      description       = "Số dòng log đã nhận theo service và mức"
+      match_all         = true
+      action            = "inc"
+      max_idle_duration = "24h"
+    }
+  }
+  forward_to = [loki.write.cloud.receiver]
+}
+
+loki.write "cloud" {
+  endpoint {
+    url = "http://cloud-loki:3100/loki/api/v1/push"
+  }
+  external_labels = {site = "cloud"}
+}
+
+// ────────────────────────────── 2. METRIC ───────────────────────────────────
+prometheus.exporter.cadvisor "cloud" {
+  docker_host                  = "unix:///var/run/docker.sock"
+  docker_only                  = true
+  storage_duration             = "1m"
+  store_container_labels       = false
+  allowlisted_container_labels = ["com.docker.compose.service", "com.docker.compose.project"]
+  disabled_metrics             = ["advtcp", "cpu_topology", "cpuset", "hugetlb", "memory_numa", "percpu", "referenced_memory", "resctrl", "sched", "tcp", "udp", "process", "disk", "diskIO"]
+}
+
+prometheus.exporter.unix "cloud" {
+  rootfs_path    = "/host/root"
+  procfs_path    = "/host/proc"
+  sysfs_path     = "/host/sys"
+  set_collectors = ["cpu", "meminfo", "loadavg", "filesystem", "netdev", "diskstats", "uname", "time", "pressure"]
+}

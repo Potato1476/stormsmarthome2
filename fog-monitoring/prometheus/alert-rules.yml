@@ -6,6 +6,10 @@
 #
 # Ngưỡng chọn từ số đo thực nghiệm 2026-07-03 (xem BAO_CAO_TONG_HOP_MONOLITHIC):
 # fail_per_s > 50 kéo dài = chắc chắn quá tải (mono ở điểm gãy đo được ~346/s).
+#
+# Phase P4: các luật dưới đây là cảnh báo NGƯỠNG THÔ, giữ song song với luật
+# burn-rate trong slo-rules.yml và gắn nhãn legacy="true" để so sánh trực tiếp
+# (xem results/remeasure/aiops/slo/). Không xoá trước khi có kết luận so sánh.
 # ============================================================================
 groups:
   - name: fog-infra
@@ -19,6 +23,7 @@ groups:
         labels:
           severity: critical
           layer: infra
+          legacy: "true"
         annotations:
           summary: "Gateway {{ $labels.gateway_id }} mất tín hiệu >30s"
           description: "Prometheus không scrape được {{ $labels.gateway_id }}. Docker healthcheck sẽ tự restart; nếu cảnh báo kéo dài >2 phút thì hỏng ở tầng máy/mạng (Pi mất điện, WiFi rơi)."
@@ -31,6 +36,7 @@ groups:
         labels:
           severity: warning
           layer: infra
+          legacy: "true"
         annotations:
           summary: "Queue offline của {{ $labels.gateway_id }} > 10 batch"
           description: "Gateway đang store-and-forward (không đẩy được lên cloud). Dữ liệu KHÔNG mất nhưng cần kiểm tra WAN/cloud broker. Đĩa queue có giới hạn — xem kịch bản KB2 outage dài."
@@ -43,6 +49,7 @@ groups:
         labels:
           severity: critical
           layer: infra
+          legacy: "true"
         annotations:
           summary: "Cloud Storm fail >50 tuple/s trong 5 phút"
           description: "Cloud đang quá tải (tham chiếu: hệ mono tại điểm gãy đo được ~346 fail/s). Kiểm tra capacity bolt và tải vào."
@@ -54,6 +61,7 @@ groups:
         labels:
           severity: warning
           layer: infra
+          legacy: "true"
         annotations:
           summary: "Mất kết nối tới storm-exporter trên cloud >1 phút"
           description: "Không còn metrics tầng cloud (exporter chết, EC2 tắt, hoặc security group chặn cổng 8000)."

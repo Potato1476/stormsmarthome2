@@ -22,7 +22,6 @@
 #   docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d
 # ============================================================================
 
-version: '3.8'
 
 services:
 
@@ -85,6 +84,12 @@ services:
     volumes:
       - ./fog-cloud/storm/config/nimbus.yaml:/conf/storm.yaml
       - ./fog-cloud/target/fog-cloud-1.0-jar-with-dependencies.jar:/opt/fog-cloud.jar
+      # Log nimbus/ui ra volume để cloud-alloy đọc (Storm ghi FILE, không ra stdout)
+      - storm_nimbus_logs:/logs
+      # storm.local.dir (blobstore chứa jar topology). Không giữ thì recreate
+      # nimbus mất jar trong khi ZooKeeper vẫn ghi topology ACTIVE → nimbus
+      # "code for all active topologies not available locally, giving up leadership".
+      - storm_nimbus_data:/data
     ports:
       - "8080:8080"   # Storm UI
       - "6627:6627"   # Nimbus Thrift
@@ -102,12 +107,45 @@ services:
       - fog_net
     volumes:
       - ./fog-cloud/storm/config/supervisor.yaml:/conf/storm.yaml
+      # supervisor.log + worker.log của từng worker topology → cloud-alloy đọc
+      - storm_supervisor_logs:/logs
     ports:
       - "6700-6703:6700-6703"
+    # Phase P5 — OpenTelemetry. Worker Storm do supervisor sinh ra thừa hưởng các
+    # biến này. TẮT mặc định (OTEL_ENABLED=false): đường dữ liệu không đổi.
+    # Cloud lấy mẫu THEO quyết định của gateway (parentbased) — tỉ lệ chỉ áp cho
+    # batch đến không kèm traceparent.
+    environment:
+      OTEL_ENABLED: ${OTEL_ENABLED:-false}
+      OTEL_SERVICE_NAME: fog-cloud
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: ${OTEL_SAMPLE_RATIO:-0.05}
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
     depends_on:
       - cloud-nimbus
       - cloud-zookeeper
     restart: always
+
+  # ── Jaeger (Phase P5): backend trace, nhận OTLP trực tiếp ───────────────────
+  # 4317 OTLP gRPC — OTel Collector phía biên đẩy span lên (SG chỉ mở cho IP nhà)
+  # 4318 OTLP HTTP — worker Storm trên cùng máy gửi vào
+  # 16686 UI. Bộ nhớ trong RAM: trace để PHÂN TÍCH, không phải lưu trữ lâu dài.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: jaeger
+    networks:
+      - fog_net
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      MEMORY_MAX_TRACES: "50000"
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "16686:16686"
+    restart: unless-stopped
 
   # ── Topology Submission ──────────────────────────────────────────────────────
   # Một-lần: chờ Nimbus, nộp topology fog-cloud, rồi thoát (không restart).
@@ -178,8 +216,10 @@ services:
     container_name: iot-data-api
     networks:
       - fog_net
-    ports:
-      - "9000:9000"
+    # Không mở ra ngoài nữa: trình duyệt đi qua home-web (Next.js), home-web
+    # chuyển tiếp /api/* và các trang cũ sang đây trong mạng nội bộ.
+    expose:
+      - "9000"
     environment:
       # ─ Database ──────────────────────────────────────────────────
       DB_HOST: cloud-mysql
@@ -187,6 +227,11 @@ services:
       DB_NAME: ${MYSQL_DATABASE:-iotdata_fog}
       DB_USER: ${MYSQL_USER:-user1}
       DB_PASS: ${MYSQL_PASSWORD:-Uet123}
+      # Khoá ký cookie phiên. Thiếu thì app dùng khoá tạm → MỌI người dùng bị đăng
+      # xuất mỗi lần deploy/khởi động lại. Đặt trong .env.cloud (không commit).
+      SESSION_SECRET: ${SESSION_SECRET:?Phai dat SESSION_SECRET trong .env.cloud}
+      # Trợ lý hỏi-đáp cho chủ nhà (tuỳ chọn). Để trống thì khu vực trợ lý tự ẩn.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # ─ MQTT (nhận notification từ broker cloud) ─────────────────────────
       MQTT_BROKER_HOST: cloud-mqtt
       MQTT_BROKER_PORT: "1883"
@@ -197,9 +242,107 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # ─ Giao diện chủ nhà (Next.js) ─────────────────────────────────────────────
+  home-web:
+    build:
+      context: ./cloud/webapp/home-next
+      args:
+        API_ORIGIN: http://iot-data-api:9000
+    container_name: home-web
+    networks:
+      - fog_net
+    ports:
+      - "9000:3000"
+    depends_on:
+      - iot-data-api
+    restart: unless-stopped
+
+  # ══════════════════ HỆ GIÁM SÁT PHÍA CLOUD: LOG + METRIC MÁY ═════════════════
+  # Kho log dài hạn: Alloy (biên + cloud) → cloud-loki → S3 (IAM role của EC2).
+  # Grafana/Prometheus local KÉO về qua cloud-loki-gateway :3100 (log, có xác
+  # thực) và cloud-alloy :12345 (cAdvisor + node exporter).
+  cloud-loki:
+    image: grafana/loki:3.4.2
+    container_name: cloud-loki
+    networks:
+      - fog_net
+    command: ["-config.file=/etc/loki/loki.yaml", "-config.expand-env=true"]
+    environment:
+      # Bucket do Terraform tạo (infrastructure/terraform/logs.tf). Credential S3:
+      # KHÔNG đặt ở đây — AWS SDK tự lấy từ IAM role của EC2 qua IMDSv2.
+      LOKI_S3_BUCKET: ${LOKI_S3_BUCKET:?Phai dat LOKI_S3_BUCKET trong .env.cloud}
+      AWS_REGION: ${AWS_REGION:-ap-southeast-2}
+    volumes:
+      - ./fog-monitoring/loki/loki-cloud.yaml:/etc/loki/loki.yaml:ro
+      - cloud_loki_data:/loki          # chỉ WAL + cache; log nằm trên S3
+    expose:
+      - "3100"
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    restart: unless-stopped
+
+  # Loki không tự xác thực → nginx đứng trước: ghi/đọc log cần Basic auth,
+  # /metrics và /ready mở cho Prometheus local.
+  cloud-loki-gateway:
+    image: nginx:1.27-alpine
+    container_name: cloud-loki-gateway
+    networks:
+      - fog_net
+    environment:
+      LOKI_BASIC_AUTH_B64: ${LOKI_BASIC_AUTH_B64:?Phai dat LOKI_BASIC_AUTH_B64 trong .env.cloud}
+      NGINX_ENVSUBST_FILTER: "^LOKI_"
+    volumes:
+      - ./fog-monitoring/loki-gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "3100:3100"
+    depends_on:
+      - cloud-loki
+    restart: unless-stopped
+
+  cloud-alloy:
+    image: grafana/alloy:v1.23.0
+    container_name: cloud-alloy
+    networks:
+      - fog_net
+    privileged: true
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    environment:
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-stormsmarthome2}
+    volumes:
+      - ./fog-monitoring/alloy/cloud.alloy:/etc/alloy/config.alloy:ro
+      - cloud_alloy_data:/var/lib/alloy
+      - storm_nimbus_logs:/storm-logs/nimbus:ro
+      - storm_supervisor_logs:/storm-logs/supervisor:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /sys:/host/sys:ro
+      - /proc:/host/proc:ro
+      - /:/host/root:ro
+      - /sys:/sys:ro
+    ports:
+      - "12345:12345"
+    depends_on:
+      - cloud-loki
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+    restart: unless-stopped
+
 networks:
   fog_net:
     driver: bridge
 
 volumes:
   fog_mysql_data:
+  cloud_loki_data:
+  cloud_alloy_data:
+  storm_nimbus_logs:
+  storm_nimbus_data:
+  storm_supervisor_logs:

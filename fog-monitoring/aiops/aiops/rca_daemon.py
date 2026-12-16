@@ -16,11 +16,17 @@ import os
 import time
 
 from .execute import SlackIncidentNotifier
-from .rca import PrometheusSource, diagnose, pick_provider
+from .knowledge import KnowledgeStore
+from .rca import CONTEXT_MODES, PrometheusSource, build_context, diagnose, pick_provider
 
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 PROM = os.environ.get("PROM_URL", "http://fog-prometheus:9090")
 POLL_SEC = float(os.environ.get("RCA_POLL_SEC", "30"))
+# Ngữ cảnh bổ sung cho agent (Phase P6): none | rag | rag_causal. Mặc định none
+# = đúng hành vi đã đánh giá 11/11; bật chỉ sau khi đọc results/remeasure/aiops/rca_p6/.
+RCA_CONTEXT = os.environ.get("RCA_CONTEXT", "none")
+if RCA_CONTEXT not in CONTEXT_MODES:
+    raise SystemExit(f"RCA_CONTEXT phải thuộc {CONTEXT_MODES}, nhận '{RCA_CONTEXT}'")
 MAX_ATTEMPTS = 2
 
 
@@ -88,7 +94,9 @@ def main():
                     float(inc.get("resolved_at") or time.time()) - t0)
                 source = PrometheusSource(PROM, t0_epoch=t0)
 
-                diagnosis, usage, _ = diagnose(inc_rel, source)
+                ctx = build_context(inc_rel, source, mode=RCA_CONTEXT,
+                                    store=KnowledgeStore(DATA_DIR))
+                diagnosis, usage, _ = diagnose(inc_rel, source, extra_context=ctx)
                 record = {"incident": inc, "diagnosis": diagnosis, "usage": usage,
                           "ts": int(time.time())}
                 with open(os.path.join(rca_dir, f"{iid}.json"), "w") as f:

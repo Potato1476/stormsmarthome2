@@ -1,0 +1,58 @@
+# ============================================================================
+# LOKI BIÊN (fog-loki, máy local) — bộ đệm log NÓNG, giữ 24 giờ trên đĩa.
+#
+# Vai trò: xem log ngay cả khi mất WAN (cùng tinh thần store-and-forward).
+# Log dài hạn nằm ở Loki cloud → S3 (loki-cloud.yaml): Alloy biên gửi song
+# song cùng một dòng log tới cả hai nơi.
+# ============================================================================
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 24h             # chỉ bộ đệm nóng; dài hạn ở S3
+  allow_structured_metadata: true
+  volume_enabled: true              # biểu đồ "log volume" trong Grafana Explore
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+  max_query_lookback: 24h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+  compaction_interval: 10m
+
+query_range:
+  results_cache:
+    cache:
+      embedded_cache:
+        enabled: true
+        max_size_mb: 64
+
+analytics:
+  reporting_enabled: false
