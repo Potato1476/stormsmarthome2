@@ -4,6 +4,7 @@
 # Env files thật (chứa IP/credentials) — chỉ commit các file *.example
 .env.cloud
 .env.gateway
+.env.demo
 cloud/.env
 gateway/.env
 
@@ -31,3 +32,18 @@ __pycache__/
 *.bak
 
 .venv-aiops/
+
+# Terraform state ở MỌI thư mục con (vd. old-account-*/ chứa state account cũ)
+infrastructure/terraform/**/*.tfstate
+infrastructure/terraform/**/*.tfstate.*
+infrastructure/terraform/**/.terraform/
+
+# Env thật của Pi 3
+.env.pi
+
+# Kết quả chạy demo (sinh lại mỗi lần; .cookie là phiên đăng nhập web)
+results/demo/
+
+# File nộp nhị phân lớn (bản PDF đồ án, slide bảo vệ) — lưu ngoài git
+/22025514_NguyenGiaBao.pdf
+/BaoVe_DATN_NguyenGiaBao.pptx
