@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+# Image TOPOLOGY cho GitOps: storm:2.1.0 + jar fog-cloud tại /opt/fog-cloud.jar.
+# cloud-topo-submit chạy image này để `storm jar` nộp topology — không còn phụ
+# thuộc file jar build tay nằm trên ổ EC2 (fog-cloud/target/...).
+# Stage Maven chạy trên kiến trúc của máy build (BUILDPLATFORM): jar không phụ
+# thuộc CPU nên không cần giả lập QEMU.
+FROM --platform=$BUILDPLATFORM maven:3.8-eclipse-temurin-8 AS builder
+WORKDIR /build
+ENV MAVEN_OPTS="-Djava.net.preferIPv4Stack=true"
+COPY pom.xml .
+RUN mvn -B dependency:go-offline -q
+COPY src ./src
+RUN mvn -B package -DskipTests -q
+
+FROM storm:2.1.0
+COPY --from=builder /build/target/fog-cloud-1.0-jar-with-dependencies.jar /opt/fog-cloud.jar
+LABEL org.opencontainers.image.source="https://github.com/Potato1476/stormsmarthome2"

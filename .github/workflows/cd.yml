@@ -1,0 +1,147 @@
+# ============================================================================
+# CD — GitOps cho docker compose (không K8s).
+#
+#   push code ─▶ test ─▶ build + push image GHCR (tag = sha-<commit>)
+#             ─▶ PROMOTE: commit tag mới vào deploy/<tầng>/images.env
+#             ─▶ gitops-agent trên máy chủ thấy commit mới ─▶ pull + rolling update
+#
+# Git là nguồn sự thật duy nhất: muốn biết máy chủ đang chạy bản nào, đọc
+# deploy/*/images.env. Muốn rollback: git revert commit "promote".
+# Commit do GITHUB_TOKEN đẩy KHÔNG kích hoạt workflow mới → không có vòng lặp.
+# ============================================================================
+name: CD — build image & promote (GitOps)
+
+on:
+  push:
+    branches: ["main", "ci-gitops"]
+    paths-ignore:
+      - "deploy/*/images.env"
+      - "**.md"
+      - "THESIS*/**"
+      - "results/**"
+  workflow_dispatch:
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  test:
+    name: test (gateway + aiops)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "8", cache: maven }
+      - run: mvn -B -q test
+        working-directory: fog-gateway
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q pytest numpy && python -m pytest -q fog-monitoring/aiops/tests
+
+  build:
+    name: image ${{ matrix.name }}
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: fog-gateway
+            context: ./fog-gateway
+            file: ./fog-gateway/Dockerfile
+            platforms: linux/amd64,linux/arm64      # arm64 cho Raspberry Pi / Mac M
+          - name: fog-aiops
+            context: ./fog-monitoring/aiops
+            file: ./fog-monitoring/aiops/Dockerfile
+            platforms: linux/amd64,linux/arm64
+          - name: fog-cloud-topology
+            context: ./fog-cloud
+            file: ./fog-cloud/Dockerfile.topology
+            platforms: linux/amd64
+          - name: iot-data-api
+            context: ./cloud/webapp/iot-data-api
+            file: ./cloud/webapp/iot-data-api/Dockerfile
+            platforms: linux/amd64
+          - name: home-web
+            context: ./cloud/webapp/home-next
+            file: ./cloud/webapp/home-next/Dockerfile
+            platforms: linux/amd64
+            build_args: API_ORIGIN=http://iot-data-api:9000
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tên image (chữ thường, GHCR bắt buộc)
+        id: img
+        run: |
+          repo="${GITHUB_REPOSITORY,,}"
+          echo "ref=${REGISTRY}/${repo}/${{ matrix.name }}" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: ${{ matrix.platforms }}
+          build-args: ${{ matrix.build_args }}
+          push: true
+          tags: |
+            ${{ steps.img.outputs.ref }}:${{ steps.img.outputs.tag }}
+            ${{ steps.img.outputs.ref }}:${{ github.ref_name }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  promote:
+    name: promote → deploy/*/images.env
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref_name }}" }
+      - name: Ghi tag mới vào manifest
+        run: |
+          base="${REGISTRY}/${GITHUB_REPOSITORY,,}"
+          tag="sha-${GITHUB_SHA::7}"
+          set_var() { # set_var <file> <VAR> <image>
+            if grep -q "^$2=" "$1"; then sed -i "s|^$2=.*|$2=$3|" "$1"; else echo "$2=$3" >> "$1"; fi
+          }
+          set_var deploy/cloud/images.env   IOT_DATA_API_IMAGE   "$base/iot-data-api:$tag"
+          set_var deploy/cloud/images.env   HOME_WEB_IMAGE       "$base/home-web:$tag"
+          set_var deploy/cloud/images.env   FOG_CLOUD_TOPO_IMAGE "$base/fog-cloud-topology:$tag"
+          set_var deploy/gateway/images.env FOG_GATEWAY_IMAGE    "$base/fog-gateway:$tag"
+          set_var deploy/gateway/images.env FOG_AIOPS_IMAGE      "$base/fog-aiops:$tag"
+          git diff --stat
+      - name: Commit + push (agent trên máy chủ sẽ kéo về)
+        run: |
+          git config user.name  "gitops-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add deploy/*/images.env
+          git diff --cached --quiet && { echo "không có gì thay đổi"; exit 0; }
+          git commit -m "deploy: promote sha-${GITHUB_SHA::7} (${GITHUB_REF_NAME})"
+          for i in 1 2 3; do
+            git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Tóm tắt
+        run: |
+          {
+            echo "### Đã promote \`sha-${GITHUB_SHA::7}\`"
+            echo '```'; cat deploy/cloud/images.env deploy/gateway/images.env; echo '```'
+            echo "gitops-agent trên mỗi máy sẽ tự triển khai trong ≤ 1 chu kỳ (mặc định 60 s)."
+          } >> "$GITHUB_STEP_SUMMARY"

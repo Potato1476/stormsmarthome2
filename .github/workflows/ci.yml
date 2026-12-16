@@ -6,12 +6,12 @@ name: CI — build & test fog two-tier
 
 on:
   push:
-    branches: ["main", "sync-8-windows"]
+    branches: ["main", "sync-8-windows", "ci-gitops"]
   pull_request:
 
 jobs:
   gateway:
-    name: fog-gateway (build + 18 unit tests)
+    name: fog-gateway (build + unit tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +39,30 @@ jobs:
       - name: Build
         run: mvn -B -DskipTests package
         working-directory: fog-cloud
+
+  aiops:
+    name: fog-aiops (unit test MAPE-K + khắc phục gateway)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q pytest numpy && python -m pytest -q fog-monitoring/aiops/tests
+
+  gitops-agent:
+    name: gitops-agent (shellcheck + compose override hợp lệ)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning deploy/agent/*.sh
+      - name: Override cloud/gateway ghép được với compose gốc
+        run: |
+          cp .env.cloud.example .env.cloud; cp .env.gateway.example .env.gateway
+          export IOT_DATA_API_IMAGE=x HOME_WEB_IMAGE=x FOG_CLOUD_TOPO_IMAGE=x FOG_GATEWAY_IMAGE=x FOG_AIOPS_IMAGE=x
+          docker compose -f docker-compose.cloud.yml -f deploy/cloud/compose.override.yml --env-file .env.cloud config -q
+          docker compose -f docker-compose.gateway.yml -f deploy/gateway/compose.override.yml --env-file .env.gateway \
+            --profile multi --profile adaptive config -q
 
   compose-config:
     name: docker compose configs hợp lệ

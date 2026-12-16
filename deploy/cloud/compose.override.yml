@@ -1,0 +1,29 @@
+# ============================================================================
+# GitOps override — tầng CLOUD. Agent chạy:
+#   docker compose -p stormsmarthome2 -f docker-compose.cloud.yml \
+#     -f deploy/cloud/compose.override.yml --env-file .env.cloud ...
+# với biến *_IMAGE nạp từ deploy/cloud/images.env (CI ghi, tag = SHA commit).
+# Compose gốc KHÔNG đổi: chạy tay/local vẫn build tại chỗ như trước.
+# ============================================================================
+services:
+  iot-data-api:
+    image: ${IOT_DATA_API_IMAGE}
+    pull_policy: missing
+
+  home-web:
+    image: ${HOME_WEB_IMAGE}
+    pull_policy: missing
+
+  # Jar topology nằm TRONG image (fog-cloud/Dockerfile.topology): bỏ bind mount
+  # file jar build tay trên ổ EC2.
+  cloud-topo-submit:
+    image: ${FOG_CLOUD_TOPO_IMAGE}
+    pull_policy: missing
+    volumes: !override
+      - ./fog-cloud/storm/config/nimbus.yaml:/conf/storm.yaml
+
+  cloud-nimbus:
+    volumes: !override
+      - ./fog-cloud/storm/config/nimbus.yaml:/conf/storm.yaml
+      - storm_nimbus_logs:/logs
+      - storm_nimbus_data:/data

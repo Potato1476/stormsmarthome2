@@ -1,0 +1,29 @@
+# ============================================================================
+# GitOps override — tầng GATEWAY (máy chạy 8 gateway giả lập + AIOps engine).
+#   docker compose -p stormsmarthome2 -f docker-compose.gateway.yml \
+#     -f deploy/gateway/compose.override.yml --env-file .env.gateway \
+#     --profile multi --profile adaptive ...
+# Image đa kiến trúc (amd64 + arm64): cùng tag chạy được trên laptop/EC2 và Pi.
+# ============================================================================
+x-gw: &gw
+  image: ${FOG_GATEWAY_IMAGE}
+  pull_policy: missing
+
+services:
+  gw-01: *gw
+  gw-02: *gw
+  gw-03: *gw
+  gw-04: *gw
+  gw-05: *gw
+  gw-06: *gw
+  gw-07: *gw
+  gw-08: *gw
+  gw-single: *gw
+
+  fog-aiops:
+    image: ${FOG_AIOPS_IMAGE}
+    pull_policy: missing
+
+  fog-rca:
+    image: ${FOG_AIOPS_IMAGE}
+    pull_policy: missing

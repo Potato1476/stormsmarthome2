@@ -1,0 +1,21 @@
+# systemd unit cho gitops-agent — một instance mỗi tầng:
+#   systemctl enable --now gitops-agent@cloud      (trên EC2)
+#   systemctl enable --now gitops-agent@gateway    (trên máy gateway Linux / Pi)
+# Biến cấu hình đọc từ /etc/default/gitops-agent (do install.sh tạo).
+[Unit]
+Description=GitOps agent (%i) — đồng bộ docker compose theo deploy/%i/images.env
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/default/gitops-agent
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/deploy/agent/gitops-agent.sh --target %i --env-file __DIR__/.env.%i --loop ${GITOPS_INTERVAL}
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

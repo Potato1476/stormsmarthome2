@@ -47,3 +47,6 @@ results/demo/
 # File nộp nhị phân lớn (bản PDF đồ án, slide bảo vệ) — lưu ngoài git
 /22025514_NguyenGiaBao.pdf
 /BaoVe_DATN_NguyenGiaBao.pptx
+
+# trạng thái gitops-agent (máy chủ)
+.gitops-state/
