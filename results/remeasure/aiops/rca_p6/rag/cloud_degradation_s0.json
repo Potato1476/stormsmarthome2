@@ -1,0 +1,45 @@
+{
+ "case": "cloud_degradation_s0",
+ "scenario": "cloud_degradation",
+ "seed": 20260725,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1125-20",
+ "context": "rag",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 34152,
+  "output_tokens": 1513,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.3,
+  "cost_usd": 0.014
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.684,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần liên tục từ nền ~879.77 ms tại t=1005s lên đỉnh ~20,981.57 ms (đạt 20,938.68 ms tại t=4185s và duy trì ở mức ~20,000 ms đến cuối phiên)",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong suốt toàn bộ phiên đo từ t=1005s đến t=5385s",
+   "cloud_capacity dao động ổn định ở mức thấp bình thường quanh ~0.03 - 0.08 trong toàn bộ incident",
+   "cloud_fail_rate giữ mức 0.0 trong suốt toàn bộ incident",
+   "Controller ghi nhận chuyển từ NORMAL sang DEGRADED tại t=1125s do drift flush_latency_ms và lên CRITICAL tại t=3810s khi flush_latency_ms đạt 13,821.06 ms (vượt ngưỡng WARNING 5000ms)"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao liên tục từ mức bình thường ~800ms lên ~20,000ms (timeout), ảnh hưởng đến độ tươi của dữ liệu đẩy lên Cloud nhưng không gây mất mát dữ liệu nhờ cơ chế store-and-forward (queue_depth duy trì ở mức 0 do WAN vẫn truyền tải được dù chậm).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối WAN, băng thông và độ trễ đường truyền giữa gateway biên và cloud",
+   "Kiểm tra cấu hình timeout và các tham số GZIP/flush của gateway biên",
+   "Kiểm tra tải trên các nút mạng trung gian và các quy tắc tc/netem nếu đang chạy môi trường thử nghiệm"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1125-20\n\n## Tóm tắt\nIncident **INC-1125-20** bắt đầu lúc `t = 1125s` và kéo dài đến hết phiên đo (`t = 5385s`, bị đóng cưỡng bức), đạt mức đỉnh `CRITICAL`. Nguyên nhân gốc rễ được xác định là **cloud_degradation** (suy thoái cloud / nghẽn mạng WAN làm trôi độ trễ flush).\n\n## Dòng thời gian\n- **t = 1005s - 1125s**: `flush_latency_ms` bắt đầu tăng từ ~879.77 ms lên 1,044.90 ms. Controller chuyển mode từ `NORMAL` sang `DEGRADED` tại `t = 1125s` do CUSUM phát hiện drift tích luỹ vượt `8.0σ`.\n- **t = 1125s - 3810s**: `flush_latency_ms` tiếp tục tăng dần đều, đạt 13,821.06 ms tại `t = 3810s`. Controller ghi nhận vượt ngưỡng WARNING (>= 5000ms) và leo thang lên `CRITICAL`.\n- **t = 3810s - 5385s**: `flush_latency_ms` đạt đỉnh ~20,981.57 ms (`20,938.68 ms` lúc `t = 4185s` và dao động quanh ngưỡng ~20,000 ms cho đến hết phiên). Incident bị đóng cưỡng bức khi chưa tự hồi phục.\n\n## Nguyên nhân gốc\n**Cloud degradation / suy thoái phía cloud** (hoặc nghẽn mạng WAN kéo dài làm tăng độ trễ flush):\n- `flush_latency_ms` tăng trôi dạt liên tục từ ~880 ms lên ~20,981 ms.\n- `queue_depth` duy trì tuyệt đối ở mức `0.0` trong suốt toàn bộ incident, chứng tỏ WAN vẫn truyền dữ liệu đi được và không bị đứt hẳn (nếu đứt hẳn queue phải tăng tuyến tính ~0.8 batch/s).\n- `cloud_capacity` dao động ổn định ở mức thấp (`~0.03 - 0.08`) và `cloud_fail_rate` bằng `0.0`, cho thấy không có lỗi fail tuple hay quá tải capacity tính toán phía cloud, mà vấn đề nằm ở độ trễ truyền dữ liệu / flush lên cloud tăng cao dần.\n\n## Bằng chứng số liệu\n1. **flush_latency_ms**: Tăng từ `879.77 ms` (t=1005s) lên `1,044.90 ms` (t=1125s, mở incident) và đạt đỉnh `20,981.57 ms` (`20,938.68 ms` tại t=4185s).\n2. **queue_depth**: Giữ nguyên `0.0` xuyên suốt từ t=1005s đến t=5385s.\n3. **cloud_capacity**: Duy trì trong khoảng `0.02 - 0.08`.\n4. **cloud_fail_rate**: Luôn ở mức `0.0`.\n5. **Decisions**: Chuyển `DEGRADED` tại t=1125s (CUSUM drift vượt 8.0σ) và `CRITICAL` tại t=3810s (`flush_latency_ms` = 13,821.06 ms).\n\n## Khuyến nghị\n1. Kiểm tra băng thông, độ trễ WAN và đường truyền mạng giữa gateway biên và dịch vụ cloud.\n2. Kiểm tra cấu hình timeout flush và hiệu năng của các tiến trình nhận dữ liệu phía cloud.\n3. Nếu chạy trong môi trường giả lập (netem), kiểm tra cấu hình giới hạn độ trễ mạng WAN."
+ }
+}

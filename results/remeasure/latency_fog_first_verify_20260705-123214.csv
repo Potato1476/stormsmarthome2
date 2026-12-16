@@ -1,0 +1,10 @@
+metric,value
+mode,fog
+window,ALL
+samples,8238
+mean_ms,34923.1
+p50_ms,32446.0
+p95_ms,58513.0
+p99_ms,68471.0
+max_ms,80772.0
+min_ms,421.0

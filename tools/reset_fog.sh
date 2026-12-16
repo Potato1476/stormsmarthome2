@@ -10,8 +10,8 @@
 # ============================================================================
 set -euo pipefail
 cd "$(dirname "$0")/.."
-CLOUD_IP="${CLOUD_IP:?Cần CLOUD_IP=52.74.153.60}"
-KEY="${KEY:?Cần KEY=~/.ssh/storm.pem}"
+CLOUD_IP="${CLOUD_IP:-52.74.153.60}"
+KEY="${KEY:-$HOME/.ssh/storm.pem}"
 DB_USER="${DB_USER:-user1}"; DB_PASS="${DB_PASS:-Uet123}"; DB_NAME="${DB_NAME:-iotdata_fog}"
 COMPOSE="${COMPOSE:-docker-compose.gateway.yml}"; ENVFILE="${ENVFILE:-.env.gateway}"
 

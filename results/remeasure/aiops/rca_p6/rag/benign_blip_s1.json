@@ -1,0 +1,43 @@
+{
+ "case": "benign_blip_s1",
+ "scenario": "benign_blip",
+ "seed": 20260726,
+ "label": "no_incident",
+ "incident_id": "INC-1215-25",
+ "context": "rag",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 24371,
+  "output_tokens": 1405,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.6,
+  "cost_usd": 0.0108
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.824,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth duy trì ở mức 0.0 xuyên suốt incident (ngoại trừ một điểm nhọn rất nhỏ 20.0 tại t=1200 s, nằm ngay sát ngưỡng cảnh báo WARN >= 30, sau đó lập tức về 0.0)",
+   "flush_latency_ms dao động ổn định quanh mức nền 636.23 ms đến 1024.31 ms (trung bình nền là 789.74 ms), không có hiện tượng tăng vọt lên mức timeout 10000 ms hay trôi dần",
+   "cloud_capacity duy trì cực kỳ ổn định từ 0.03 đến 0.07 (bình thường ~0.05), hoàn toàn cách xa ngưỡng cảnh báo 0.60",
+   "cloud_fail_rate luôn bằng 0.0 fail/s",
+   "CUSUM trigger cảnh báo giả do nhiễu thống kê nhỏ kích hoạt drift tích luỹ vượt 8.0σ tại t=1215 s rồi tự hồi phục về NORMAL tại t=1665 s"
+  ],
+  "impact": "Không có suy giảm hiệu năng thực tế hay gián đoạn dịch vụ hệ thống; đây là một cảnh báo giả (false positive) từ bộ phát hiện CUSUM do dao động nhiễu nhỏ.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại độ nhạy của bộ phát hiện CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả do dao động nhiễu nhỏ quanh mức 0",
+   "Không cần can thiệp hạ tầng hay thay đổi cấu hình các núm phân bố vì các chỉ số vận hành hoàn toàn bình thường"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1215-25\n\n## 1. Tóm tắt\nIncident **INC-1215-25** được ghi nhận bắt đầu từ thời điểm $t = 1215\\text{ s}$ và kết thúc hồi phục tại $t = 1665\\text{ s}$ với đỉnh mode là `DEGRADED`. Tuy nhiên, sau khi phân tích chi tiết toàn bộ các tín hiệu vận hành, hệ thống **không có bất kỳ sự cố thực tế nào** xảy ra. Đây là một trường hợp cảnh báo giả (false positive) do bộ phát hiện CUSUM trên tín hiệu `queue_depth` nhạy cảm với dao động nhiễu nhỏ.\n\n## 2. Dòng thời gian\n- **$t = 1200\\text{ s}$**: `queue_depth` ghi nhận một điểm nhọn nhỏ đạt giá trị `20.0` (dưới ngưỡng cảnh báo WARN $\\ge 30$).\n- **$t = 1215\\text{ s}$**: Bộ phát hiện CUSUM kích hoạt cảnh báo `WARNING` do \"drift tích luỹ vượt 8.0σ\" trên `queue_depth`, khiến controller chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t = 1215\\text{ s} \\to 1650\\text{ s}$**: Các chỉ số vận hành tiếp tục duy trì ở trạng thái bình thường, không có dấu hiệu nghẽn mạng hay suy thoái cloud.\n- **$t = 1665\\text{ s}$**: Controller ghi nhận không còn điều kiện bất thường và tự động hạ thang trạng thái về `NORMAL`, kết thúc incident (kéo dài tổng cộng 450 giây).\n\n## 3. Nguyên nhân gốc\n- **`no_incident`**: Không có sự cố hạ tầng, WAN, hay Cloud. Cảnh báo được kích hoạt hoàn toàn do nhiễu thống kê kích hoạt nhầm bộ CUSUM của tín hiệu `queue_depth`.\n\n## 4. Bằng chứng\n- **Queue Depth**: Giá trị `queue_depth` duy trì tuyệt đối ở mức `0.0` trong toàn bộ khoảng thời gian sự cố (ngoại trừ một điểm nhọn đơn lẻ `20.0` tại $t = 1200\\text{ s}$, thấp hơn mức cảnh báo WARN $\\ge 30$).\n- **Flush Latency**: `flush_latency_ms` dao động bình thường trong khoảng từ `636.23 ms` đến `1024.31 ms`, quanh mức baseline trung bình là `789.74 ms` (hoàn toàn không có hiện tượng timeout 10.000 ms hay tăng trôi).\n- **Cloud Capacity**: `cloud_capacity` dao động ổn định trong khoảng `0.03 – 0.07` (bình thường là `~0.05`), cách rất xa ngưỡng cảnh báo `0.60`.\n- **Cloud Fail Rate**: `cloud_fail_rate` giữ nguyên mức `0.0 fail/s` xuyên suốt.\n- **Nhật ký quyết định**: Controller chuyển mode dựa trên duy nhất một phiếu CUSUM `z = -0.33` với chi tiết drift tích luỹ vượt 8.0σ.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh độ nhạy hoặc ngưỡng tích luỹ của bộ phát hiện CUSUM đối với tín hiệu `queue_depth` để hạn chế các cảnh báo giả do dao động nhỏ quanh mức 0.\n2. Không cần thực hiện bất kỳ hành động can thiệp phần cứng, mạng hay cấu hình nào đối với hệ thống Fog-Cloud."
+ }
+}

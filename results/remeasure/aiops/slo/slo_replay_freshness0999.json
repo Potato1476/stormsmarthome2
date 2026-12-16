@@ -1,0 +1,216 @@
+{
+ "freshness_objective": 0.999,
+ "results": [
+  {
+   "scenario": "healthy",
+   "rule": "GatewayDown",
+   "kind": "legacy",
+   "for_sec": 30,
+   "evaluable": false,
+   "episodes": null,
+   "first_fire_s": null,
+   "ttd_s": null,
+   "series": null
+  },
+  {
+   "scenario": "healthy",
+   "rule": "OfflineQueueGrowing",
+   "kind": "legacy",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "healthy",
+   "rule": "CloudTupleFailures",
+   "kind": "legacy",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "healthy",
+   "rule": "CloudExporterDown",
+   "kind": "legacy",
+   "for_sec": 60,
+   "evaluable": false,
+   "episodes": null,
+   "first_fire_s": null,
+   "ttd_s": null,
+   "series": null
+  },
+  {
+   "scenario": "healthy",
+   "rule": "SLOFastBurn",
+   "kind": "slo",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "healthy",
+   "rule": "SLOSlowBurn",
+   "kind": "slo",
+   "for_sec": 900,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "wan_outage",
+   "rule": "GatewayDown",
+   "kind": "legacy",
+   "for_sec": 30,
+   "evaluable": false,
+   "episodes": null,
+   "first_fire_s": null,
+   "ttd_s": null,
+   "series": null
+  },
+  {
+   "scenario": "wan_outage",
+   "rule": "OfflineQueueGrowing",
+   "kind": "legacy",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 8,
+   "series": [
+    "gw-01",
+    "gw-02",
+    "gw-03",
+    "gw-04",
+    "gw-05",
+    "gw-06",
+    "gw-07",
+    "gw-08"
+   ],
+   "first_fire_s": 1110,
+   "ttd_s": 210
+  },
+  {
+   "scenario": "wan_outage",
+   "rule": "CloudTupleFailures",
+   "kind": "legacy",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "wan_outage",
+   "rule": "CloudExporterDown",
+   "kind": "legacy",
+   "for_sec": 60,
+   "evaluable": false,
+   "episodes": null,
+   "first_fire_s": null,
+   "ttd_s": null,
+   "series": null
+  },
+  {
+   "scenario": "wan_outage",
+   "rule": "SLOFastBurn",
+   "kind": "slo",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 1,
+   "series": [
+    "freshness"
+   ],
+   "first_fire_s": 1080,
+   "ttd_s": 180
+  },
+  {
+   "scenario": "wan_outage",
+   "rule": "SLOSlowBurn",
+   "kind": "slo",
+   "for_sec": 900,
+   "evaluable": true,
+   "episodes": 1,
+   "series": [
+    "freshness"
+   ],
+   "first_fire_s": 1935,
+   "ttd_s": 1035
+  },
+  {
+   "scenario": "cloud_degraded",
+   "rule": "GatewayDown",
+   "kind": "legacy",
+   "for_sec": 30,
+   "evaluable": false,
+   "episodes": null,
+   "first_fire_s": null,
+   "ttd_s": null,
+   "series": null
+  },
+  {
+   "scenario": "cloud_degraded",
+   "rule": "OfflineQueueGrowing",
+   "kind": "legacy",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "cloud_degraded",
+   "rule": "CloudTupleFailures",
+   "kind": "legacy",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "cloud_degraded",
+   "rule": "CloudExporterDown",
+   "kind": "legacy",
+   "for_sec": 60,
+   "evaluable": false,
+   "episodes": null,
+   "first_fire_s": null,
+   "ttd_s": null,
+   "series": null
+  },
+  {
+   "scenario": "cloud_degraded",
+   "rule": "SLOFastBurn",
+   "kind": "slo",
+   "for_sec": 120,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  },
+  {
+   "scenario": "cloud_degraded",
+   "rule": "SLOSlowBurn",
+   "kind": "slo",
+   "for_sec": 900,
+   "evaluable": true,
+   "episodes": 0,
+   "series": [],
+   "first_fire_s": null,
+   "ttd_s": null
+  }
+ ]
+}

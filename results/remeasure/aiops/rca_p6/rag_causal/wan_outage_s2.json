@@ -1,0 +1,44 @@
+{
+ "case": "wan_outage_s2",
+ "scenario": "wan_outage",
+ "seed": 20260727,
+ "label": "wan_outage",
+ "incident_id": "INC-915-16",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20574,
+  "output_tokens": 1421,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.75,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch tại t=870s lên đỉnh 1440.0 batch tại t=2670s (tốc độ tích lũy ~0.8 batch/s)",
+   "flush_latency_ms nhảy vọt từ mức nền ~600-900 ms lên ~9500-10751 ms (đạt đỉnh 10931.32 ms, duy trì ổn định ở mức publish timeout ~10s) suốt thời gian diễn ra sự cố",
+   "Cả hai tín hiệu queue_depth và flush_latency_ms cùng khởi phát đồng thời tại t=900s",
+   "Hệ thống tự động hồi phục và xả queue về 0.0 batch, flush_latency_ms trở về mức nền ~750-870 ms từ t=2700s trở đi"
+  ],
+  "impact": "Hàng đợi Store-and-Forward tích lũy đến 1440 batch dữ liệu tổng hợp từ các gateway biên do không thể gửi lên cloud, flush latency kẹt ở mức timeout ~10s. Hệ thống tự động phục hồi hoàn toàn mà không mất dữ liệu (0% mất mát).",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN, đường truyền mạng giữa các gateway biên và cloud",
+   "Kiểm tra rule traffic shaping / netem hoặc thiết bị mạng trung gian tại thời điểm t=900s đến t=2700s",
+   "Giám sát chặt chẽ các núm phân bố và log của MQTT broker / WAN connector"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-915-16\n\n## Tóm tắt\nIncident **INC-915-16** ghi nhận sự cố **wan_outage** (Đứt kết nối WAN hoàn toàn) diễn ra từ thời điểm $t = 900\\text{s}$ đến $t = 2700\\text{s}$ (tổng thời gian ~30 phút). Hàng đợi Store-and-Forward đã kích hoạt thành công, gom toàn bộ dữ liệu biên và xả sạch hoàn toàn về 0 khi đường truyền hồi phục, đảm bảo không mất mát dữ liệu (0% mất dữ liệu).\n\n## Dòng thời gian\n- **$t = 810\\text{s} - 870\\text{s}$**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms` dao động ở mức nền ~599–912 ms).\n- **$t = 900\\text{s}$**: `queue_depth` bắt đầu tăng và `flush_latency_ms` nhảy vọt lên `9621.94 ms`.\n- **$t = 915\\text{s}$**: Controller phát hiện bất thường, chuyển mode từ `NORMAL` sang `CRITICAL` (với `queue_depth = 24.0` batch và `flush_latency_ms = 10101.63 ms`).\n- **$t = 900\\text{s} - 2670\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh `1440.0` batch tại $t = 2670\\text{s}$. Trong khi đó, `flush_latency_ms` duy trì liên tục ở mức publish timeout (~9500–10751 ms).\n- **$t = 2700\\text{s}$**: WAN hồi phục, hàng đợi bắt đầu xả nhanh (~10.5 batch/s), `flush_latency_ms` trở về mức bình thường (~774.86 ms).\n- **$t = 3030\\text{s}$**: Controller hạ thang trạng thái hoàn toàn về `NORMAL`, incident được đóng.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt kết nối WAN hoàn toàn): Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính đều đặn đúng chuẩn ~0.8 batch/s (đạt đỉnh 1440 batch sau 30 phút) kết hợp với `flush_latency_ms` kẹt cứng ở mức timeout ~10 giây (`10931.32 ms`).\n\n## Bằng chứng\n1. `queue_depth`: Tăng từ `0.0` batch ($t=870\\text{s}$) lên `1440.0` batch ($t=2670\\text{s}$) với tốc độ tuyến tính ~0.8 batch/s, sau đó xả về `0.0` batch tại $t=2820\\text{s}$.\n2. `flush_latency_ms`: Tăng vọt từ mức nền (~599–912 ms) lên mức timeout ~10s (đạt đỉnh `10931.32 ms`) và giữ nguyên suốt thời gian đứt WAN trước khi trở về mức nền ~754 ms lúc $t=2700\\text{s}$.\n3. Khởi phát đồng thời: Cả hai tín hiệu cùng bắt đầu lệch khỏi nền tại $t = 900\\text{s}$.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến và đường truyền kết nối giữa các gateway biên (fog) và Cloud trong khoảng thời gian sự cố.\n2. Kiểm tra log của MQTT broker / WAN connector để xác định nguyên nhân mất kết nối vật lý hoặc cấu hình firewall/routing.\n3. Duy trì giám sát cơ chế Store-and-Forward hiện tại vì đã hoạt động cực kỳ hiệu quả, giữ nguyên 0% mất dữ liệu trong suốt sự cố."
+ }
+}

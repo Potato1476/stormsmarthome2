@@ -19,8 +19,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODE="${MODE:?Cần MODE=mono hoặc MODE=fog}"
-SSH_TARGET="${SSH_TARGET:?Cần SSH_TARGET=ec2-user@<ip>}"
-KEY="${KEY:?Cần KEY=đường-dẫn-.pem}"
+SSH_TARGET="${SSH_TARGET:-ec2-user@52.74.153.60}"
+KEY="${KEY:-$HOME/.ssh/storm.pem}"
 OUT_DIR="${OUT_DIR:-results}"
 WINDOW="${WINDOW:-}"
 mkdir -p "$OUT_DIR"
@@ -60,7 +60,7 @@ RAW=$(ssh -i "$KEY" -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 "$S
     echo "[latency] LỖI: không query được DB. Kiểm tra SSH/KEY/creds/container."; exit 1; }
 
 # Viết Python script ra file tạm để tránh stdin conflict giữa pipe và heredoc
-_PY=$(mktemp /tmp/lat_report.XXXXX.py)
+_PY=$(mktemp results/lat_report.XXXXXX)
 cat > "$_PY" <<'PY'
 import sys
 mode,label,window,out = sys.argv[1:5]

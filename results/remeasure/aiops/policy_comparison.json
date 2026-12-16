@@ -68,20 +68,20 @@
    "deferred_batches": 0
   },
   "reactive": {
-   "detect_t": 1140,
-   "crit_t": 3870,
+   "detect_t": 1170,
+   "crit_t": 3885,
+   "backlog_at_crit": 0.0,
+   "escalations": 1,
+   "wan_attempts_in_fault": 1488,
+   "fine_staleness_max": 4200,
+   "deferred_batches": 1248
+  },
+  "proactive": {
+   "detect_t": 1170,
+   "crit_t": 3810,
    "backlog_at_crit": 0.0,
    "escalations": 1,
    "wan_attempts_in_fault": 1464,
-   "fine_staleness_max": 4260,
-   "deferred_batches": 1272
-  },
-  "proactive": {
-   "detect_t": 1140,
-   "crit_t": 3765,
-   "backlog_at_crit": 0.0,
-   "escalations": 1,
-   "wan_attempts_in_fault": 1416,
    "fine_staleness_max": 4140,
    "deferred_batches": 1224
   }

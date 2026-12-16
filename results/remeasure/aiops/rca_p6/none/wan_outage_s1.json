@@ -1,0 +1,43 @@
+{
+ "case": "wan_outage_s1",
+ "scenario": "wan_outage",
+ "seed": 20260726,
+ "label": "wan_outage",
+ "incident_id": "INC-915-2",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14836,
+  "output_tokens": 1491,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0.0 batch ở t_rel=855 lên đỉnh 1440.0 batch lúc t_rel=2655 (tốc độ tích lũy ~0.8 batch/s)",
+   "flush_latency_ms nhảy vọt từ ~900 ms lên ngưỡng publish timeout ~10000 ms (đạt đỉnh 10722.91 ms tại t_rel=2610) ngay khi sự cố bắt đầu và duy trì suốt thời gian outage",
+   "Hệ thống store-and-forward hoạt động đúng thiết kế: khi WAN phục hồi ở khoảng t_rel=2700, hàng đợi giảm nhanh về 0.0 batch tại t_rel=2835 và flush_latency_ms trở lại mức nền bình thường ~730-940 ms"
+  ],
+  "impact": "Sự cố cắt đứt kết nối WAN hoàn toàn kéo dài từ t_rel=900 đến t_rel=2700 (~30 phút). Toàn bộ dữ liệu tổng hợp tại 8 gateway biên được lưu trữ an toàn vào hàng đợi đĩa (store-and-forward) với đỉnh điểm 1440.0 batch, không bị mất mát dữ liệu, và được xả thành công về cloud khi kết nối phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa các gateway biên và cloud",
+   "Kiểm tra log mạng và rule tường lửa (firewall/security group) trong khoảng thời gian t_rel=900 đến t_rel=2700",
+   "Xác nhận cơ chế tự động xả hàng đợi (drain) hoạt động tốt và theo dõi dung lượng đĩa lưu trữ batch biên trong các sự cố WAN tương tự"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-915-2\n\n### 1. Tóm tắt\nIncident **INC-915-2** ghi nhận sự cố gián đoạn kết nối WAN hoàn toàn (WAN outage) kéo dài khoảng 30 phút (từ $t_{rel}=900$ đến $t_{rel}=2700$). Trong suốt thời gian này, các gateway biên không thể gửi dữ liệu lên cloud, dẫn đến việc kích hoạt cơ chế *store-and-forward* (lưu và chuyển tiếp). Hệ thống đã xử lý sự cố hoàn hảo theo thiết kế: toàn bộ dữ liệu được giữ lại an toàn ở đĩa cục bộ mà không thất thoát, và được tự động xả sạch khi mạng hồi phục.\n\n### 2. Dòng thời gian sự cố\n- **$t_{rel} = 810 - 855$**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` ở mức nền ~897.66 - 921.08 ms.\n- **$t_{rel} = 900 - 915$**: Sự cố bắt đầu xảy ra. `flush_latency_ms` nhảy vọt lên 9150.01 ms (đạt ngưỡng timeout ~10 s), `queue_depth` ghi nhận 12.0 batch. Controller phát hiện và chuyển mode lên **CRITICAL** tại $t_{rel} = 915$.\n- **$t_{rel} = 945 - 2655$**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ 48.0 batch lên đỉnh **1440.0 batch** vào lúc $t_{rel} = 2655$ (tốc độ tích lũy ~0.8 batch/s). `flush_latency_ms` duy trì ổn định ở mức timeout khoảng 9400 - 10722.91 ms (đỉnh 10722.91 ms tại $t_{rel} = 2610$).\n- **$t_{rel} = 2700$**: WAN phục hồi. `queue_depth` bắt đầu giảm mạnh từ 1282.5 batch xuống 0.0 batch vào $t_{rel} = 2835$. `flush_latency_ms` trở về mức bình thường (~730 - 940 ms).\n- **$t_{rel} = 3030$**: Controller hạ thang trạng thái từ **DEGRADED** về **NORMAL**, đóng hoàn toàn incident.\n\n### 3. Nguyên nhân gốc\n- **wan_outage**: Mất kết nối mạng diện rộng (WAN) hoàn toàn giữa các fog gateway và cloud. Bằng chứng rõ ràng qua việc độ trễ flush kẹt cứng ở mức timeout (~10,000 ms) kết hợp với hàng đợi `queue_depth` tăng tuyến tính đúng chuẩn ~0.8 batch/s trong suốt sự cố.\n\n### 4. Bằng chứng định lượng\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **1440.0 batch** ($t_{rel} = 2655$).\n- `flush_latency_ms` tăng vọt từ mức nền ~853 ms lên đỉnh **10722.91 ms** ($t_{rel} = 2610$).\n- Tốc độ tích lũy hàng đợi chuẩn xác: ~0.8 batch/s (đúng mô tả lý thuyết cho trường hợp WAN đứt hẳn).\n- Không có dữ liệu bị mất; hệ thống xả toàn bộ 1440 batch thành công sau khi kết nối phục hồi.\n\n### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra hạ tầng đường truyền WAN, thiết bị định tuyến (router) và nhà cung cấp dịch vụ mạng tại thời điểm sự cố.\n2. Kiểm tra log hệ thống mạng và tường lửa (firewall) xem có hiện tượng rớt gói tin hoặc chặn cổng MQTT/TCP hay không.\n3. Giữ nguyên cấu hình store-and-forward hiện tại vì cơ chế này đã bảo vệ toàn vẹn dữ liệu trong suốt 30 phút mất kết nối."
+ }
+}

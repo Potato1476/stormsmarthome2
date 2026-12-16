@@ -62,7 +62,7 @@ sleep "$WARMUP"
 
 echo "[observe] Chạy bài test cắt cloud ${OUTAGE_SEC}s..."
 T_TEST_START_MS=$(($(date +%s)*1000))
-CLOUD_IP="$CLOUD_IP" KEY="$KEY" OUTAGE_SEC="$OUTAGE_SEC" ./tools/kb2_offline_recovery.sh || true
+WARMUP_SEC=0 CLOUD_IP="$CLOUD_IP" KEY="$KEY" OUTAGE_SEC="$OUTAGE_SEC" ./tools/kb2_offline_recovery.sh || true
 T_END_MS=$(($(date +%s)*1000))
 
 LATEST=$(ls -t "$OUT_DIR"/kb2_offline_*.md 2>/dev/null | head -1 || true)

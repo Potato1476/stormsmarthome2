@@ -1,0 +1,44 @@
+{
+ "case": "wan_degradation_s1",
+ "scenario": "wan_degradation",
+ "seed": 20260726,
+ "label": "wan_degradation",
+ "incident_id": "INC-915-5",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 15709,
+  "output_tokens": 1439,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0083
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-915-5 bắt đầu từ t_rel = 915s và kết thúc hồi phục tại t_rel = 2925s.",
+   "Queue depth tăng đều đặn từ 0 batch lên đỉnh 446.25 batch tại t_rel = 2670s (tốc độ tăng trung bình ~0.16 batch/s), sau đó xả sạch về 0.0 batch tại t_rel = 2730s.",
+   "Flush latency tăng lên và dao động trong khoảng 1500 ms đến 3481.3 ms (đỉnh đạt 3481.33 ms tại peak), cao hơn đáng kể so với mức nền ~839.9 ms nhưng chưa bao giờ chạm ngưỡng timeout 10000 ms.",
+   "Controller ghi nhận chuyển mode DEGRADED lúc t_rel = 915s và leo thang lên CRITICAL lúc t_rel = 1980s khi queue depth vượt ngưỡng cảnh báo, sau đó hạ thang và phục hồi về NORMAL lúc t_rel = 2925s."
+  ],
+  "impact": "Hàng đợi store-and-forward tăng cao (đỉnh 446.25 batch) do tốc độ flush lên cloud bị chậm lại (latency dao động 1.5s - 3.5s), nhưng không bị mất dữ liệu và hệ thống đã tự động xả hàng đợi, hồi phục hoàn toàn về NORMAL sau khi sự cố kết thúc.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối mạng WAN và băng thông giữa các gateway biên và cloud.",
+   "Kiểm tra tải và hiệu năng xử lý của các dịch vụ cloud/bolt merge.",
+   "Theo dõi các núm phân bố (như tăng số lần flush hoặc tinh chỉnh GZIP) nếu hiện tượng suy thoái mạng lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-915-5\n\n## Tóm tắt\nIncident **INC-915-5** xảy ra từ thời điểm tương đối $t = 915\\text{ s}$ đến $t = 2925\\text{ s}$. Hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` rồi lên `CRITICAL` do hàng đợi (`queue_depth`) tích lũy cao trong khi độ trễ flush (`flush_latency_ms`) tăng cao bất thường nhưng vẫn duy trì kết nối (không đứt hẳn). Sau khi sự cố qua đi, hàng đợi đã được xả sạch và hệ thống tự động hồi phục hoàn toàn về `NORMAL`.\n\n## Dòng thời gian\n- **$t = 915\\text{ s}$**: Controller phát hiện bất thường (`queue_depth` = 7.5 batch, `flush_latency_ms` = 2916.39 ms), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t = 915\\text{ s} \\to 1980\\text{ s}$**: Hàng đợi tăng tuyến tính liên tục từ 0 lên 273.75 batch; `flush_latency_ms` dao động trong khoảng 1500 ms – 3481 ms.\n- **$t = 1980\\text{ s}$**: `queue_depth` đạt 273.75 batch (vượt ngưỡng), Controller leo thang lên trạng thái `CRITICAL`.\n- **$t = 2670\\text{ s}$**: Hàng đợi đạt đỉnh ở mức 446.25 batch, sau đó quá trình xả hàng đợi diễn ra nhanh chóng.\n- **$t = 2730\\text{ s}$**: `queue_depth` giảm đột ngột về 0.0 batch.\n- **$t = 2925\\text{ s}$**: Controller hạ thang và xác nhận hệ thống hồi phục hoàn toàn về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n- **WAN Degradation (WAN suy thoái)**: Kết nối mạng giữa gateway biên và cloud bị suy giảm hiệu năng (chứ không đứt hoàn toàn). Bằng chứng là `flush_latency_ms` tăng cao dao động quanh 1.5s – 3.5s (so với nền ~840 ms) nhưng chưa chạm mức timeout 10000 ms của WAN outage, đồng thời hàng đợi `queue_depth` tăng tích lũy chậm do tốc độ gửi chậm hơn tốc độ sinh dữ liệu, và cuối cùng hệ thống đã tự xả queue thành công khi đường truyền ổn định trở lại.\n\n## Bằng chứng số liệu\n- **Queue Depth**: Tăng từ nền gần 0 lên đỉnh **446.25 batch** (tại $t = 2670\\text{ s}$) trước khi xả sạch về **0.0 batch** (tại $t = 2730\\text{ s}$).\n- **Flush Latency**: Dao động trong khoảng **1500 ms – 3481.33 ms** trong suốt thời gian sự cố, cao hơn rõ rệt so với mức baseline mean **839.92 ms**.\n- **Controller Decisions**: Ghi nhận chuyển mode `DEGRADED` tại $t = 915\\text{ s}$, `CRITICAL` tại $t = 1980\\text{ s}$, và hồi phục về `NORMAL` tại $t = 2925\\text{ s}$.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN/mạng giữa các gateway biên (fog) và cloud.\n2. Kiểm tra tải tài nguyên của hạ tầng cloud (EC2/Bolt merge) trong khoảng thời gian diễn ra incident.\n3. Cân nhắc điều chỉnh núm phân bố (ví dụ: tăng tần suất flush hoặc tối ưu nén GZIP) nếu hiện tượng suy thoái mạng WAN tiếp diễn."
+ }
+}

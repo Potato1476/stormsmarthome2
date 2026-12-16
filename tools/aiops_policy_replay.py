@@ -27,6 +27,7 @@ import json
 import os
 import random
 import sys
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "fog-monitoring", "aiops"))
@@ -63,7 +64,7 @@ SCENARIOS = {
 
 def gen_trace(name):
     desc, total, fault, wan_dead = SCENARIOS[name]
-    rng = random.Random(SEED + hash(name) % 1000)
+    rng = random.Random(SEED + zlib.crc32(name.encode()) % 1000)
     trace, queue = [], 0.0
     for i in range(total // POLL):
         t = i * POLL

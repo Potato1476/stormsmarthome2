@@ -1,0 +1,44 @@
+{
+ "case": "wan_degradation_s2",
+ "scenario": "wan_degradation",
+ "seed": 20260727,
+ "label": "wan_degradation",
+ "incident_id": "INC-915-6",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 20148,
+  "output_tokens": 2535,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.0,
+  "cost_usd": 0.0124
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.917,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ t=900s (3.75 batch) với tốc độ ~0.25 batch/s (đạt đỉnh 446.25 batch tại t=2670s), không phải mức timeout 10000ms của WAN đứt hẳn.",
+   "flush_latency_ms dao động trong khoảng 1500ms đến 3420.4ms (cao hơn mức nền ~800.8ms nhưng không đạt ngưỡng timeout), phù hợp với mô tả WAN suy thoái (còn truyền được nhưng kém).",
+   "Tại t=2700s, queue_depth giảm mạnh về 0.0 batch và flush_latency_ms hồi phục về mức nền ~774.8ms, xác nhận sự cố kết nối đã được giải quyết."
+  ],
+  "impact": "Hàng đợi Store-and-Forward tăng đến 446.25 batch do kết nối WAN bị suy thoái, gây độ trễ flush cao (lên đến 3420.4 ms) nhưng vẫn duy trì được luồng dữ liệu mà không làm mất mát dữ liệu (0% mất mát).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền mạng WAN (băng thông, độ suy hao tín hiệu, packet loss giữa gateway và cloud).",
+   "Kiểm tra thiết bị định tuyến và cấu hình QoS trên tuyến WAN biên.",
+   "Theo dõi các núm phân bố (flush multiplier, GZIP) nếu cần tối ưu hóa lưu lượng trong điều kiện băng thông hạn chế.",
+   "Kiểm tra log hệ thống cloud EC2 để loại trừ khả năng suy thoái tài nguyên phụ trợ."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-915-6\n\n## Tóm tắt\nIncident INC-915-6 xảy ra trong khoảng thời gian từ $t=915\\text{s}$ đến $t=2925\\text{s}$. Hệ thống ghi nhận trạng thái suy thoái (DEGRADED) rồi chuyển lên CRITICAL do hàng đợi store-and-forward tăng cao kết hợp độ trễ flush tăng bất thường. Nguyên nhân gốc được xác định là **wan_degradation** (WAN suy thoái).\n\n## Dòng thời gian\n- **$t = 900\\text{s} - 915\\text{s}$**: Hệ thống phát hiện bất thường (`queue_depth` = 7.5 batch, `flush_latency_ms` $\\approx$ 2208.1 ms). Controller chuyển mode từ NORMAL sang DEGRADED.\n- **$t = 915\\text{s} - 1980\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn (đạt 273.75 batch tại $t=1980\\text{s}$). `flush_latency_ms` dao động trong khoảng 1500 ms – 3420 ms.\n- **$t = 1980\\text{s}$**: `queue_depth` vượt ngưỡng cảnh báo ($\\ge 30$ batch), controller leo thang lên mode CRITICAL.\n- **$t = 2670\\text{s}$**: `queue_depth` đạt đỉnh 446.25 batch.\n- **$t = 2700\\text{s} - 2925\\text{s}$**: Đường truyền hồi phục, hàng đợi được xả nhanh về 0.0 batch, `flush_latency_ms` trở lại mức nền ($\\approx 774.8\\text{ ms}$). Controller hạ thang dần về NORMAL tại $t=2925\\text{s}$.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- `queue_depth` tăng đều đặn nhưng không tăng tốc đột ngột như kịch bản đứt WAN hoàn toàn (timeout 10.000 ms).\n- `flush_latency_ms` tăng cao bất thường (dao động từ 1.500 ms đến 3.420 ms so với mức nền 800.8 ms) nhưng vẫn truyền dữ liệu được qua WAN, khớp hoàn toàn với định nghĩa WAN suy thoái.\n\n## Bằng chứng\n- `queue_depth`: Tăng từ 0.0 batch lên đỉnh 446.25 batch tại $t=2670\\text{s}$ trước khi xả sạch về 0.0 batch tại $t=2730\\text{s}$.\n- `flush_latency_ms`: Dao động liên tục ở mức cao (đỉnh 3420.4 ms) và giảm về mức nền ~800 ms sau khi sự cố kết thúc.\n- Quyết định controller: Chuyển DEGRADED tại $t=915\\text{s}$ và CRITICAL tại $t=1980\\text{s}$ do vượt ngưỡng guard/z-score.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, tỷ lệ rớt gói tin (packet loss) hoặc giới hạn băng thông giữa các gateway biên và cloud.\n2. Kiểm tra phần cứng router/gateway biên và cấu hình QoS.\n3. Cân nhắc tinh chỉnh các tham số nén GZIP hoặc nhân hệ số flush nếu hiện tượng suy thoái WAN lặp lại."
+ }
+}

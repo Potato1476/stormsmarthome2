@@ -1,0 +1,59 @@
+{
+ "off": 1794031125,
+ "on": 1794031849,
+ "baseline_median_rows_per_min": 1956,
+ "minutes_checked": 3,
+ "minutes_during_outage": 0,
+ "minutes_below_90pct": 0,
+ "minutes_missing": [
+  "05:59",
+  "06:00",
+  "06:01",
+  "06:02",
+  "06:03",
+  "06:04",
+  "06:05",
+  "06:06",
+  "06:07",
+  "06:08",
+  "06:09",
+  "06:10",
+  "06:11",
+  "06:12",
+  "06:13"
+ ],
+ "minutes_missing_during_outage": [
+  "05:59",
+  "06:00",
+  "06:01",
+  "06:02",
+  "06:03",
+  "06:04",
+  "06:05",
+  "06:06",
+  "06:07",
+  "06:08",
+  "06:09",
+  "06:10"
+ ],
+ "table": [
+  {
+   "minute_utc": "05:55",
+   "phase": "trước",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "05:56",
+   "phase": "trước",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "05:57",
+   "phase": "trước",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  }
+ ]
+}

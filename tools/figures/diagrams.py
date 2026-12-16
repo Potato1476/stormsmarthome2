@@ -342,16 +342,16 @@ def bolt_mapping():
 
 def mapek():
     fig, ax = canvas(5.0, 2.35)
-    group(ax, 0.08, 1.2, 4.84, 1.07, "fog-controller (ngoài đường đi của dữ liệu)", ec=BLUE, fc=F_BLUE)
+    group(ax, 0.08, 1.2, 4.84, 1.07, "fog-controller: nằm ngoài luồng dữ liệu (data path)", ec=BLUE, fc=F_BLUE)
     m = box(ax, 0.16, 1.3, 1.42, 0.62, "Monitor", ["truy vấn Prometheus 15 s", "(lỗi, mức sử dụng bolt)"], fs=FS_S - 1.0)
-    ap = box(ax, 1.79, 1.3, 1.42, 0.62, "Analyze + Plan", ["máy trạng thái có trễ:", "nâng 2 nhịp, hạ 8 nhịp"], fs=FS_S - 1.0)
+    ap = box(ax, 1.79, 1.3, 1.42, 0.62, "Analyze + Plan", ["máy trạng thái có trễ:", "nâng mức sau 2 chu kỳ,", "hạ mức sau 8 chu kỳ"], fs=FS_S - 1.0)
     e = box(ax, 3.42, 1.3, 1.42, 0.62, "Execute", ["phát chế độ (retained)", "lên chủ đề fog-control"], fs=FS_S - 1.0)
     cl = box(ax, 0.16, 0.12, 1.42, 0.62, "Đám mây", ["Storm, MySQL;", "trạng thái tải"], fc=F_ORANGE, ec=FOG1)
-    gw = box(ax, 3.42, 0.12, 1.42, 0.62, "Gateway", ["Spout_trigger: nhịp gửi lô", "60 → 120 → 240 s"], fc=F_GREEN, ec=FOG8, fs=FS_S - 0.8)
+    gw = box(ax, 3.42, 0.12, 1.42, 0.62, "Gateway", ["Spout_trigger: chu kỳ gửi lô", "60 → 120 → 240 s"], fc=F_GREEN, ec=FOG8, fs=FS_S - 0.8)
     arrow(ax, m.right(), ap.left())
     arrow(ax, ap.right(), e.left())
     arrow(ax, e.bottom(), gw.top(), "NORMAL, DEGRADED,\nCRITICAL", loff=(-0.62, 0))
-    arrow(ax, gw.left(), cl.right(), "lô dữ liệu theo nhịp mới", loff=(0, 0.1))
+    arrow(ax, gw.left(), cl.right(), "lô theo chu kỳ mới", loff=(0, 0.1))
     arrow(ax, cl.top(), m.bottom(), "tín hiệu\ntrạng thái tải", loff=(0.38, 0))
     save(fig, "mapek")
 
@@ -363,11 +363,11 @@ def aiops():
     xs = [0.2, 1.67, 3.14, 4.61]
     mon = box(ax, xs[0], 2.47, w, 0.62, "Monitor", ["độ sâu hàng đợi,", "độ trễ gửi lô"])
     an = box(ax, xs[1], 2.47, w, 0.62, "Analyze", ["ngưỡng cố định, z-EWMA,", "CUSUM, dự báo Holt"])
-    pl = box(ax, xs[2], 2.47, w, 0.62, "Plan + Execute", ["trạng thái có trễ 2/8 nhịp;", "chế độ và 4 tham số"], fc=F_ORANGE, fs=FS_S - 0.8)
+    pl = box(ax, xs[2], 2.47, w, 0.62, "Plan + Execute", ["trạng thái có trễ 2/8 chu kỳ;", "chế độ và 4 tham số"], fc=F_ORANGE, fs=FS_S - 1.2)
     kn = box(ax, xs[3], 2.47, w, 0.62, "Knowledge", ["đường cơ sở, quyết định,", "sự cố (JSONL)"], fs=FS_S - 0.6)
     for a, b in ((mon, an), (an, pl), (pl, kn)):
         arrow(ax, a.right(), b.left())
-    gw = box(ax, 0.2, 1.22, 1.66, 0.62, "Gateway", ["giãn nhịp gửi lô ×1, ×2, ×4;", "mức GZIP, cửa sổ, drain"], fc=F_GREEN, ec=FOG8, fs=FS_S - 0.6)
+    gw = box(ax, 0.2, 1.22, 1.66, 0.62, "Gateway", ["giãn chu kỳ gửi lô ×1, ×2, ×4;", "mức GZIP, cửa sổ, drain"], fc=F_GREEN, ec=FOG8, fs=FS_S - 0.6)
     slo = box(ax, 2.35, 1.22, 1.6, 0.62, "Prometheus: SLO", ["freshness 99 %, delivery 99,9 %;", "burn-rate đa cửa sổ"])
     otel = box(ax, 0.2, 0.15, 1.66, 0.62, "OpenTelemetry", ["vết biên → đám mây → DB,", "lưu tại Jaeger"], fc=F_PURPLE)
     slack = box(ax, 2.35, 0.21, 1.45, 0.5, "Slack", "một thông báo mỗi sự cố", fc=F_GRAY)

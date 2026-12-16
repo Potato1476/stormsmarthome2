@@ -1,0 +1,44 @@
+{
+ "case": "wan_degradation_s1",
+ "scenario": "wan_degradation",
+ "seed": 20260726,
+ "label": "wan_degradation",
+ "incident_id": "INC-915-18",
+ "context": "rag",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18245,
+  "output_tokens": 1498,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident bắt đầu ở t_rel = 915 và kết thúc ở t_rel = 2925 (kéo dài 2010 giây).",
+   "Queue depth tăng đều đặn từ 0 batch lên đỉnh 446.25 batch (tại t_rel = 2670) với tốc độ ~0.16 batch/s trước khi xả hàng loạt về 0 batch tại t_rel = 2730.",
+   "Flush latency dao động trong khoảng 1,5 s đến 3,48 s (cao hơn mức nền bình thường ~839.9 ms nhưng thấp hơn đáng kể so với ngưỡng timeout WAN đứt hẳn là 10.000 ms).",
+   "Controller ghi nhận chuyển trạng thái sang DEGRADED tại t_rel = 915 và CRITICAL tại t_rel = 1980, sau đó hạ thang về NORMAL tại t_rel = 2925."
+  ],
+  "impact": "Hàng đợi Store-and-forward phía biên tăng đến tối đa 446.25 batch do kết nối WAN bị suy thoái, gây chậm trễ trong việc đồng bộ dữ liệu lên Cloud nhưng không làm mất dữ liệu (đã được xả sạch hoàn toàn về 0 khi đường truyền hồi phục).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ mạng, packet loss) giữa Fog gateway và Cloud.",
+   "Kiểm tra cấu hình QoS và các quy tắc shaping/throttling mạng (tc/netem) nếu có.",
+   "Theo dõi tải trên các thành phần mạng trung gian và cân nhắc tối ưu hóa kích thước batch hoặc tần suất flush nếu hiện tượng suy thoái WAN lặp lại."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-915-18\n\n## Tóm tắt\nIncident **INC-915-18** được hệ thống giám sát ghi nhận bắt đầu từ giây thứ **915** (`t_rel = 915`) và tự động giải quyết hoàn toàn vào giây thứ **2925** (`t_rel = 2925`), tổng thời gian kéo dài **2010 giây**. Đỉnh điểm hệ thống đạt trạng thái **CRITICAL** với lượng queue tích lũy tối đa **446.25 batch** và độ trễ flush dao động ở mức trung bình **3,481 ms**. Nguyên nhân gốc của sự cố được xác định là **WAN degradation** (suy thoái đường truyền WAN).\n\n## Dòng thời gian\n- **t_rel = 915**: Vòng điều khiển phát hiện bất thường (`queue_depth = 7.5 batch`, `flush_latency_ms = 2,916.39 ms`), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 900 -> 2670**: `queue_depth` tăng tuyến tính từ 0 lên đỉnh **446.25 batch** (tại t_rel = 2670), trong khi `flush_latency_ms` dao động liên tục trong khoảng `1,500 ms` đến `3,481 ms`.\n- **t_rel = 1980**: Controller chuyển trạng thái lên `CRITICAL` do queue vượt ngưỡng cảnh báo sâu.\n- **t_rel = 2700 -> 2730**: `queue_depth` giảm mạnh từ `292.5 batch` về `0.0 batch` do cơ chế store-and-forward xả dữ liệu khi kết nối hồi phục.\n- **t_rel = 2805 - 2925**: Controller hạ dần trạng thái qua `DEGRADED` và chính thức đóng incident về `NORMAL` lúc `t_rel = 2925`.\n\n## Nguyên nhân gốc\n**WAN degradation (Suy thoái WAN)**: \n- `flush_latency_ms` tăng cao hơn mức nền (`~839.9 ms`) nhưng dao động ổn định trong khoảng **1,5 s – 3,5 s** (đỉnh đạt `3,481.3 ms`), thấp hơn nhiều ngưỡng timeout cạn kiệt (`10,000 ms` của WAN outage hoàn toàn). Điều này chứng tỏ đường truyền WAN vẫn duy trì kết nối (không đứt hẳn) nhưng bị nghẽn/suy giảm chất lượng nghiêm trọng.\n- `queue_depth` tăng tích lũy chậm hơn so với sự cố đứt WAN hoàn toàn, đạt đỉnh `446.25 batch` và được xả sạch thành công sau đó (không mất dữ liệu).\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Tăng từ nền `0.84 batch` lên đỉnh **446.25 batch** (tại t_rel = 2670) trước khi xả về `0.0 batch` (tại t_rel = 2730).\n2. **Flush Latency**: Nền chuẩn là `839.92 ms` (variance `11,086.7`); trong sự cố, latency dao động trong khoảng `1,598 ms` đến **3,481.34 ms**.\n3. **Controller Decisions**: Ghi nhận chuyển `NORMAL -> DEGRADED` tại t_rel = 915, `DEGRADED -> CRITICAL` tại t_rel = 1980, và kết thúc về `NORMAL` tại t_rel = 2925.\n\n## Khuyến nghị cho người vận hành\n1. **Kiểm tra hạ tầng mạng WAN**: Kiểm tra chất lượng đường truyền, tỷ lệ mất gói (packet loss) hoặc tình trạng bão hòa băng thông giữa Fog gateway và Cloud.\n2. **Cấu hình QoS / Traffic Shaping**: Rà soát các thiết lập QoS hoặc giới hạn băng thông (`tc/netem`) trên tuyến kết nối WAN.\n3. **Tinh chỉnh thông số Store-and-Forward**: Theo dõi tần suất xuất hiện suy thoái WAN để cân nhắc điều chỉnh núm phân bố GZIP hoặc tần suất flush nếu cần thiết."
+ }
+}

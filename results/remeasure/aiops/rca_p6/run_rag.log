@@ -1,0 +1,58 @@
+[wan_outage_s0] nhãn=wan_outage ctx=rag — gọi agent (INC-915-14)...
+[wan_outage_s0] ✓ dự đoán=wan_outage (conf=high) grounding=90% | 20774in+1380out = $0.0097 | 9.4s
+[wan_outage_s1] nhãn=wan_outage ctx=rag — gọi agent (INC-915-15)...
+[wan_outage_s1] ✓ dự đoán=wan_outage (conf=high) grounding=92% | 20778in+1522out = $0.01 | 7.8s
+[wan_outage_s2] nhãn=wan_outage ctx=rag — gọi agent (INC-915-16)...
+[wan_outage_s2] ✓ dự đoán=wan_outage (conf=high) grounding=85% | 20790in+1488out = $0.01 | 8.1s
+[wan_degradation_s0] nhãn=wan_degradation ctx=rag — gọi agent (INC-915-17)...
+[wan_degradation_s0] ✓ dự đoán=wan_degradation (conf=high) grounding=70% | 20024in+1305out = $0.0093 | 7.3s
+[wan_degradation_s1] nhãn=wan_degradation ctx=rag — gọi agent (INC-915-18)...
+[wan_degradation_s1] ✓ dự đoán=wan_degradation (conf=high) grounding=94% | 18245in+1498out = $0.0092 | 7.7s
+[wan_degradation_s2] nhãn=wan_degradation ctx=rag — gọi agent (INC-915-19)...
+[wan_degradation_s2] ✓ dự đoán=wan_degradation (conf=high) grounding=94% | 31993in+1554out = $0.0135 | 9.5s
+[cloud_degradation_s0] nhãn=cloud_degradation ctx=rag — gọi agent (INC-1125-20)...
+[cloud_degradation_s0] ✓ dự đoán=cloud_degradation (conf=high) grounding=68% | 34152in+1513out = $0.014 | 10.3s
+[cloud_degradation_s1] nhãn=cloud_degradation ctx=rag — gọi agent (INC-1170-21)...
+[cloud_degradation_s1] ✗ dự đoán=wan_degradation (conf=high) grounding=91% | 28209in+1322out = $0.0118 | 9.9s
+[cloud_degradation_s2] nhãn=cloud_degradation ctx=rag — gọi agent (INC-1155-22)...
+[cloud_degradation_s2] ✓ dự đoán=cloud_degradation (conf=high) grounding=100% | 27707in+1817out = $0.0129 | 9.8s
+[benign_blip_s0] nhãn=no_incident ctx=rag — gọi agent (INC-1215-23)...
+[benign_blip_s0] ✓ dự đoán=no_incident (conf=high) grounding=89% | 26591in+1272out = $0.0112 | 9.0s
+[benign_blip_s1] nhãn=no_incident ctx=rag — gọi agent (INC-1215-25)...
+[benign_blip_s1] ✓ dự đoán=no_incident (conf=high) grounding=82% | 24371in+1405out = $0.0108 | 9.6s
+
+# BÁO CÁO ĐÁNH GIÁ RCA AGENT (model: gemini-3.5-flash-lite)
+
+*11 case · sinh bởi pipeline engine thật trên kịch bản có nhãn · chấm tự động bởi aiops_rca_eval.py — không gõ tay số*
+
+- **Accuracy phân loại nguyên nhân gốc: 91%** (10/11)
+- **Grounding (evidence có trong dữ liệu đã xem): trung bình 87%**
+- **Chi phí: tổng $0.12, trung bình $0.011/incident**
+- **Độ trễ chẩn đoán: trung bình 9 s/incident**
+
+| Case | Kịch bản (nhãn) | Dự đoán | Đúng | Grounding | Token in/out | USD | Giây |
+|---|---|---|---|---|---|---|---|
+| wan_outage_s0 | wan_outage | wan_outage | ✓ | 90% | 20774/1380 | 0.010 | 9 |
+| wan_outage_s1 | wan_outage | wan_outage | ✓ | 92% | 20778/1522 | 0.010 | 8 |
+| wan_outage_s2 | wan_outage | wan_outage | ✓ | 85% | 20790/1488 | 0.010 | 8 |
+| wan_degradation_s0 | wan_degradation | wan_degradation | ✓ | 70% | 20024/1305 | 0.009 | 7 |
+| wan_degradation_s1 | wan_degradation | wan_degradation | ✓ | 94% | 18245/1498 | 0.009 | 8 |
+| wan_degradation_s2 | wan_degradation | wan_degradation | ✓ | 94% | 31993/1554 | 0.013 | 10 |
+| cloud_degradation_s0 | cloud_degradation | cloud_degradation | ✓ | 68% | 34152/1513 | 0.014 | 10 |
+| cloud_degradation_s1 | cloud_degradation | wan_degradation | ✗ | 91% | 28209/1322 | 0.012 | 10 |
+| cloud_degradation_s2 | cloud_degradation | cloud_degradation | ✓ | 100% | 27707/1817 | 0.013 | 10 |
+| benign_blip_s0 | no_incident | no_incident | ✓ | 90% | 26591/1272 | 0.011 | 9 |
+| benign_blip_s1 | no_incident | no_incident | ✓ | 82% | 24371/1405 | 0.011 | 10 |
+
+## Nhầm lẫn
+
+- cloud_degradation → dự đoán wan_degradation: 1 lần
+
+## Phương pháp & giới hạn
+
+- Incident + decisions sinh bằng đúng Analyzer/Planner/IncidentManager của engine trên trace kịch bản tất định (seed ghi trong từng case JSON).
+- Grounding ±1% trên corpus tool-results; số DẪN XUẤT hợp lệ (hiệu/tổng do agent tự tính) bị tính là không grounded → con số này là CẬN DƯỚI của độ trung thực.
+- Nhãn `edge_overload`/`device_fault` có trong enum nhưng chưa có kịch bản test — phạm vi đánh giá là 4 lớp sự cố hạ tầng đã đo được trong đồ án.
+- Chi phí tính theo giá niêm yết của model `gemini-3.5-flash-lite` (bảng PRICES trong rca.py).
+
+📁 /Users/nguyenbao/stormsmarthome2/results/remeasure/aiops/rca_p6/rag/BAO_CAO_RCA.md

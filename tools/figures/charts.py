@@ -178,15 +178,15 @@ def kb2_queue():
     fig, ax = plt.subplots(figsize=(WIDE, H_WIDE))
     ax.plot([0, 13.2], [0, 13.2 * 48], ":", color=GRAY, lw=1.1, label="Lý thuyết: 8 gateway × 6 lô/phút")
     for path, c, ls, lab in [
-        ("aiops/slo/live/run.log", MONO, "-", "Mất WAN 12 phút (đo)"),
+        ("aiops/slo/live/run.log", MONO, "--", "Mất WAN 12 phút (đo)"),
         ("kb2_e2e/fixed/run.log", FOG8, "-", "Mất WAN 5 phút (đo)"),
     ]:
         dur, pts = _queue_series(os.path.join(R, path))
         ax.step([t / 60 for t, _ in pts], [q for _, q in pts], where="post", color=c, ls=ls, label=lab)
         peak = max(q for _, q in pts)
         if peak > 300:
-            ax.annotate(f"đỉnh {peak} lô", (dur / 60, peak), xytext=(5, -2), textcoords="offset points",
-                        ha="left", va="top", fontsize=FS_S, color=c)
+            ax.annotate(f"đỉnh {peak} lô", (dur / 60, peak), xytext=(-6, 6), textcoords="offset points",
+                        ha="right", va="bottom", fontsize=FS_S, color=c)
         else:
             ax.annotate(f"đỉnh {peak} lô", (dur / 60, peak), xytext=(-6, 7), textcoords="offset points",
                         ha="right", fontsize=FS_S, color=c)
@@ -282,7 +282,8 @@ def cost_slope():
     ]
     for lab, c, ls, up, m in plans:
         ax.plot([0, 36], [up, up + 36 * m], ls, color=c, label=lab)
-        ax.text(36.4, up + 36 * m, vn(up + 36 * m) + " USD", va="center", fontsize=FS_S, color=c)
+        dy = {"B′": 300, "C.": -300}.get(lab[:2], 0)
+        ax.text(36.4, up + 36 * m + dy, vn(up + 36 * m) + " USD", va="center", fontsize=FS_S, color=c)
     for (lab, up, m, tx, ty, rel) in [("B hòa vốn với A sau 2,6 tháng", 544, 79.9, 2.8, 7800, 0.05),
                                       ("C hòa vốn với A sau ≈ 8 ngày", 68, 19.65, 1.0, 9500, 0.02)]:
         t = up / (286.2 - m)
@@ -381,7 +382,7 @@ def trace_breakdown():
     """Độ trễ theo chặng. Nguồn: aiops/tracing/trace_breakdown.json"""
     d = json.load(open(os.path.join(R, "aiops/tracing/trace_breakdown.json")))["summary_ms"]
     stages = [("publish", "Gateway nén và gửi lô"), ("wan_transport", "Truyền qua WAN"),
-              ("merge", "Đám mây gộp lô"), ("wait_trigger", "Chờ nhịp ghi cơ sở dữ liệu"), ("db_write", "Ghi cơ sở dữ liệu")][::-1]
+              ("merge", "Đám mây gộp lô"), ("wait_trigger", "Chờ chu kỳ ghi cơ sở dữ liệu"), ("db_write", "Ghi cơ sở dữ liệu")][::-1]
     fig, ax = plt.subplots(figsize=(WIDE, 2.85))
     names = [n for _, n in stages]
     p50 = [d[k]["p50"] for k, _ in stages]
@@ -462,7 +463,7 @@ def rca_p6():
         ax.hlines(st.fmean(g), i - 0.28, i + 0.28, color=INK, lw=1.1, zorder=2)
         ax.text(i, 0.445, f"đúng {sum(r['correct'] for r in rs)}/{len(rs)}", ha="center", fontsize=FS_S)
     ax.scatter([], [], s=15, c=FOG8, lw=0, label="Chẩn đoán đúng")
-    ax.scatter([], [], s=15, c=MONO, lw=0, label="Chẩn đoán nhầm")
+    ax.scatter([], [], s=15, c=MONO, lw=0, label="Chẩn đoán sai")
     ax.plot([], [], color=INK, lw=1.1, label="Trung bình")
     ax.set_xticks(range(3))
     ax.set_xticklabels([l for _, l in cfgs])
@@ -488,7 +489,7 @@ def mono_steady():
     ax.annotate("Đỉnh tích lũy tồn đọng\n(≈ 2.390 tuple/s)", (9, 2390), xytext=(0.5, 2500),
                 fontsize=FS_S, color=MONO,
                 arrowprops={"arrowstyle": "->", "color": MONO, "lw": 0.8})
-    ax.annotate("GC / timeout giải phóng\nđồng loạt (về ≈ 0 tuple/s)", (23, 30), xytext=(15.5, 980),
+    ax.annotate("Tuple quá hạn bị đánh dấu\nlỗi đồng loạt (về ≈ 0 tuple/s)", (23, 30), xytext=(15.5, 980),
                 fontsize=FS_S, color=INK,
                 arrowprops={"arrowstyle": "->", "color": INK, "lw": 0.8})
     ax.set_xlabel("Thời gian trong phiên STEADY (phút)")

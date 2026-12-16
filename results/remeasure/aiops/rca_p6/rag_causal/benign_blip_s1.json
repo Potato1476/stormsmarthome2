@@ -1,0 +1,43 @@
+{
+ "case": "benign_blip_s1",
+ "scenario": "benign_blip",
+ "seed": 20260726,
+ "label": "no_incident",
+ "incident_id": "INC-1215-25",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 21233,
+  "output_tokens": 1170,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1215-25 occurred from t_rel = 1215s to t_rel = 1665s with a duration of 450s and peak mode DEGRADED.",
+   "Queue depth remained completely normal at 0.0 throughout the entire incident window (except for a single isolated spike of 20.0 at t_rel = 1200s, while all other points were 0.0).",
+   "Flush latency remained stable near the normal baseline (~715 ms to 1024 ms, well below warning threshold of 5000 ms).",
+   "Cloud fail rate remained at 0.0 throughout.",
+   "The incident was triggered solely by a CUSUM detector statistical drift alert on queue_depth (drift exceeding 8.0σ), without any actual operational degradation, WAN outage, or queue backlog."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hay dữ liệu (queue_depth = 0, cloud_fail_rate = 0, latency bình thường). Chỉ kích hoạt cảnh báo giả/chuyển mode tạm thời do CUSUM drift.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy cảm và tham số tích luỹ của CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) khi hệ thống hoạt động bình thường.",
+   "Không cần can thiệp hạ tầng hay khởi động lại thiết bị vì đây là incident giả (no_incident)."
+  ],
+  "report_vi": "### Báo cáo điều tra Incident INC-1215-25\n\n#### 1. Tóm tắt\nIncident **INC-1215-25** ghi nhận trạng thái đỉnh là `DEGRADED`, kéo dài từ giây thứ `1215` đến giây thứ `1665` (tổng thời gian 450 giây). Tuy nhiên, qua kiểm tra chi tiết các tín hiệu vận hành bằng tool, hệ thống hoàn toàn bình thường và không có sự cố thực tế nào xảy ra. Đây là một cảnh báo giả do CUSUM detector kích hoạt.\n\n#### 2. Dòng thời gian\n- **t = 1200s**: Xuất hiện một biến động nhỏ đơn lẻ (queue_depth = 20.0).\n- **t = 1215s**: Controller mở incident `INC-1215-25` và chuyển sang mode `DEGRADED` do CUSUM detector báo cáo drift tích luỹ vượt 8.0σ trên tín hiệu `queue_depth`.\n- **t = 1230s - 1650s**: Các chỉ số `queue_depth` quay trở lại mức 0.0 tuyệt đối; `flush_latency_ms` dao động bình thường quanh nền (~700-1000ms).\n- **t = 1665s**: Incident được đóng và hệ thống chuyển về mode `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **no_incident** (Không có sự cố thực tế). Nguyên nhân mở incident thuần túy do thuật toán phát hiện CUSUM trên tín hiệu `queue_depth` nhạy cảm với sai số tích lũy nhỏ, tạo ra cảnh báo giả (false positive) trong khi các luồng dữ liệu, WAN và Cloud hoạt động hoàn toàn bình thường.\n\n#### 4. Bằng chứng\n- `queue_depth` duy trì ở mức `0.0` trong toàn bộ sự cố (ngoại trừ một điểm nhọn đơn lẻ `20.0` tại `t=1200s`, ngay lập tức trở về `0.0` từ `t=1215s` trở đi).\n- `flush_latency_ms` dao động ổn định trong khoảng `535ms` đến `1024ms` (nền chuẩn ~789ms), hoàn toàn cách xa ngưỡng cảnh báo `5000ms`.\n- `cloud_fail_rate` giữ nguyên ở mức `0.0`.\n- Nhật ký quyết định ghi nhận chuyển mode `DEGRADED` chỉ dựa trên thông tin CUSUM drift tích luỹ vượt `8.0σ` mà không có sự suy giảm hiệu năng thực tế nào.\n\n#### 5. Khuyến nghị\n- Tinh chỉnh lại ngưỡng nhạy cảm hoặc bộ lọc của CUSUM detector đối với tín hiệu `queue_depth` nhằm hạn chế tối đa các cảnh báo giả khi hàng đợi thực tế bằng 0.\n- Không cần thực hiện hành động can thiệp phần cứng hay mạng."
+ }
+}

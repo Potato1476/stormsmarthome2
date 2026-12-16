@@ -1,0 +1,45 @@
+{
+ "case": "cloud_degradation_s2",
+ "scenario": "cloud_degradation",
+ "seed": 20260727,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1155-22",
+ "context": "rag",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 27707,
+  "output_tokens": 1817,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.0129
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~914.67 ms (t_rel=1005) lên đỉnh 20976.98 ms (t_rel=4485) và duy trì ở mức cao ~20200 ms đến cuối phiên đo.",
+   "queue_depth luôn giữ bằng 0.0 tuyệt đối trong suốt thời gian xảy ra incident (t_rel=1005 đến t_rel=5385).",
+   "cloud_capacity dao động bình thường ở mức thấp (~0.03 đến 0.07, mean baseline ~0.049) và cloud_fail_rate = 0.",
+   "Controller ghi nhận chuyển trạng thái từ NORMAL sang DEGRADED lúc t_rel=1155 (flush_latency_ms = 1028.93 ms, CUSUM drift > 8.0σ) và leo thang lên CRITICAL lúc t_rel=3780 (flush_latency_ms = 13719.18 ms >= 5000 ms)."
+  ],
+  "impact": "Độ trễ truyền tải dữ liệu (flush latency) từ gateway biên lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây), gây chậm trễ trong việc cập nhật dữ liệu thời gian thực lên hệ thống cloud nhưng không gây mất mát dữ liệu (queue_depth vẫn bằng 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên mạng WAN, băng thông và độ trễ đường truyền từ các gateway biên lên cloud.",
+   "Kiểm tra log phía Cloud/EC2 xem có hiện tượng nghẽn mạng hoặc chậm xử lý yêu cầu HTTP/MQTT đến không.",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc batch nếu cần tối ưu hóa kích thước gói tin qua mạng.",
+   "Theo dõi sát sao tín hiệu flush_latency_ms và các rule cảnh báo CUSUM/GUARD của controller."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1155-22\n\n## Tóm tắt\nIncident **INC-1155-22** được kích hoạt do tín hiệu `flush_latency_ms` trôi tăng liên tục và vượt ngưỡng cảnh báo. Phiên đo kéo dài từ `t_rel=1155` đến `t_rel=5385` với đỉnh điểm độ trễ flush đạt `20976.98 ms`. Hệ thống tự động chuyển trạng thái từ **NORMAL** sang **DEGRADED** rồi lên **CRITICAL**.\n\n## Dòng thời gian (Timeline)\n- **t_rel = 1005 - 1125**: `flush_latency_ms` bắt đầu ở mức nền ~914.67 ms - 1037.92 ms; `queue_depth = 0.0`.\n- **t_rel = 1155**: Controller chuyển từ **NORMAL** sang **DEGRADED** do CUSUM phát hiện drift tích luỹ vượt `8.0σ` (`flush_latency_ms = 1028.93 ms`, `z = 1.26`).\n- **t_rel = 1485 - 3705**: `flush_latency_ms` leo thang dần từ `1388.67 ms` lên `13303.15 ms`. `queue_depth` vẫn giữ nguyên ở mức `0.0`.\n- **t_rel = 3780**: Controller leo thang lên **CRITICAL** do `flush_latency_ms` đạt `13719.18 ms` (vượt ngưỡng WARN `5000 ms`).\n- **t_rel = 4485**: `flush_latency_ms` đạt đỉnh cao nhất `20976.98 ms` và duy trì dao động quanh mức `20000 ms` cho đến khi kết thúc phiên đo tại `t_rel = 5385`.\n\n## Nguyên nhân gốc (Root Cause)\n- Chẩn đoán: **cloud_degradation** (Suy thoái cloud / nghẽn xử lý phía cloud).\n- Lý do: `flush_latency_ms` tăng trôi dần từ ~900 ms lên hơn 20.000 ms trong khi `queue_depth` vẫn giữ mức `0.0` tuyệt đối (không có nghẽn hay đứt đường truyền WAN, dữ liệu vẫn được đẩy đi thành công nhưng bị nghẽn/chậm ở phía tiếp nhận/xử lý của cloud) và `cloud_capacity` ở mức thấp bình thường (~0.04 - 0.07).\n\n## Bằng chứng số liệu\n1. `flush_latency_ms`: Tăng từ `914.67 ms` (t_rel=1005) lên đỉnh `20976.98 ms` (t_rel=4485) và duy trì cao ở ngưỡng ~20.2s.\n2. `queue_depth`: Giữ nguyên tuyệt đối ở `0.0` trong suốt toàn bộ thời gian diễn ra incident.\n3. `cloud_capacity`: Duy trì ổn định bình thường ở mức thấp (~0.04 - 0.07, baseline mean = 0.0486).\n4. `read_decisions`: Chuyển DEGRADED lúc `t_rel=1155` (flush latency = 1028.93 ms) và CRITICAL lúc `t_rel=3780` (flush latency = 13719.18 ms).\n\n## Khuyến nghị vận hành\n1. Kiểm tra tài nguyên tính toán và mạng của các service nhận dữ liệu (bolt merge / collector) phía Cloud EC2.\n2. Kiểm tra log ứng dụng cloud xem có hiện tượng lock, timeout hoặc nghẽn tài nguyên xử lý bản tin flush không.\n3. Theo dõi sát sao chỉ số `flush_latency_ms` sau khi cloud được tối ưu để đảm bảo trở lại mức nền ~800-900 ms."
+ }
+}

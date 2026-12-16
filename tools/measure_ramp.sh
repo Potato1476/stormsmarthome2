@@ -26,13 +26,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODE="${MODE:?Cần MODE=fog hoặc MODE=mono}"
-PROM="${PROM:?Cần PROM=http://host:9090}"
+PROM="${PROM:-http://localhost:9090}"
 HOUSES="${HOUSES:-1 5 10 20 40}"
 STEP_DUR="${STEP_DUR:-360}"
 SKIP="${SKIP:-90}"          # bỏ 90s đầu mỗi nấc (transient JIT/cold-start)
 SAMPLE="${SAMPLE:-2}"       # poll mỗi 2s
 RUN_ID="${RUN_ID:-1}"
-WAN_SSH="${WAN_SSH:-}"; WAN_KEY="${WAN_KEY:-}"; WAN_CONTAINER="${WAN_CONTAINER:-}"; WAN_IFACE="${WAN_IFACE:-eth0}"
+WAN_SSH="${WAN_SSH:-ec2-user@52.74.153.60}"
+WAN_KEY="${WAN_KEY:-$HOME/.ssh/storm.pem}"
+WAN_CONTAINER="${WAN_CONTAINER:-cloud-mqtt}"
+WAN_IFACE="${WAN_IFACE:-eth0}"
 OUT_DIR="${OUT_DIR:-results/remeasure}"; mkdir -p "$OUT_DIR"
 
 TS_FILE="$OUT_DIR/ts_${MODE}_run${RUN_ID}.tsv"
@@ -107,8 +110,15 @@ echo "║ ▶▶▶ BẮN DATA NGAY (publisher): STEP_DUR=$STEP_DUR ./ramp.sh"
 echo "║ (tự bắt đầu đo khi thấy data)"
 echo "╚══════════════════════════════════════════════════════════════╝"
 WAITED=0
-until python3 -c "import sys;sys.exit(0 if float('$(q "$TUP_EXPR" | sed s/nan/0/)')>float('$BASE')+1 else 1)"; do
+PREV_VAL="$BASE"
+while true; do
   sleep 5; WAITED=$((WAITED+5)); (( WAITED>=900 )) && { echo "❌ 15' không thấy data"; exit 1; }
+  CUR_VAL=$(q "$TUP_EXPR"); CUR_VAL=${CUR_VAL/nan/0}
+  # Nếu giá trị hiện tại lớn hơn giá trị cũ hoặc lớn hơn 0 (phòng trường hợp reset về 0 rồi tăng)
+  if python3 -c "import sys; cur, prev = float('$CUR_VAL'), float('$PREV_VAL'); sys.exit(0 if cur > prev + 1 or (cur > 1 and cur < prev) else 1)"; then
+    break
+  fi
+  PREV_VAL="$CUR_VAL"
 done
 echo "✅ Có data — bắt đầu đo lúc $(date '+%H:%M:%S')"
 T0_MS=$(($(date +%s)*1000)); GRAFANA="${GRAFANA:-http://localhost:3000}"

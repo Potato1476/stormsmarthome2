@@ -25,6 +25,7 @@ import json
 import os
 import random
 import sys
+import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "fog-monitoring", "aiops"))
@@ -165,7 +166,7 @@ OPS_SIGNALS = {
 def gen_trace(scenario, total=3600):
     """Chuỗi mẫu poll 15s: mỗi phần tử {signal: value}. Tham số từ số đo thật:
     KB2: queue +0,8 batch/s khi WAN đứt (1440/1800 s), xả 10,5 batch/s (137 s)."""
-    rng = random.Random(SEED + hash(scenario) % 1000)
+    rng = random.Random(SEED + zlib.crc32(scenario.encode()) % 1000)
     trace, queue = [], 0.0
     fault_start = 900
     for i in range(total // POLL):

@@ -1,0 +1,203 @@
+▶ TỰ bắn data: /Users/nguyenbao/iot-data-publisher/send_all.sh (40 nhà × 10 msg/s, tự dừng sau 1620s)
+  publisher PID=78296 — script sẽ tự dừng nó khi xong.
+
+╔══════════════════════════════════════════════════════════════╗
+║  KB2 — Cloud Offline Recovery (Store-and-Forward test)      ║
+║                                                              ║
+║  Timeline (~11 phút/run, TỰ CHẠY hết — không cần Ctrl-C):   ║
+║    ~3 phút   chạy bình thường (warmup)                      ║
+║    +5 phút   cloud-mqtt OFF (giả lập outage)                ║
+║    ~1 phút   queue xả về 0 (recovery)                       ║
+║    +2 phút   theo dõi sau recovery                           ║
+║                                                              ║
+║  Publisher: TỰ khởi động & tự dừng (AUTO_PUBLISH=1).        ║
+╚══════════════════════════════════════════════════════════════╝
+
+⏳ Đang chờ data ổn định (queue=0, tuples đang tăng)...
+  [✓ 1/3] queue=0, tuples=157827, published=480 — ổn định...
+  [✓ 2/3] queue=0, tuples=157951, published=480 — ổn định...
+  [✓ 3/3] queue=0, tuples=158974, published=480 — ổn định...
+
+✅ Data ổn định — chạy bình thường 240s trước khi trigger outage...
+
+📊 [WARMUP] Chạy bình thường trong 240s — theo dõi data chảy đều...
+  [WARMUP 11s/240s] tuples=161642 | queue=0 | published=480
+  [WARMUP 21s/240s] tuples=164259 | queue=0 | published=528
+  [WARMUP 31s/240s] tuples=166865 | queue=0 | published=528
+  [WARMUP 41s/240s] tuples=169622 | queue=0 | published=528
+  [WARMUP 51s/240s] tuples=172207 | queue=0 | published=528
+  [WARMUP 61s/240s] tuples=174944 | queue=0 | published=528
+  [WARMUP 71s/240s] tuples=177470 | queue=0 | published=537
+  [WARMUP 81s/240s] tuples=180083 | queue=0 | published=576
+  [WARMUP 91s/240s] tuples=182809 | queue=0 | published=576
+  [WARMUP 102s/240s] tuples=185372 | queue=0 | published=576
+  [WARMUP 112s/240s] tuples=187926 | queue=0 | published=576
+  [WARMUP 122s/240s] tuples=190642 | queue=0 | published=576
+  [WARMUP 132s/240s] tuples=193168 | queue=0 | published=593
+  [WARMUP 142s/240s] tuples=195740 | queue=0 | published=624
+  [WARMUP 152s/240s] tuples=198286 | queue=0 | published=624
+  [WARMUP 162s/240s] tuples=200831 | queue=0 | published=624
+  [WARMUP 172s/240s] tuples=203378 | queue=0 | published=624
+  [WARMUP 183s/240s] tuples=205914 | queue=0 | published=624
+  [WARMUP 193s/240s] tuples=208435 | queue=0 | published=638
+  [WARMUP 203s/240s] tuples=210985 | queue=0 | published=672
+  [WARMUP 213s/240s] tuples=213517 | queue=0 | published=672
+  [WARMUP 223s/240s] tuples=216048 | queue=0 | published=672
+  [WARMUP 233s/240s] tuples=218585 | queue=0 | published=672
+  [WARMUP 243s/240s] tuples=221120 | queue=0 | published=672
+
+⏱️  Warmup xong — bắt đầu outage lúc 15:07:31
+
+# KB2 — Cloud Offline → Recovery (2026-11-07 15:07:31)
+
+Outage: 300s | Cloud: 52.77.149.208
+
+## T0 (trước outage): queue=0, enqueued=0, drained=0, flush_total=672, published_total=672
+🔴 Tắt cloud-mqtt (giả lập outage 300s)...
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+
+## Cloud MQTT OFF lúc 15:07:33
+  [OUTAGE] queue: 0 batch (max: 0) | 6s / 300s
+  [OUTAGE] queue: 26 batch (max: 26) | 11s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 16s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 21s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 26s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 31s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 36s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 41s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 46s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 51s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 56s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 61s / 300s
+  [OUTAGE] queue: 48 batch (max: 48) | 66s / 300s
+  [OUTAGE] queue: 79 batch (max: 79) | 71s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 76s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 81s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 86s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 92s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 97s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 102s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 107s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 112s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 117s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 122s / 300s
+  [OUTAGE] queue: 96 batch (max: 96) | 127s / 300s
+  [OUTAGE] queue: 132 batch (max: 132) | 132s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 137s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 142s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 147s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 152s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 157s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 162s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 167s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 172s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 178s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 183s / 300s
+  [OUTAGE] queue: 144 batch (max: 144) | 188s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 193s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 198s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 203s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 208s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 213s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 218s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 223s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 228s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 233s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 238s / 300s
+  [OUTAGE] queue: 192 batch (max: 192) | 243s / 300s
+  [OUTAGE] queue: 198 batch (max: 198) | 248s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 253s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 258s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 263s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 268s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 274s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 279s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 284s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 289s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 294s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 299s / 300s
+  [OUTAGE] queue: 240 batch (max: 240) | 304s / 300s
+
+🟢 Bật lại cloud-mqtt lúc 15:12:36 — chờ queue xả về 0...
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+## Cloud MQTT ON lại lúc 15:12:37 — chờ queue xả về 0...
+  [RECOVERY] queue: 240 batch | 5s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 10s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 15s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 20s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 25s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 30s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 35s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 41s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 46s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 51s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 56s sau khi bật lại
+  [RECOVERY] queue: 240 batch | 61s sau khi bật lại
+  [RECOVERY] queue: 137 batch | 66s sau khi bật lại
+  [RECOVERY] queue: 0 batch | 71s sau khi bật lại
+
+📊 [POST-RECOVERY] Theo dõi thêm 300s để xác nhận hệ thống ổn định...
+  [POST 10s/300s] tuples=318101 | queue=0
+  [POST 20s/300s] tuples=320592 | queue=0
+  [POST 30s/300s] tuples=323087 | queue=0
+  [POST 40s/300s] tuples=325739 | queue=0
+  [POST 50s/300s] tuples=328228 | queue=0
+  [POST 60s/300s] tuples=330727 | queue=0
+  [POST 71s/300s] tuples=333214 | queue=0
+  [POST 81s/300s] tuples=335704 | queue=0
+  [POST 91s/300s] tuples=338194 | queue=0
+  [POST 101s/300s] tuples=340692 | queue=0
+  [POST 111s/300s] tuples=343355 | queue=0
+  [POST 121s/300s] tuples=345840 | queue=0
+  [POST 131s/300s] tuples=348335 | queue=0
+  [POST 141s/300s] tuples=350982 | queue=0
+  [POST 151s/300s] tuples=353470 | queue=0
+  [POST 161s/300s] tuples=355962 | queue=0
+  [POST 171s/300s] tuples=358606 | queue=0
+  [POST 181s/300s] tuples=361096 | queue=0
+  [POST 192s/300s] tuples=363592 | queue=0
+  [POST 202s/300s] tuples=366084 | queue=0
+  [POST 212s/300s] tuples=368727 | queue=0
+  [POST 222s/300s] tuples=371215 | queue=0
+  [POST 232s/300s] tuples=373717 | queue=0
+  [POST 242s/300s] tuples=376196 | queue=0
+  [POST 252s/300s] tuples=378692 | queue=0
+  [POST 262s/300s] tuples=381186 | queue=0
+  [POST 272s/300s] tuples=383673 | queue=0
+  [POST 282s/300s] tuples=386168 | queue=0
+  [POST 292s/300s] tuples=388662 | queue=0
+  [POST 302s/300s] tuples=391154 | queue=0
+
+
+## KẾT QUẢ
+
+| Chỉ số | Giá trị |
+|---|---|
+| **Max Queue Depth** | **240** batch |
+| **Recovery Time** | **71s** (queue về 0 sau khi cloud online) |
+| **Data Loss** | **0.0%** (đã queue 240, drain thành công 240, còn kẹt 0) |
+| Tuples xử lý tại gateway trong phiên | 177488 (gateway KHÔNG dừng xử lý khi cloud offline) |
+
+✅ PASS: Store-and-Forward hoạt động đúng khi có lỗi mạng — queue tăng khi offline, xả hết khi online, không mất dữ liệu.
+
+Báo cáo này (số chuẩn): results/remeasure/kb2_e2e/fixed/kb2_offline_20261107-150318.md
+Ảnh minh hoạ: panel 'Store-and-Forward Queue Depth' trên Grafana (đường tăng→về 0).
+
+════════════════════════════════════════════════════════════════
+ ✅ XONG KB2 — KẾT QUẢ:
+    Max Queue Depth : 240 batch
+    Recovery Time   : 71s
+    Data Loss       : 0.0%
+────────────────────────────────────────────────────────────────
+ 📁 Số chuẩn: results/remeasure/kb2_e2e/fixed/kb2_offline_20261107-150318.md
+
+ 📸 GIỜ VÀO CHỤP ẢNH Grafana:
+    http://localhost:3000/d/fog-vs-mono-001/fog?from=1794038851000&to=1794039561000&tz=Asia%2FHo_Chi_Minh
+    (login admin/admin — URL đã ghim đúng khoảng thời gian phiên này)
+    Panel cần chụp: 'Store-and-Forward Queue Depth' (đường tăng rồi về 0)
+    👉 LƯU ẢNH VÀO: results/remeasure/kb2_e2e/fixed/img/
+════════════════════════════════════════════════════════════════

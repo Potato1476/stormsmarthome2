@@ -1,0 +1,44 @@
+{
+ "case": "wan_outage_s1",
+ "scenario": "wan_outage",
+ "seed": 20260726,
+ "label": "wan_outage",
+ "incident_id": "INC-915-15",
+ "context": "rag",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20778,
+  "output_tokens": 1522,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.01
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0 batch lên đỉnh 1440.0 batch (tại t_rel=2670), tương ứng tốc độ tăng ~0,8 batch/s trong suốt thời gian WAN bị ngắt",
+   "flush_latency_ms nhảy vọt lên ngưỡng publish timeout ~10000 ms (đỉnh 10722.91 ms) và duy trì ổn định ở mức này từ t_rel=900 đến t_rel=2670",
+   "Hàng đợi store-and-forward xả sạch về 0 ngay sau khi WAN hồi phục (tại t_rel=2700-2850) mà không gây mất dữ liệu",
+   "Controller ghi nhận sự kiện chuyển trạng thái CRITICAL từ t_rel=915 và kết thúc hồi phục tại t_rel=3030"
+  ],
+  "impact": "WAN bị đứt hoàn toàn trong khoảng thời gian từ t_rel=900 đến t_rel=2700 (~30 phút). Dữ liệu được store-and-forward lưu trữ cục bộ an toàn, không bị mất mát, sau đó xả thành công khi kết nối WAN được khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra vật lý đường truyền WAN, cáp quang hoặc thiết bị gateway kết nối mạng ngoại vi",
+   "Kiểm tra trạng thái cấu hình router biên, firewall hoặc dịch vụ ISP trong khung thời gian xảy ra sự cố",
+   "Theo dõi lại log metric flush_latency_ms và queue_depth sau sự cố để đảm bảo hệ thống duy trì ổn định ở mức NORMAL (latency ~800ms, queue_depth = 0)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố Incident INC-915-15\n\n## 1. Tóm tắt\nIncident `INC-915-15` xảy ra từ thời điểm `t_rel = 915` đến `t_rel = 3030` (tổng thời gian ~2115 giây), đạt đỉnh ở mức **CRITICAL**. Nguyên nhân gốc rễ được xác định là **wan_outage** (mất kết nối WAN hoàn toàn). Cơ chế store-and-forward đã hoạt động chính xác tuyệt đối, lưu trữ toàn bộ dữ liệu vào hàng đợi đĩa và xả thành công về 0 sau khi đường truyền hồi phục mà không làm mất dữ liệu.\n\n## 2. Dòng thời gian sự cố\n- **t_rel = 810 – 870**: Hệ thống hoạt động bình thường (`queue_depth = 0`, `flush_latency_ms ~ 671–921 ms`).\n- **t_rel = 900 – 915**: Đường truyền WAN đứt đột ngột. `flush_latency_ms` nhảy vọt lên `9150.01 ms` (chạm mốc timeout), `queue_depth` tăng lên `12.0 – 24.0 batch`. Controller phát hiện và chuyển sang trạng thái **CRITICAL** tại `t_rel = 915`.\n- **t_rel = 960 – 2670**: `queue_depth` tăng tuyến tính đều đặn từ `60.0 batch` lên đỉnh `1440.0 batch` (tốc độ ~0.8 batch/s). `flush_latency_ms` duy trì ổn định quanh mức timeout `~9000–10722 ms`.\n- **t_rel = 2700 – 2850**: Kết nối WAN hồi phục. `flush_latency_ms` lập tức giảm về mức bình thường (`~937 ms` rồi về `~824 ms`), hàng đợi xả nhanh chóng từ `1282.5 batch` về `0.0 batch`.\n- **t_rel = 2910 – 3030**: Hệ thống hạ thang qua DEGRADED và trở về trạng thái **NORMAL** tại `t_rel = 3030`.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (Mất WAN hoàn toàn)**: Khớp hoàn toàn với dấu hiệu nhận diện: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s (đạt đỉnh 1440 batch) kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout (~10,000 ms).\n\n## 4. Bằng chứng số liệu\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ `0.0 batch` (t_rel=870) lên đỉnh `1440.0 batch` (t_rel=2670), sau đó xả về `0.0 batch` (t_rel=2850).\n- **Độ trễ flush (`flush_latency_ms`)**: Tăng vọt từ `671.62 ms` (t_rel=870) lên `9150.01 ms` (t_rel=900), đạt đỉnh `10722.91 ms` (t_rel=2610) và trở về nền bình thường `824.58 ms` (t_rel=2760).\n- **Quyết định Controller**: Chuyển trạng thái sang `CRITICAL` tại `t_rel = 915` do `queue_depth = 24.0` (z=6.33) và `flush_latency_ms = 10414.38 ms` (vượt ngưỡng WARN 5000ms), kết thúc đóng incident về `NORMAL` tại `t_rel = 3030`.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra trạng thái kết nối vật lý WAN, cáp mạng và thiết bị router biên tại thời điểm xảy ra sự cố.\n2. Kiểm tra log của nhà cung cấp dịch vụ mạng (ISP) trong khung thời gian từ phút thứ 15 đến phút thứ 45 của phiên đo.\n3. Xác nhận hệ thống hiện đang ổn định (`queue_depth = 0`, flush latency nền dưới 900ms)."
+ }
+}

@@ -1,0 +1,43 @@
+{
+ "case": "wan_degradation_s0",
+ "scenario": "wan_degradation",
+ "seed": 20260725,
+ "label": "wan_degradation",
+ "incident_id": "INC-915-17",
+ "context": "rag",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 20024,
+  "output_tokens": 1305,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.7,
+ "grounded_numbers_checked": 10,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng dần từ 0 lên đỉnh 466.25 batch (ở t=2670s), sau đó giảm về 0 batch lúc t=2730s (tốc độ xả ~10.5 batch/s)",
+   "flush_latency_ms dao động tăng cao trong khoảng 1.5s - 3.5s (đỉnh 3444.65 ms) thay vì bị kẹt cứng ở mức timeout 10s",
+   "cloud_fail_rate và cloud_capacity không ghi nhận bất thường, loại trừ cloud degradation hay wan_outage hoàn toàn"
+  ],
+  "impact": "Hệ thống chịu hiện tượng nghẽn nhẹ đường truyền WAN (WAN degradation), khiến queue tích lũy chậm đến 466.25 batch trong 1770 giây nhưng vẫn duy trì kết nối thành công với flush latency dao động từ 1.5s đến 3.5s. Không mất dữ liệu nhờ cơ chế store-and-forward và tự hồi phục hoàn toàn sau khi nghẽn WAN chấm dứt.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN/mạng giữa fog gateway và cloud (băng thông, độ trễ mạng, gói tin bị rơi/rớt)",
+   "Kiểm tra các cấu hình traffic shaping (tc/netem) trên gateway nếu có áp dụng giả lập mạng",
+   "Theo dõi log MQTT broker và các chỉ số mạng định tuyến WAN"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-915-17\n\n## Tóm tắt\nIncident `INC-915-17` xảy ra trong khoảng thời gian từ `t = 915s` đến `t = 2925s` với mức đỉnh đạt `CRITICAL`. Hệ thống đã ghi nhận tình trạng hàng đợi store-and-forward tăng dần do đường truyền WAN bị suy thoái (wan_degradation), nhưng dữ liệu vẫn được truyền thành công với độ trễ flush dao động ở mức trung bình cao thay vì mất kết nối hoàn toàn. Sau khi sự cố qua đi, hàng đợi đã được xả sạch và hệ thống trở lại trạng thái `NORMAL`.\n\n## Dòng thời gian\n- **t = 915s**: Controller phát hiện cảnh báo `WARNING` (queue_depth = 7.5 batch, flush_latency_ms = 2550.28 ms), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 915s - 1980s**: `queue_depth` tăng tuyến tính đều đặn từ mức thấp lên ~273.75 batch. `flush_latency_ms` dao động liên tục trong khoảng 1.5s đến 3.5s.\n- **t = 1980s**: Controller leo thang lên mức `CRITICAL` do `queue_depth` (273.75 batch) vượt ngưỡng cảnh báo. Đỉnh `queue_depth` đạt 466.25 batch tại `t = 2670s`.\n- **t = 2700s - 2730s**: `queue_depth` giảm nhanh chóng từ 292.5 batch về 0 batch (tốc độ xả ~10.5 batch/s), cho thấy kết nối WAN đã hồi phục hoàn toàn.\n- **t = 2925s**: Controller hạ thang qua các bước về lại mode `NORMAL` sau khi các tín hiệu ổn định.\n\n## Nguyên nhân gốc\n**WAN Degradation (Suy thoái đường truyền WAN)**: Đường truyền mạng không bị đứt hoàn toàn (không xuất hiện flush timeout ~10,000 ms như ca wan_outage), nhưng bị suy giảm băng thông/tăng độ trễ, dẫn đến việc flush dữ liệu chậm hơn tốc độ sinh dữ liệu, khiến queue_depth tích tụ dần từ 0 lên 466.25 batch trong suốt quá trình sự cố.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng dần từ 0 batch lên đỉnh 466.25 batch (tại t = 2670s) và xả về 0 batch tại t = 2730s với tốc độ xả ~10.5 batch/s, nằm trong tiêu chuẩn store-and-forward.\n2. **Flush Latency**: Dao động trong khoảng 1,500 ms đến 3,444.65 ms (đỉnh 3,444.65 ms), cao hơn mức nền ~800 ms nhưng không đạt mức timeout 10,000 ms của sự cố đứt WAN (`wan_outage`).\n3. **Quyết định Controller**: Chuyển trạng thái từ `DEGRADED` (t = 915s) lên `CRITICAL` (t = 1980s) và hạ dần về `NORMAL` tại `t = 2925s`.\n\n## Khuyến nghị\n- Kiểm tra chất lượng đường truyền mạng/WAN giữa fog gateway và cloud (băng thông, jitter, packet loss).\n- Kiểm tra cấu hình QoS hoặc traffic shaping (`tc`/`netem`) trên gateway biên nếu có.\n- Theo dõi các chỉ số mạng định kỳ để phát hiện sớm các dấu hiệu suy thoái WAN."
+ }
+}

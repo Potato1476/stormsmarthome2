@@ -1,0 +1,44 @@
+{
+ "case": "wan_outage_s0",
+ "scenario": "wan_outage",
+ "seed": 20260725,
+ "label": "wan_outage",
+ "incident_id": "INC-915-14",
+ "context": "rag",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20774,
+  "output_tokens": 1380,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.4,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.9,
+ "grounded_numbers_checked": 10,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều từ 0.0 batch (tại t_rel=870s) lên đỉnh 1440.0 batch (tại t_rel=2670s) với tốc độ ~0.8 batch/s",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~9500-10748 ms và duy trì ổn định ở ngưỡng đó trong suốt thời gian xảy ra sự cố",
+   "Hàng đợi hoàn toàn phục hồi về 0.0 batch và flush_latency_ms trở về mức nền ~810 ms kể từ t_rel=2850s"
+  ],
+  "impact": "Hệ thống gặp sự cố mất kết nối WAN hoàn toàn (WAN outage) trong khoảng thời gian từ t_rel=900s đến t_rel=2820s, khiến dữ liệu bị dồn vào hàng đợi store-and-forward trên đĩa (đạt tối đa 1440 batch) trước khi được xả thành công khi đường truyền hồi phục. Không mất mát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái đường truyền WAN giữa gateway biên và cloud",
+   "Kiểm tra cấu hình thiết bị mạng, cáp hoặc các quy tắc iptables / tc / netem nếu đang chạy mô phỏng",
+   "Theo dõi log kết nối MQTT và cơ chế store-and-forward của các fog gateway",
+   "Xác nhận cơ chế xả hàng đợi hoạt động bình thường sau khi WAN khôi phục (tốc độ xả thực tế ~10.5 batch/s)"
+  ],
+  "report_vi": "## Báo cáo Điều tra Sự cố (Incident: INC-915-14)\n\n### Tóm tắt\nSự cố **INC-915-14** xảy ra từ thời điểm $t_{rel} = 900\\text{s}$ đến $t_{rel} = 2820\\text{s}$ (tổng thời gian khoảng 32 phút). Hệ thống đã ghi nhận tình trạng đứt đường truyền WAN hoàn toàn (WAN outage), dẫn đến việc dữ liệu không thể flush lên cloud và phải lưu tạm vào hàng đợi store-and-forward trên đĩa. Sau khi đường truyền phục hồi, hàng đợi đã được xả toàn bộ về 0.\n\n### Dòng thời gian\n- **$t_{rel} = 810\\text{s} - 870\\text{s}$**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms` dao động quanh mức nền ~737–802 ms).\n- **$t_{rel} = 900\\text{s}$**: Sự cố bắt đầu. `queue_depth` tăng lên 12.0 batch, `flush_latency_ms` nhảy vọt lên `9923.89 ms` (vượt ngưỡng timeout). Controller chuyển trạng thái sang `CRITICAL`.\n- **$t_{rel} = 900\\text{s} - 2670\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ 12.0 batch lên đỉnh **`1440.0 batch`** (với tốc độ ~0.8 batch/s). Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức timeout khoảng **`9500 - 10748 ms`**.\n- **$t_{rel} = 2700\\text{s} - 2820\\text{s}$**: WAN khôi phục, hàng đợi giảm nhanh chóng và về **`0.0 batch`** tại $t_{rel} = 2850\\text{s}$. `flush_latency_ms` trở về mức nền (~747 - 935 ms).\n- **$t_{rel} = 3030\\text{s}$**: Controller hạ thang đo và đóng incident (`NORMAL`).\n\n### Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: \n- `queue_depth` tăng tuyến tính với tốc độ đặc trưng ~0.8 batch/s.\n- `flush_latency_ms` kẹt cứng ở ngưỡng publish timeout (~10,000 ms).\n- Các dấu hiệu này khớp hoàn toàn với định nghĩa kỹ thuật của sự cố đứt kết nối WAN.\n\n### Bằng chứng định lượng\n1. `queue_depth` tăng từ 0.0 batch lên đỉnh **1440.0 batch** tại $t_{rel} = 2670\\text{s}$.\n2. `flush_latency_ms` đạt đỉnh **10748.22 ms** tại $t_{rel} = 1260\\text{s}$ và duy trì ở mức timeout cao trong suốt sự cố.\n3. Tốc độ xả hàng đợi khi hồi phục đạt ~10.5 batch/s (giảm từ 1404.0 batch xuống 22.5 batch trong vòng 3 phút từ $t_{rel} = 2640\\text{s}$ đến $2820\\text{s}$).\n\n### Khuyến nghị cho người vận hành\n1. Kiểm tra vật lý hoặc trạng thái cấu hình đường truyền WAN giữa các gateway biên và cloud.\n2. Kiểm tra các quy tắc mạng (`tc`/`netem` hoặc tường lửa) nếu đây là môi trường thử nghiệm/giả lập.\n3. Theo dõi log kết nối MQTT trên các fog gateway để đảm bảo cơ chế store-and-forward hoạt động ổn định khi xảy ra sự cố mạng trong tương lai."
+ }
+}

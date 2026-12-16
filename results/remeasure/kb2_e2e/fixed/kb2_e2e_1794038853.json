@@ -1,0 +1,90 @@
+{
+ "off": 1794038853,
+ "on": 1794039157,
+ "baseline_median_rows_per_min": 1956,
+ "minutes_checked": 13,
+ "minutes_during_outage": 6,
+ "minutes_below_90pct": 0,
+ "minutes_missing": [],
+ "minutes_missing_during_outage": [],
+ "table": [
+  {
+   "minute_utc": "08:04",
+   "phase": "trước",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:05",
+   "phase": "trước",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:06",
+   "phase": "trước",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:07",
+   "phase": "TRONG sự cố",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:08",
+   "phase": "TRONG sự cố",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:09",
+   "phase": "TRONG sự cố",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:10",
+   "phase": "TRONG sự cố",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:11",
+   "phase": "TRONG sự cố",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:12",
+   "phase": "TRONG sự cố",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:13",
+   "phase": "sau",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:14",
+   "phase": "sau",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:15",
+   "phase": "sau",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  },
+  {
+   "minute_utc": "08:16",
+   "phase": "sau",
+   "device_rows": 1956,
+   "ratio_to_baseline": 1.0
+  }
+ ]
+}

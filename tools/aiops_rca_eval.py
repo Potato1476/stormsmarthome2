@@ -48,7 +48,7 @@ from aiops.analyze import Analyzer                      # noqa: E402
 from aiops.correlate import IncidentManager             # noqa: E402
 from aiops.monitor import Signal                        # noqa: E402
 from aiops.plan import Planner                          # noqa: E402
-from aiops.rca import OfflineTraceSource, diagnose      # noqa: E402
+from aiops.rca import CONTEXT_MODES, OfflineTraceSource, build_context, diagnose  # noqa: E402
 
 SEED = 20260725
 POLL = 15
@@ -172,9 +172,34 @@ class RecordingSource(OfflineTraceSource):
         return out
 
 
-def run_case(case_id, name, seed, dry_run):
+def build_kb(cases, baseline_dir):
+    """Kho tri thức cho cấu hình RAG: incident của mọi case (id = mã case) +
+    chẩn đoán đã chốt lấy từ lần đánh giá gốc — đúng thứ production có trong
+    /data (incidents.jsonl + rca/<id>.json do rca_daemon ghi).
+
+    Việc chặn rò rỉ nằm ở `exclude` của run_case, không nằm ở đây."""
+    import tempfile
+    from aiops.knowledge import KnowledgeStore
+    ks = KnowledgeStore(tempfile.mkdtemp(prefix="rca-kb-"))
+    os.makedirs(os.path.join(ks.data_dir, "rca"), exist_ok=True)
+    with open(ks.incidents_path, "w") as f:
+        for case_id, name, seed in cases:
+            base = os.path.join(baseline_dir, f"{case_id}.json")
+            if not os.path.exists(base):
+                continue
+            incidents, *_ = build_case(name, seed)
+            if not incidents:
+                continue
+            inc = dict(max(incidents, key=lambda i: i["raw_events"]), id=case_id)
+            f.write(json.dumps(inc, ensure_ascii=False) + "\n")
+            with open(os.path.join(ks.data_dir, "rca", f"{case_id}.json"), "w") as g:
+                json.dump({"diagnosis": json.load(open(base)).get("diagnosis")}, g, ensure_ascii=False)
+    return ks
+
+
+def run_case(case_id, name, seed, dry_run, context="none", kb=None, exclude=None, out_dir=OUT_DIR):
     label = SCENARIOS[name][0]
-    path = os.path.join(OUT_DIR, f"{case_id}.json")
+    path = os.path.join(out_dir, f"{case_id}.json")
     if os.path.exists(path):
         print(f"[{case_id}] đã có — bỏ qua (resume)")
         return json.load(open(path))
@@ -196,11 +221,22 @@ def run_case(case_id, name, seed, dry_run):
               json.dumps(decisions, ensure_ascii=False),
               json.dumps(baselines, ensure_ascii=False)]
     source = RecordingSource(trace, served)
-    print(f"[{case_id}] nhãn={label} — gọi agent ({incident['id']})...", flush=True)
-    diagnosis, usage, n_msg = diagnose(incident, source, decisions, baselines)
+    # Ngữ cảnh P6. Khối KHỞI PHÁT nói về chính incident này → vào corpus grounding.
+    # Khối CA TƯƠNG TỰ chứa số của incident KHÁC → KHÔNG vào corpus: agent lấy
+    # đỉnh của ca cũ làm bằng chứng cho ca này là lỗi bám dữ liệu, phải bị trừ.
+    rag_block = build_context(incident, source, "rag", store=kb, exclude=exclude) \
+        if context in ("rag", "rag_causal") else ""
+    causal_block = build_context(incident, source, "rag_causal", store=None) \
+        if context == "rag_causal" else ""
+    if causal_block:
+        served.append(causal_block)
+    extra = "\n\n".join(b for b in (rag_block, causal_block) if b)
+    print(f"[{case_id}] nhãn={label} ctx={context} — gọi agent ({incident['id']})...", flush=True)
+    diagnosis, usage, n_msg = diagnose(incident, source, decisions, baselines, extra_context=extra)
 
     result = {"case": case_id, "scenario": name, "seed": seed, "label": label,
-              "incident_id": incident["id"], "usage": usage, "n_messages": n_msg}
+              "incident_id": incident["id"], "context": context,
+              "rag_excluded": sorted(exclude or []), "usage": usage, "n_messages": n_msg}
     if diagnosis is None:
         result["predicted"] = None
         result["correct"] = False
@@ -271,10 +307,16 @@ def summarize(results):
 
 
 def main():
+    global OUT_DIR
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--context", choices=CONTEXT_MODES, default=None,
+                    help="Phase P6: none | rag | rag_causal. Bỏ trống = đánh giá gốc, ghi vào rca/")
     args = ap.parse_args()
+    if args.context is not None:
+        # Mỗi cấu hình một thư mục riêng — không ghi đè kết quả đánh giá gốc
+        OUT_DIR = os.path.join(ROOT, "results/remeasure/aiops/rca_p6", args.context)
     os.makedirs(OUT_DIR, exist_ok=True)
 
     cases = []
@@ -295,7 +337,19 @@ def main():
                   "  (--dry-run chạy được không cần key)")
             sys.exit(1)
 
-    results = [run_case(cid, name, seed, args.dry_run) for cid, name, seed in cases]
+    context = args.context or "none"
+    kb = None
+    if context in ("rag", "rag_causal"):
+        kb = build_kb(cases, os.path.join(ROOT, "results/remeasure/aiops/rca"))
+    # LEAVE-ONE-SCENARIO-OUT: 11 case sinh từ chỉ 4 loại kịch bản bằng cùng bộ
+    # sinh, nên case cùng loại gần như trùng nhau — cho agent xem chẩn đoán của
+    # chúng là đưa thẳng đáp án. Loại trừ MỌI case cùng kịch bản (kể cả chính nó).
+    by_scenario = {}
+    for cid, name, _ in cases:
+        by_scenario.setdefault(name, set()).add(cid)
+    results = [run_case(cid, name, seed, args.dry_run, context=context, kb=kb,
+                        exclude=by_scenario[name], out_dir=OUT_DIR)
+               for cid, name, seed in cases]
     if not args.dry_run:
         summarize(results)
 

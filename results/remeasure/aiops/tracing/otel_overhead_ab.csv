@@ -1,0 +1,3 @@
+phase,otel_enabled,tup_per_s,wan_kb_per_min,gw_cpu_mean,gw_cpu_max,gw_mem_mean_mib,gw_mem_max_mib,n_samples
+A,false,251.66,276.7,11.45,49.74,169.6,197.3,568
+B,true,251.69,285.6,11.79,90.89,179.6,202.5,576

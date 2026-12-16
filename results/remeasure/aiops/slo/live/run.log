@@ -1,0 +1,330 @@
+▶ TỰ bắn data: /Users/nguyenbao/iot-data-publisher/send_all.sh (40 nhà × 10 msg/s, tự dừng sau 2700s)
+  publisher PID=3198 — script sẽ tự dừng nó khi xong.
+
+╔══════════════════════════════════════════════════════════════╗
+║  KB2 — Cloud Offline Recovery (Store-and-Forward test)      ║
+║                                                              ║
+║  Timeline (~11 phút/run, TỰ CHẠY hết — không cần Ctrl-C):   ║
+║    ~3 phút   chạy bình thường (warmup)                      ║
+║    +5 phút   cloud-mqtt OFF (giả lập outage)                ║
+║    ~1 phút   queue xả về 0 (recovery)                       ║
+║    +2 phút   theo dõi sau recovery                           ║
+║                                                              ║
+║  Publisher: TỰ khởi động & tự dừng (AUTO_PUBLISH=1).        ║
+╚══════════════════════════════════════════════════════════════╝
+
+⏳ Đang chờ data ổn định (queue=0, tuples đang tăng)...
+  [✓ 1/3] queue=0, tuples=11615, published=300 — ổn định...
+  [✓ 2/3] queue=0, tuples=11745, published=306 — ổn định...
+  [✓ 3/3] queue=0, tuples=12850, published=306 — ổn định...
+
+✅ Data ổn định — chạy bình thường 300s trước khi trigger outage...
+
+📊 [WARMUP] Chạy bình thường trong 300s — theo dõi data chảy đều...
+  [WARMUP 11s/300s] tuples=15512 | queue=0 | published=306
+  [WARMUP 21s/300s] tuples=18128 | queue=0 | published=306
+  [WARMUP 31s/300s] tuples=20729 | queue=0 | published=306
+  [WARMUP 41s/300s] tuples=23328 | queue=0 | published=306
+  [WARMUP 51s/300s] tuples=25907 | queue=0 | published=306
+  [WARMUP 61s/300s] tuples=28478 | queue=0 | published=354
+  [WARMUP 71s/300s] tuples=31044 | queue=0 | published=354
+  [WARMUP 81s/300s] tuples=33610 | queue=0 | published=354
+  [WARMUP 91s/300s] tuples=36181 | queue=0 | published=354
+  [WARMUP 102s/300s] tuples=38741 | queue=0 | published=354
+  [WARMUP 112s/300s] tuples=41300 | queue=0 | published=354
+  [WARMUP 122s/300s] tuples=43850 | queue=0 | published=402
+  [WARMUP 132s/300s] tuples=46565 | queue=0 | published=402
+  [WARMUP 142s/300s] tuples=49112 | queue=0 | published=402
+  [WARMUP 152s/300s] tuples=51659 | queue=0 | published=402
+  [WARMUP 162s/300s] tuples=54202 | queue=0 | published=402
+  [WARMUP 172s/300s] tuples=56906 | queue=0 | published=414
+  [WARMUP 183s/300s] tuples=59448 | queue=0 | published=450
+  [WARMUP 193s/300s] tuples=62138 | queue=0 | published=450
+  [WARMUP 203s/300s] tuples=64673 | queue=0 | published=450
+  [WARMUP 213s/300s] tuples=67201 | queue=0 | published=450
+  [WARMUP 223s/300s] tuples=69734 | queue=0 | published=450
+  [WARMUP 233s/300s] tuples=72267 | queue=0 | published=474
+  [WARMUP 243s/300s] tuples=74952 | queue=0 | published=498
+  [WARMUP 253s/300s] tuples=77478 | queue=0 | published=498
+  [WARMUP 263s/300s] tuples=79997 | queue=0 | published=498
+  [WARMUP 274s/300s] tuples=82524 | queue=0 | published=498
+  [WARMUP 284s/300s] tuples=85047 | queue=0 | published=498
+  [WARMUP 294s/300s] tuples=87579 | queue=0 | published=528
+  [WARMUP 304s/300s] tuples=90260 | queue=0 | published=546
+
+⏱️  Warmup xong — bắt đầu outage lúc 12:58:44
+
+# KB2 — Cloud Offline → Recovery (2026-11-07 12:58:44)
+
+Outage: 720s | Cloud: 52.77.149.208
+
+## T0 (trước outage): queue=0, enqueued=0, drained=0, flush_total=546, published_total=546
+🔴 Tắt cloud-mqtt (giả lập outage 720s)...
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+
+## Cloud MQTT OFF lúc 12:58:45
+  [OUTAGE] queue: 0 batch (max: 0) | 5s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 10s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 15s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 20s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 25s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 31s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 36s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 41s / 720s
+  [OUTAGE] queue: 0 batch (max: 0) | 46s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 51s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 56s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 61s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 66s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 71s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 76s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 81s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 86s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 91s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 96s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 101s / 720s
+  [OUTAGE] queue: 48 batch (max: 48) | 106s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 111s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 116s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 122s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 127s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 132s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 137s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 142s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 147s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 152s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 157s / 720s
+  [OUTAGE] queue: 96 batch (max: 96) | 162s / 720s
+  [OUTAGE] queue: 102 batch (max: 102) | 167s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 172s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 177s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 182s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 187s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 192s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 197s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 202s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 207s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 212s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 218s / 720s
+  [OUTAGE] queue: 144 batch (max: 144) | 223s / 720s
+  [OUTAGE] queue: 162 batch (max: 162) | 228s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 233s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 238s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 243s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 248s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 253s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 258s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 263s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 268s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 273s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 278s / 720s
+  [OUTAGE] queue: 192 batch (max: 192) | 283s / 720s
+  [OUTAGE] queue: 216 batch (max: 216) | 288s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 293s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 298s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 303s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 308s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 314s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 319s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 324s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 329s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 334s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 339s / 720s
+  [OUTAGE] queue: 240 batch (max: 240) | 344s / 720s
+  [OUTAGE] queue: 270 batch (max: 270) | 349s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 354s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 359s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 364s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 369s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 374s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 379s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 384s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 389s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 394s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 399s / 720s
+  [OUTAGE] queue: 288 batch (max: 288) | 404s / 720s
+  [OUTAGE] queue: 330 batch (max: 330) | 410s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 415s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 420s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 425s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 430s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 435s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 440s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 445s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 450s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 455s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 460s / 720s
+  [OUTAGE] queue: 336 batch (max: 336) | 465s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 470s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 475s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 480s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 485s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 490s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 495s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 501s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 506s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 511s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 516s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 521s / 720s
+  [OUTAGE] queue: 384 batch (max: 384) | 526s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 531s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 536s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 541s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 546s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 551s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 556s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 561s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 566s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 571s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 576s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 582s / 720s
+  [OUTAGE] queue: 432 batch (max: 432) | 587s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 592s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 597s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 602s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 607s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 612s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 617s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 622s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 627s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 632s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 637s / 720s
+  [OUTAGE] queue: 480 batch (max: 480) | 642s / 720s
+  [OUTAGE] queue: 486 batch (max: 486) | 647s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 652s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 658s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 663s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 668s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 673s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 678s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 683s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 688s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 693s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 698s / 720s
+  [OUTAGE] queue: 528 batch (max: 528) | 703s / 720s
+  [OUTAGE] queue: 552 batch (max: 552) | 708s / 720s
+  [OUTAGE] queue: 576 batch (max: 576) | 713s / 720s
+  [OUTAGE] queue: 576 batch (max: 576) | 718s / 720s
+  [OUTAGE] queue: 576 batch (max: 576) | 723s / 720s
+
+🟢 Bật lại cloud-mqtt lúc 13:10:48 — chờ queue xả về 0...
+** WARNING: connection is not using a post-quantum key exchange algorithm.
+** This session may be vulnerable to "store now, decrypt later" attacks.
+** The server may need to be upgraded. See https://openssh.com/pq.html
+## Cloud MQTT ON lại lúc 13:10:49 — chờ queue xả về 0...
+  [RECOVERY] queue: 576 batch | 6s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 11s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 16s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 21s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 26s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 31s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 36s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 41s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 46s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 51s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 56s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 61s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 66s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 71s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 76s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 81s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 86s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 91s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 96s sau khi bật lại
+  [RECOVERY] queue: 576 batch | 102s sau khi bật lại
+  [RECOVERY] queue: 173 batch | 107s sau khi bật lại
+  [RECOVERY] queue: 0 batch | 112s sau khi bật lại
+
+📊 [POST-RECOVERY] Theo dõi thêm 600s để xác nhận hệ thống ổn định...
+  [POST 10s/600s] tuples=301497 | queue=0
+  [POST 20s/600s] tuples=303963 | queue=0
+  [POST 30s/600s] tuples=306444 | queue=0
+  [POST 40s/600s] tuples=308922 | queue=0
+  [POST 50s/600s] tuples=311400 | queue=0
+  [POST 60s/600s] tuples=313877 | queue=0
+  [POST 70s/600s] tuples=316354 | queue=0
+  [POST 80s/600s] tuples=318841 | queue=0
+  [POST 90s/600s] tuples=321312 | queue=0
+  [POST 100s/600s] tuples=323779 | queue=0
+  [POST 111s/600s] tuples=326250 | queue=0
+  [POST 121s/600s] tuples=328725 | queue=0
+  [POST 131s/600s] tuples=331215 | queue=0
+  [POST 141s/600s] tuples=333688 | queue=0
+  [POST 151s/600s] tuples=336320 | queue=0
+  [POST 161s/600s] tuples=338801 | queue=0
+  [POST 171s/600s] tuples=341275 | queue=0
+  [POST 181s/600s] tuples=343752 | queue=0
+  [POST 191s/600s] tuples=346233 | queue=0
+  [POST 201s/600s] tuples=348867 | queue=0
+  [POST 212s/600s] tuples=351342 | queue=0
+  [POST 222s/600s] tuples=353972 | queue=0
+  [POST 232s/600s] tuples=356450 | queue=0
+  [POST 242s/600s] tuples=358923 | queue=0
+  [POST 252s/600s] tuples=361404 | queue=0
+  [POST 262s/600s] tuples=363871 | queue=0
+  [POST 272s/600s] tuples=366491 | queue=0
+  [POST 282s/600s] tuples=368965 | queue=0
+  [POST 292s/600s] tuples=371432 | queue=0
+  [POST 302s/600s] tuples=373893 | queue=0
+  [POST 312s/600s] tuples=376370 | queue=0
+  [POST 323s/600s] tuples=378837 | queue=0
+  [POST 333s/600s] tuples=381309 | queue=0
+  [POST 343s/600s] tuples=383773 | queue=0
+  [POST 353s/600s] tuples=386393 | queue=0
+  [POST 363s/600s] tuples=388851 | queue=0
+  [POST 373s/600s] tuples=391471 | queue=0
+  [POST 383s/600s] tuples=393946 | queue=0
+  [POST 393s/600s] tuples=396404 | queue=0
+  [POST 403s/600s] tuples=398873 | queue=0
+  [POST 413s/600s] tuples=401494 | queue=0
+  [POST 423s/600s] tuples=403957 | queue=0
+  [POST 434s/600s] tuples=406433 | queue=0
+  [POST 444s/600s] tuples=408901 | queue=0
+  [POST 454s/600s] tuples=411516 | queue=0
+  [POST 464s/600s] tuples=413987 | queue=0
+  [POST 474s/600s] tuples=416452 | queue=0
+  [POST 484s/600s] tuples=418918 | queue=0
+  [POST 494s/600s] tuples=421383 | queue=0
+  [POST 504s/600s] tuples=423844 | queue=0
+  [POST 514s/600s] tuples=426299 | queue=0
+  [POST 524s/600s] tuples=428768 | queue=0
+  [POST 534s/600s] tuples=431239 | queue=0
+  [POST 545s/600s] tuples=433712 | queue=0
+  [POST 555s/600s] tuples=436179 | queue=0
+  [POST 565s/600s] tuples=438637 | queue=0
+  [POST 575s/600s] tuples=441109 | queue=0
+  [POST 585s/600s] tuples=443573 | queue=0
+  [POST 595s/600s] tuples=446030 | queue=0
+  [POST 605s/600s] tuples=448502 | queue=0
+
+
+## KẾT QUẢ
+
+| Chỉ số | Giá trị |
+|---|---|
+| **Max Queue Depth** | **576** batch |
+| **Recovery Time** | **112s** (queue về 0 sau khi cloud online) |
+| **Data Loss** | **0.0%** (đã queue 576, drain thành công 576, còn kẹt 0) |
+| Tuples xử lý tại gateway trong phiên | 365476 (gateway KHÔNG dừng xử lý khi cloud offline) |
+
+✅ PASS: Store-and-Forward hoạt động đúng khi có lỗi mạng — queue tăng khi offline, xả hết khi online, không mất dữ liệu.
+
+Báo cáo này (số chuẩn): results/remeasure/aiops/slo/live/kb2_offline_20261107-125330.md
+Ảnh minh hoạ: panel 'Store-and-Forward Queue Depth' trên Grafana (đường tăng→về 0).
+
+════════════════════════════════════════════════════════════════
+ ✅ XONG KB2 — KẾT QUẢ:
+    Max Queue Depth : 576 batch
+    Recovery Time   : 112s
+    Data Loss       : 0.0%
+────────────────────────────────────────────────────────────────
+ 📁 Số chuẩn: results/remeasure/aiops/slo/live/kb2_offline_20261107-125330.md
+
+ 📸 GIỜ VÀO CHỤP ẢNH Grafana:
+    http://localhost:3000/d/fog-vs-mono-001/fog?from=1794031124000&to=1794032596000&tz=Asia%2FHo_Chi_Minh
+    (login admin/admin — URL đã ghim đúng khoảng thời gian phiên này)
+    Panel cần chụp: 'Store-and-Forward Queue Depth' (đường tăng rồi về 0)
+    👉 LƯU ẢNH VÀO: results/remeasure/aiops/slo/live/img/
+════════════════════════════════════════════════════════════════

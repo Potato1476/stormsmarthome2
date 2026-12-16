@@ -1,0 +1,44 @@
+{
+ "case": "wan_degradation_s2",
+ "scenario": "wan_degradation",
+ "seed": 20260727,
+ "label": "wan_degradation",
+ "incident_id": "INC-915-19",
+ "context": "rag",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31993,
+  "output_tokens": 1554,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0135
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch ở t=870s lên đỉnh 446.25 batch tại t=2670s (tốc độ tích lũy ~0.25 batch/s), sau đó xả sạch về 0.0 batch lúc t=2730s",
+   "flush_latency_ms dao động cao hơn bình thường (nền ~800.87 ms) nhưng ổn định trong khoảng 1,500 ms đến 3,420 ms (không đạt mức timeout ~10,000 ms của wan_outage)",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.03 đến 0.08 (baseline mean ~0.05) và cloud_fail_rate luôn bằng 0.0",
+   "Controller ghi nhận chuyển từ NORMAL sang DEGRADED lúc t=915s và lên CRITICAL lúc t=1980s khi queue_depth vượt ngưỡng cảnh báo, rồi trở về NORMAL lúc t=2925s"
+  ],
+  "impact": "Hàng đợi lưu trữ tạm thời (store-and-forward) tăng cao đến 446.25 batch do mạng WAN bị suy thoái (wan_degradation), làm chậm quá trình flush nhưng vẫn duy trì kết nối thành công mà không làm mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (packet loss, jitter, băng thông giới hạn) bằng các công cụ như tc/netem",
+   "Theo dõi cấu hình núm phân bố GZIP và flush frequency của controller để tối ưu hóa việc truyền dữ liệu khi mạng suy thoái",
+   "Kiểm tra tải trên các interface mạng của gateway fog và router biên"
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident INC-915-19\n\n#### 1. Tóm tắt\nIncident **INC-915-19** được hệ thống MAPE-K phát hiện lúc $t = 915\\text{s}$ và tự động hồi phục đóngincident lúc $t = 2925\\text{s}$ (tổng thời gian kéo dài 2010 giây). Đỉnh điểm hệ thống đạt trạng thái **CRITICAL** với queue_depth đạt $446.25\\text{ batch}$ và flush_latency_ms đạt $3,420.44\\text{ ms}$.\n\n#### 2. Dòng thời gian\n- **$t = 915\\text{s}$**: Controller phát hiện bất thường, chuyển mode từ **NORMAL** sang **DEGRADED** do `queue_depth` = $7.5\\text{ batch}$ ($z = 6.33$) và `flush_latency_ms` = $2,208.12\\text{ ms}$ (CUSUM vượt $8.0\\sigma$).\n- **$t = 915\\text{s} \\rightarrow 1980\\text{s}$**: `queue_depth` tích lũy liên tục từ $0\\text{ batch}$ lên $273.75\\text{ batch}$.\n- **$t = 1980\\text{s}$**: Controller leo thang lên **CRITICAL** khi `queue_depth` vượt ngưỡng cảnh báo ($273.75\\text{ batch} \\ge 30$).\n- **$t = 2670\\text{s}$**: Đạt đỉnh `queue_depth` ở mức **$446.25\\text{ batch}$** và `flush_latency_ms` = **$3,400.34\\text{ ms}$**.\n- **$t = 2730\\text{s}$**: `queue_depth` giảm đột ngột về $0.0\\text{ batch}$ (quá trình xả hàng đợi hoàn tất).\n- **$t = 2925\\text{s}$**: Controller hạ thang về **NORMAL**, đóng hoàn toàn sự cố.\n\n#### 3. Nguyên nhân gốc\n- **wan_degradation (Mạng WAN suy thoái)**: Đường truyền WAN không bị đứt hoàn toàn (vẫn flush thành công, không gặp timeout ~10,000 ms như sự cố đứt mạng WAN), nhưng bị suy giảm băng thông / tăng độ trễ (dao động từ $1,500\\text{ ms}$ đến $3,420\\text{ ms}$). Điều này làm tốc độ gửi dữ liệu chậm hơn tốc độ sinh dữ liệu, dẫn đến hàng đợi `queue_depth` tăng dần.\n\n#### 4. Bằng chứng cụ thể\n- **Queue Depth**: Tăng tuyến tính từ $0.0\\text{ batch}$ ($t = 870\\text{s}$) lên đỉnh $446.25\\text{ batch}$ ($t = 2670\\text{s}$) và được xả sạch về $0.0\\text{ batch}$ lúc $t = 2730\\text{s}$.\n- **Flush Latency**: Duy trì trong khoảng $1,500\\text{ ms}$ đến $3,420.44\\text{ ms}$ (cao hơn baseline mean $800.87\\text{ ms}$, nhưng chưa chạm mốc timeout đứt mạng $\\ge 10,000\\text{ ms}$).\n- **Cloud Metrics**: `cloud_capacity` dao động ổn định quanh mức thấp $0.03 - 0.08$ (baseline mean $0.0529$) và `cloud_fail_rate` luôn bằng $0.0$, loại trừ khả năng suy thoái phía Cloud.\n\n#### 5. Khuyến nghị\n- Kiểm tra chất lượng đường truyền WAN, rà soát các thiết bị mạng trung gian (router, switch) hoặc đường truyền cáp quang giữa gateway biên và cloud để phát hiện nghẽn mạng hoặc packet loss.\n- Đánh giá hiệu quả của các núm phân bố (flush frequency, GZIP level) trong điều kiện băng thông hạn chế để cải thiện tốc độ truyền tải."
+ }
+}

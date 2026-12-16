@@ -1,0 +1,44 @@
+{
+ "case": "cloud_degradation_s1",
+ "scenario": "cloud_degradation",
+ "seed": 20260726,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1170-8",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 20784,
+  "output_tokens": 1420,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.6,
+  "cost_usd": 0.0098
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.571,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~800-1000 ms lên đỉnh điểm 20,973.57 ms (vượt ngưỡng CRIT >= 15000 ms)",
+   "queue_depth luôn giữ bằng tuyệt đối 0.0 trong suốt thời gian diễn ra sự cố (từ t=1005s đến t=5385s)",
+   "cloud_capacity duy trì ổn định ở mức nền ~0.04 - 0.07 (dưới ngưỡng 0.60)",
+   "Controller chuyển mode từ NORMAL sang DEGRADED lúc t=1170s và leo thang lên CRITICAL lúc t=3705s do flush_latency_ms vi phạm ngưỡng WARN (5000 ms) và CRIT"
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh gần 21 giây), gây ảnh hưởng đến thời gian thực của pipeline thu thập dữ liệu nhưng không làm mất dữ liệu (nhờ hàng đợi store-and-forward không phải kích hoạt do WAN vẫn hoạt động).",
+  "recommended_actions": [
+   "Kiểm tra tình trạng đường truyền WAN giữa biên và cloud (băng thông, độ trễ mạng, cấu hình tc/netem)",
+   "Kiểm tra hiệu năng xử lý mạng/giao thức MQTT và GZIP trên các gateway biên (fog)",
+   "Theo dõi sát sao flush_latency_ms và các núm phân bố (flush multiplier, GZIP level) nếu cần giảm tải cho đường truyền"
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-1170-8\n\n## Tóm tắt\nIncident `INC-1170-8` được ghi nhận từ thời điểm $t = 1170\\text{ s}$ đến $t = 5385\\text{ s}$ (được đóng cưỡng bức khi kết thúc phiên đo). Sự cố đạt mức đỉnh `CRITICAL` do độ trễ flush (`flush_latency_ms`) tăng liên tục và vượt qua ngưỡng nghiêm trọng.\n\n## Dòng thời gian\n- **$t = 1005\\text{ s} - 1125\\text{ s}$**: `flush_latency_ms` bắt đầu trôi tăng nhẹ từ nền ~880 ms lên ~1020 ms. `queue_depth` = 0.0, `cloud_capacity` ổn định ~0.05.\n- **$t = 1170\\text{ s}$**: Controller ghi nhận drift tích lũy vượt $8.0\\sigma$ (`flush_latency_ms` = 1070.79 ms) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t = 2745\\text{ s}$**: `flush_latency_ms` vượt mốc 5,000 ms (5,101.91 ms).\n- **$t = 3705\\text{ s}$**: `flush_latency_ms` đạt 13,425.65 ms, Controller leo thang mode từ `DEGRADED` lên `CRITICAL`.\n- **$t = 4185\\text{ s} - 5385\\text{ s}$**: `flush_latency_ms` đạt đỉnh 20,973.57 ms vào cuối sự cố, trong khi `queue_depth` vẫn giữ nguyên ở mức 0.0.\n\n## Nguyên nhân gốc\n- **Cloud degradation** hoặc **WAN degradation**: Do `queue_depth` duy trì hoàn toàn bằng 0.0 tuyệt đối trong suốt thời gian diễn ra sự cố, ta loại trừ khả năng đứt WAN hoàn toàn (vì đứt WAN sẽ làm queue tăng tuyến tính). Tuy nhiên, `flush_latency_ms` tăng trôi dần từ ~880 ms lên đến ~20,973 ms trong khi `cloud_capacity` vẫn thấp (~0.05), chỉ ra rằng tầng mạng WAN/giao tiếp giữa fog và cloud bị suy thoái nghiêm trọng (WAN degradation), khiến việc truyền dữ liệu gặp trở ngại lớn nhưng kết nối vẫn chưa bị ngắt đứt hoàn toàn.\n\n## Bằng chứng\n- `flush_latency_ms` tăng từ ~880.84 ms ($t=1005\\text{ s}$) lên đỉnh 20,973.57 ms.\n- `queue_depth` = 0.0 xuyên suốt toàn bộ các mốc thời gian từ $t=1005\\text{ s}$ đến $t=5385\\text{ s}$.\n- `cloud_capacity` dao động bình thường ở mức 0.03 - 0.07 (dưới ngưỡng 0.60).\n- Bản ghi quyết định (Decisions log) cho thấy chuyển mode sang `DEGRADED` tại $t=1170\\text{ s}$ và `CRITICAL` tại $t=3705\\text{ s}$ do `flush_latency_ms` vượt các rào cản (`13425.6ms >= warn 5000`).\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (độ trễ mạng, packet loss, băng thông) giữa các gateway biên và cloud.\n2. Kiểm tra cấu hình nén GZIP và kích thước gói tin flush trên các gateway biên.\n3. Xem xét điều chỉnh các núm phân bố (ví dụ: tăng mức nén GZIP hoặc giảm tần suất/tải flush nếu cần) để giảm áp lực lên đường truyền WAN đang bị suy thoái."
+ }
+}

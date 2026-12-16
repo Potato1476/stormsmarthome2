@@ -1,0 +1,44 @@
+{
+ "case": "wan_degradation_s0",
+ "scenario": "wan_degradation",
+ "seed": 20260725,
+ "label": "wan_degradation",
+ "incident_id": "INC-915-4",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 23268,
+  "output_tokens": 1448,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0106
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0 lên đỉnh 450.0 batch (tại t=2655s), tốc độ tăng trung bình khoảng 0,18 batch/s, sau đó xả về 0 tại t=2745s",
+   "flush_latency_ms dao động tăng cao trong khoảng 1.500 ms đến 3.485 ms (vượt mức nền 798,8 ms) nhưng không đạt mức timeout 10.000 ms",
+   "cloud_capacity ổn định ở mức thấp ~0,05 và cloud_fail_rate = 0,0 suốt thời gian sự cố",
+   "Controller chuyển từ NORMAL sang DEGRADED tại t=915s, leo thang lên CRITICAL tại t=1980s (queue_depth = 273,75 batch >= 30), và hạ thang về NORMAL tại t=2925s"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 450 batch do WAN suy thoái (không đứt hẳn), độ trễ flush tăng cao dao động 1,5s - 3,5s nhưng hệ thống không mất dữ liệu nhờ cơ chế store-and-forward và tự phục hồi hoàn toàn về 0 lúc t=2745s.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và độ trễ mạng giữa fog gateway và cloud",
+   "Theo dõi các núm phân bố flush và GZIP trên gateway nếu WAN tiếp tục suy thoái",
+   "Kiểm tra cấu hình QoS mạng hoặc thiết bị định tuyến tại biên Fog"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-915-4\n\n### 1. Tóm tắt\nIncident **INC-915-4** bắt đầu lúc $t=915\\text{ s}$ và kết thúc hoàn toàn lúc $t=2925\\text{ s}$ (tổng thời gian kéo dài 2.010 giây). Hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED`, leo thang lên `CRITICAL` và sau đó phục hồi về `NORMAL`. Nguyên nhân gốc là **WAN suy thoái (wan_degradation)**.\n\n### 2. Dòng thời gian\n- **$t=915\\text{ s}$**: Controller phát hiện bất thường, chuyển từ `NORMAL` sang `DEGRADED` do `queue_depth` = 7.5 batch ($z=6.33$) và `flush_latency_ms` = 2.550,28 ms ($z=2.23$).\n- **$t=1980\\text{ s}$**: Controller leo thang lên `CRITICAL` khi `queue_depth` đạt 273,75 batch (vượt ngưỡng cảnh báo 30 batch).\n- **$t=2655\\text{ s}$**: `queue_depth` đạt đỉnh tối đa **450,0 batch**, trong khi `flush_latency_ms` đạt đỉnh **3.444,65 ms**.\n- **$t=2745\\text{ s}$**: `queue_depth` được xả sạch về 0.0 batch.\n- **$t=2925\\text{ s}$**: Controller hạ thang hoàn toàn về `NORMAL`, đóng incident.\n\n### 3. Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**. Phân biệt rõ với đứt WAN hoàn toàn (`wan_outage` - queue tăng nhanh ~0,8/s và latency kẹt ở timeout 10.000 ms) hay suy thoái cloud (`cloud_degradation` - queue = 0 và latency tăng dần):\n- `queue_depth` tăng chậm, đều đặn lên đỉnh 450 batch.\n- `flush_latency_ms` dao động cao trong khoảng 1.500 ms đến 3.485 ms (vượt mức nền trung bình 798,87 ms) nhưng **không** đạt mức timeout 10.000 ms.\n- `cloud_capacity` duy trì ổn định ở mức ~0,05 và `cloud_fail_rate` = 0.0, chứng tỏ phía Cloud hoàn toàn bình thường.\n\n### 4. Bằng chứng\n- `queue_depth`: Tăng từ 0.0 batch lên đỉnh 450.0 batch tại $t=2655\\text{ s}$ và xả về 0.0 batch tại $t=2745\\text{ s}$.\n- `flush_latency_ms`: Dao động ở mức cao (ví dụ: 3.394,04 ms tại $t=1125\\text{ s}$, 3.485,51 ms tại $t=2340\\text{ s}$) so với baseline mean = 798,87 ms.\n- `cloud_capacity`: Không có biến động, duy trì ~0,05 (baseline mean = 0.053).\n- `cloud_fail_rate`: Bằng 0.0 xuyên suốt sự cố.\n\n### 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, hiện tượng nghẽn mạng hoặc giới hạn băng thông giữa fog gateway và cloud.\n2. Theo dõi các núm phân bố flush (tăng tần suất flush hoặc điều chỉnh nén GZIP) nếu hiện tượng WAN suy thoái lặp lại.\n3. Kiểm tra thiết bị định tuyến mạng tại biên (edge router/switch)."
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "case": "cloud_degradation_s2",
+ "scenario": "cloud_degradation",
+ "seed": 20260727,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1155-22",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25684,
+  "output_tokens": 1413,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.706,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~826 ms lúc t_rel = 1005 s lên đỉnh 20,976.98 ms lúc t_rel = 4485 s (vượt ngưỡng cảnh báo CRITICAL >= 15000 ms)",
+   "queue_depth duy trì ổn định tuyệt đối ở mức 0.0 batch trong toàn bộ phiên đo (từ t_rel = 1005 s đến 5385 s)",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.04 - 0.07 (dưới ngưỡng cảnh báo 0.60)",
+   "Controller ghi nhận chuyển mode sang DEGRADED tại t_rel = 1155 s do flush_latency_ms drift tích lũy và leo thang lên CRITICAL tại t_rel = 3780 s khi flush_latency_ms đạt 13,719.18 ms (vượt ngưỡng 5000 ms)"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao nghiêm trọng (đạt đỉnh ~20.9s), gây suy giảm hiệu năng truyền dữ liệu định kỳ của fog gateways nhưng không làm mất dữ liệu nhờ không có hiện tượng nghẽn hàng đợi store-and-forward (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa các gateway biên và cloud (độ trễ mạng, băng thông, packet loss)",
+   "Kiểm tra cấu hình và tải của các tiến trình xử lý mạng hoặc proxy tại biên",
+   "Theo dõi tài nguyên mạng tại các nút gateway fog và cloud ingress"
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố INC-1155-22\n\n## Tóm tắt\nSự cố **INC-1155-22** diễn ra từ thời điểm `t_rel = 1155 s` đến `5385 s`, đạt đỉnh trạng thái **CRITICAL**. Nguyên nhân gốc rễ được xác định là **cloud_degradation** (suy thoái phía cloud) khi độ trễ flush tăng cao liên tục trong khi hàng đợi store-and-forward hoàn toàn trống (`queue_depth = 0`).\n\n## Dòng thời gian\n- **t_rel = 1005s - 1155s**: Hệ thống bắt đầu ghi nhận hiện tượng trôi độ trễ flush (`flush_latency_ms` vượt nền baseline ~826 ms).\n- **t_rel = 1155s**: Controller phát hiện CUSUM drift tích lũy vượt ngưỡng, chuyển trạng thái từ **NORMAL** sang **DEGRADED**.\n- **t_rel = 1275s**: `flush_latency_ms` chính thức khởi phát lệch khỏi nền (`onset_rel = 1275s`).\n- **t_rel = 3780s**: `flush_latency_ms` đạt 13,719.18 ms (vượt ngưỡng WARNING 5000ms), controller leo thang trạng thái lên **CRITICAL**.\n- **t_rel = 4485s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20,976.98 ms**.\n- **t_rel = 5385s**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## Nguyên nhân gốc\n**Cloud degradation** (Suy thoái dịch vụ cloud / điểm nghẽn xử lý cloud):\n- `flush_latency_ms` tăng dần đều theo thời gian từ mức ~800 ms lên tới ~20,976 ms.\n- `queue_depth` luôn giữ nguyên ở mức **0.0**, chứng tỏ kết nối WAN giữa fog và cloud vẫn hoạt động thông suốt (không đứt WAN, không cần dùng store-and-forward batch).\n- `cloud_capacity` duy trì ở mức thấp ổn định (~0.04 - 0.07), `cloud_fail_rate = 0`, cho thấy các gói tin vẫn được xử lý thành công nhưng bị trễ thời gian phản hồi từ phía cloud.\n\n## Bằng chứng\n1. **Flush Latency**: Tăng liên tục từ `914.67 ms` (t_rel = 1005s) lên đỉnh `20,976.98 ms` (t_rel = 4485s), vượt xa ngưỡng CRITICAL (15000 ms).\n2. **Queue Depth**: Đo được giá trị bằng `0.0` trong toàn bộ sự cố (từ t_rel = 1005s đến 5385s), loại trừ khả năng đứt WAN.\n3. **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động bình thường quanh `0.04 - 0.07`, `cloud_fail_rate` bằng `0.0`.\n4. **Controller Decisions**: Ghi nhận chuyển trạng thái `NORMAL -> DEGRADED` tại t_rel = 1155s và `DEGRADED -> CRITICAL` tại t_rel = 3780s dựa trên tín hiệu `flush_latency_ms`.\n\n## Khuyến nghị\n1. Kiểm tra tải và hiệu năng của các bolt merge / dịch vụ nhận dữ liệu phía Cloud.\n2. Kiểm tra tài nguyên CPU/Memory/Network của hạ tầng Cloud EC2 / Kubernetes cluster nhận dữ liệu.\n3. Tinh chỉnh các núm phân bố GZIP hoặc batch size tạm thời nếu cần thiết để giảm áp lực xử lý cho cloud ingress."
+ }
+}

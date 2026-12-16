@@ -78,12 +78,12 @@
       "scenario": "cloud_degraded",
       "fault_start": 900,
       "v1_detect": null,
-      "v2_detect": 1095,
+      "v2_detect": 1185,
       "v2_detector": "CUSUM",
-      "crit_cross": 3900,
-      "v2_ttd": 195,
-      "v2_lead": 2805,
-      "raw_events": 288,
+      "crit_cross": 3855,
+      "v2_ttd": 285,
+      "v2_lead": 2670,
+      "raw_events": 282,
       "incidents": 1
     },
     {

@@ -1,0 +1,44 @@
+{
+ "case": "cloud_degradation_s0",
+ "scenario": "cloud_degradation",
+ "seed": 20260725,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1125-20",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 40438,
+  "output_tokens": 1649,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.7,
+  "cost_usd": 0.0163
+ },
+ "n_messages": 8,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ nền ~818.7ms (tại t=1005s) trôi dần lên mức đỉnh 20981.57ms (tại t=4785s)",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong toàn bộ thời gianIncident từ t=1005s đến t=5385s",
+   "cloud_capacity duy trì ổn định quanh mức nền thấp (~0.04 đến 0.08) và cloud_fail_rate giữ nguyên ở mức 0.0",
+   "Controller ghi nhận chuyển sang DEGRADED tại t=1125s (do CUSUM flush_latency_ms drift tích lũy vượt 8.0σ) và leo thang lên CRITICAL tại t=3810s (do flush_latency_ms đạt 13821.06ms vượt ngưỡng 5000ms)"
+  ],
+  "impact": "Hệ thống bị suy thoái hiệu năng nghiêm trọng (đạt mức CRITICAL), độ trễ flush dữ liệu lên cloud tăng cao kỷ lục lên tới ~20.98 giây, gây chậm trễ trong việc cập nhật phân tích thời gian thực trên cloud mặc dù kết nối WAN vẫn duy trì và không có dữ liệu bị mất (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên của Cloud EC2 / dịch vụ merge bolt phía cloud để phát hiện nghẽn xử lý",
+   "Kiểm tra băng thông và độ trễ đường truyền WAN phía cloud",
+   "Điều chỉnh các núm phân bố cấp độ GZIP hoặc batch flush nếu cần thiết để giảm tải cho cloud"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1125-20\n\n## Tóm tắt\nIncident **INC-1125-20** được kích hoạt lúc `t=1125s` và kéo dài qua khỏi thời điểm kết thúc phiên đo (đóng cưỡng bức tại `t=5385s`). Đỉnh điểm hệ thống đạt trạng thái **CRITICAL** với độ trễ flush (`flush_latency_ms`) lên tới **20,981.57 ms**. Dựa trên phân tích dữ liệu thực tế từ các tín hiệu, nguyên nhân gốc rễ của sự cố này là **cloud_degradation** (suy thoái phía cloud).\n\n## Dòng thời gian\n- **t = 1005s – 1125s**: `flush_latency_ms` bắt đầu trôi nhẹ khỏi giá trị nền (~818.7 ms), đạt giá trị 1,044.9 ms với phát hiện CUSUM drift tích lũy vượt 8.0σ.\n- **t = 1125s**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED`. `queue_depth` vẫn giữ ở mức `0.0`.\n- **t = 3810s**: `flush_latency_ms` đạt 13,821.06 ms (vượt ngưỡng cảnh báo 5,000 ms), Controller leo thang lên trạng thái `CRITICAL`.\n- **t = 4785s**: `flush_latency_ms` đạt đỉnh cao nhất là **20,981.57 ms**.\n- **t = 5385s**: Phiên đo kết thúc và incident bị đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**. \nPhân biệt then chốt:\n1. `queue_depth` duy trì tuyệt đối ở mức `0.0` trong toàn bộ incident, chứng tỏ kết nối WAN hoàn toàn bình thường, không có hiện tượng đứt kết nối WAN (nếu WAN đứt, hàng đợi đĩa sẽ tăng tuyến tính ~0.8 batch/s).\n2. `flush_latency_ms` tăng trôi dần từ ~800 ms lên hơn 20,000 ms mà hàng đợi vẫn bằng 0, đây là dấu hiệu đặc trưng của việc WAN vẫn sống nhưng phía Cloud gặp suy thoái/nghẽn xử lý, khiến thời gian hoàn tất một lần flush bị kéo dài đáng kể.\n\n## Bằng chứng\n- `flush_latency_ms` tăng liên tục từ mức nền `818.74 ms` lên đỉnh `20,981.57 ms`.\n- `queue_depth` = `0.0` trong suốt toàn bộ phiên đo (từ t=1005s đến t=5385s).\n- `cloud_capacity` dao động ổn định ở mức nền thấp (~0.04 đến 0.08) và `cloud_fail_rate` = `0.0`.\n- Nhật ký Controller ghi nhận chuyển trạng thái `DEGRADED` tại `t=1125s` và `CRITICAL` tại `t=3810s`.\n\n## Khuyến nghị\n1. Kiểm tra tài nguyên tính toán (CPU/Memory/Disk I/O) của cụm Cloud EC2 và các tác vụ merge bolt phía cloud.\n2. Kiểm tra log của các dịch vụ nhận dữ liệu trên cloud để tìm điểm nghẽn cổ chai (bottleneck).\n3. Xem xét điều chỉnh tạm thời các núm phân bố cấu hình (như tăng mức nén GZIP hoặc gom batch lớn hơn nếu phù hợp) để giảm số lượng request đồng thời lên cloud."
+ }
+}

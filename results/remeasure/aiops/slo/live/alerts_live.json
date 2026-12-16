@@ -1,0 +1,83 @@
+{
+ "wan_off": 1794031125,
+ "wan_on": 1794031849,
+ "alerts": [
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-01",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-02",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-03",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-04",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-05",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-06",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-07",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "OfflineQueueGrowing",
+   "target": "gw-08",
+   "legacy": true,
+   "fire_after_off_s": 240,
+   "resolve_after_on_s": 101
+  },
+  {
+   "alert": "SLOFastBurn",
+   "target": "delivery",
+   "legacy": false,
+   "fire_after_off_s": 195,
+   "resolve_after_on_s": 116
+  },
+  {
+   "alert": "SLOFastBurn",
+   "target": "freshness",
+   "legacy": false,
+   "fire_after_off_s": 720,
+   "resolve_after_on_s": 386
+  },
+  {
+   "alert": "SLOSlowBurn",
+   "target": "freshness",
+   "legacy": false,
+   "fire_after_off_s": 1200,
+   "resolve_after_on_s": 1346
+  }
+ ]
+}

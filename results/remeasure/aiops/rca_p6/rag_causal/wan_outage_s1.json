@@ -1,0 +1,44 @@
+{
+ "case": "wan_outage_s1",
+ "scenario": "wan_outage",
+ "seed": 20260726,
+ "label": "wan_outage",
+ "incident_id": "INC-915-15",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20560,
+  "output_tokens": 1387,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch tại t=870s lên đỉnh 1440.0 batch tại t=2670s (tốc độ tăng ổn định ~0.8 batch/s)",
+   "flush_latency_ms nhảy vọt từ mức nền ~870 ms lên ~9150-10722 ms (đạt đỉnh 10722.91 ms tại t=2610s), chạm ngưỡng timeout ~10000 ms của publish MQTT",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (không onset) trong suốt thời gian sự cố",
+   "Hệ thống store-and-forward xả hàng đợi hoàn toàn về 0.0 batch tại t=2820s sau khi WAN hồi phục"
+  ],
+  "impact": "Incident kéo dài từ t=915s đến t=3030s (tổng cộng 2115 giây), với mode đỉnh là CRITICAL. Hàng đợi store-and-forward tích lũy tối đa 1440.0 batch dữ liệu nhưng không làm mất dữ liệu nhờ cơ chế lưu trữ cục bộ. Độ trễ flush kẹt ở mức timeout ~10 giây trong toàn bộ thời gian sự cố.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN, cáp mạng vật lý hoặc cấu hình định tuyến giữa gateway biên và Cloud",
+   "Kiểm tra cấu hình netem / tc (traffic control) nếu đang chạy trên môi trường giả lập/thử nghiệm",
+   "Xác thực lại trạng thái của MQTT broker phía Cloud và tường lửa (firewall/security group) trung gian"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-915-15\n\n## Tóm tắt\nIncident `INC-915-15` xảy ra từ giây thứ `915` đến giây thứ `3030` (tổng thời gian 2115 giây) với đỉnh trạng thái đạt `CRITICAL`. Nguyên nhân gốc rễ được xác định là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc dữ liệu phải lưu trữ tạm thời vào hàng đợi biên (store-and-forward) và các lệnh flush bị timeout.\n\n## Dòng thời gian sự cố\n- **t = 870s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms = 671.62 ms`).\n- **t = 900s**: Khởi phát đồng thời sự tăng vọt của `queue_depth` (bắt đầu tích lũy batch) và `flush_latency_ms` (vượt ngưỡng timeout).\n- **t = 915s**: Vòng điều khiển ghi nhận cảnh báo và chuyển trạng thái hệ thống lên `CRITICAL` (`queue_depth = 24.0`, `flush_latency_ms = 10414.38 ms`).\n- **t = 915s đến t = 2670s**: `queue_depth` tăng tuyến tính đều đặn từ `24.0` batch lên đỉnh `1440.0` batch (tốc độ ~0.8 batch/s). `flush_latency_ms` duy trì ổn định ở mức timeout ~9100–10722 ms.\n- **t = 2700s - 2820s**: Kết nối WAN hồi phục, hàng đợi được xả nhanh chóng về `0.0` batch tại `t = 2820s`.\n- **t = 3030s**: Trạng thái hệ thống hạ dần qua `DEGRADED` và chính thức hồi phục về `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN Outage (Mất kết nối WAN hoàn toàn)**. \n- Bằng chứng rõ ràng phân biệt với WAN degradation hay Cloud degradation: `queue_depth` tăng tuyến tính với tốc độ đặc trưng của việc đứt đường truyền (~0.8 batch/s, đạt 1440 batch), trong khi `flush_latency_ms` kẹt cứng ở ngưỡng publish timeout (~10,000 ms).\n- Các tín hiệu phía cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường, chứng tỏ hệ thống Cloud không gặp sự cố, vấn đề nằm hoàn toàn ở đường truyền WAN biên-cloud.\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Tăng từ `0.0` batch (t=870s) lên đỉnh `1440.0` batch (t=2670s) và xả về `0.0` batch lúc `t=2820s`.\n2. **Flush Latency**: Nhảy vọt từ mức nền `671.62 ms` (t=870s) lên `9150.01 ms` (t=900s) và đạt đỉnh `10722.91 ms` (t=2610s).\n3. **Cloud Metrics**: Không ghi nhận bất kỳ onset hay bất thường nào (`cloud_fail_rate` duy trì ở mức 0).\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra trạng thái cáp mạng vật lý, đường truyền WAN hoặc thiết bị gateway biên tại thời điểm sự cố.\n2. Kiểm tra log của MQTT broker phía Cloud và các thiết bị tường lửa/security group trung gian.\n3. Nếu môi trường vận hành dùng công cụ giả lập mạng (như `tc/netem`), kiểm tra lại kịch bản cắt đứt kết nối WAN (`packet loss` hoặc `link down`)."
+ }
+}

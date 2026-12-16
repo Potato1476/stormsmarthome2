@@ -1,0 +1,43 @@
+{
+ "case": "cloud_degradation_s2",
+ "scenario": "cloud_degradation",
+ "seed": 20260727,
+ "label": "cloud_degradation",
+ "incident_id": "INC-1155-9",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 10636,
+  "output_tokens": 1301,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.6,
+  "cost_usd": 0.0064
+ },
+ "n_messages": 4,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 10,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~914 ms ở thời điểm t=1005s lên đỉnh 20976.98 ms ở t=4485s",
+   "queue_depth luôn giữ ở mức 0.0 tuyệt đối trong suốt thời gian diễn ra sự cố (từ t=1005s đến t=5385s)",
+   "Sự cố được kích hoạt tại t=1155s khi flush_latency_ms đạt 1028.93 ms với độ lệch CUSUM vượt 8.0σ"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (từ dưới 1 giây lên tới ~21 giây), làm chậm quá trình tổng hợp và truyền tải dữ liệu thời gian thực mà không làm mất mát dữ liệu (do queue_depth vẫn duy trì bằng 0).",
+  "recommended_actions": [
+   "Kiểm tra tải, hiệu năng và tài nguyên của các dịch vụ nhận dữ liệu / cụm EC2 / Bolt merge trên phía Cloud",
+   "Kiểm tra các chỉ số tài nguyên (CPU, memory, I/O) của Cloud backend",
+   "Theo dõi log của gateway và cloud connector để phát hiện các điểm nghẽn cổ chai trong việc xử lý request"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1155-9\n\n## 1. Tóm tắt\nSự cố `INC-1155-9` được ghi nhận bắt đầu từ thời điểm $t = 1155\\text{s}$ và kéo dài cho đến khi kết thúc phiên đo ($t = 5385\\text{s}$). Đỉnh điểm của sự cố ghi nhận độ trễ `flush_latency_ms` đạt mức rất cao `20976.98 ms`. Tuy nhiên, hàng đợi `queue_depth` hoàn toàn không bị ảnh hưởng và luôn giữ ở mức `0.0`. Điều này chứng tỏ kết nối WAN vẫn hoạt động bình thường, nguyên nhân gây nghẽn nằm ở phía hệ thống Cloud (Cloud Degradation).\n\n## 2. Dòng thời gian\n- **$t = 1005\\text{s} - 1125\\text{s}$**: Hệ thống bắt đầu ghi nhận độ trễ `flush_latency_ms` dịch chuyển tăng dần từ `914.67 ms` lên `1037.92 ms`.\n- **$t = 1155\\text{s}$**: Incident chính thức mở (`opened_at_rel = 1155`) do CUSUM phát hiện drift tích luỹ vượt $8.0\\sigma$ với giá trị `flush_latency_ms = 1028.93 ms`.\n- **$t = 1425\\text{s} - 3885\\text{s}$**: `flush_latency_ms` liên tục leo thang tuyến tính từ `1373.67 ms` lên ngưỡng `15836.01 ms`.\n- **$t = 4005\\text{s} - 5385\\text{s}$**: `flush_latency_ms` chạm đỉnh dao động trong khoảng từ `17602.83 ms` đến `20976.98 ms` (đỉnh điểm cao nhất đạt `20976.98 ms` tại $t = 4485\\text{s}$).\n- **$t = 5385\\text{s}$**: Phiên đo kết thúc và incident bị đóng cưỡng bức để phân tích.\n\n## 3. Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**: \n- `flush_latency_ms` trôi tăng dần liên tục trong suốt thời gian diễn ra sự cố.\n- `queue_depth` luôn giữ giá trị `0.0` trong toàn bộ chuỗi thời gian, loại trừ khả năng đứt WAN (nếu đứt WAN, `queue_depth` sẽ tăng và latency kẹt cứng ở mức timeout ~10.000 ms).\n- Việc độ trễ tăng cao dần mà WAN vẫn sống cho thấy các tiến trình xử lý / merge phía Cloud đang bị quá tải hoặc nghẽn cổ chai, làm chậm thời gian phản hồi API/giao thức nhận dữ liệu.\n\n## 4. Bằng chứng\n- `flush_latency_ms` tăng từ nền ~914 ms lên đỉnh `20976.98 ms`.\n- `queue_depth` = `0.0` xuyên suốt incident từ $t = 1005\\text{s}$ đến $t = 5385\\text{s}$.\n- Mở sự cố tại $t = 1155\\text{s}$ với `flush_latency_ms` = `1028.93 ms` (CUSUM drift > 8.0σ).\n\n## 5. Khuyến nghị\n1. Kiểm tra tải CPU, memory và I/O của hệ thống Cloud (EC2 instances, các Bolt merge tasks).\n2. Tối ưu hóa pipeline xử lý dữ liệu đến trên Cloud để giảm thời gian phản hồi flush request.\n3. Xem xét điều chỉnh các núm phân bố hoặc mở rộng quy mô tài nguyên Cloud nếu tình trạng suy thoái tái diễn."
+ }
+}
