@@ -182,6 +182,8 @@ ssh -i ~/.ssh/storm.pem ec2-user@13.55.158.135 \
    sudo journalctl -u gitops-agent@cloud -n 15 --no-pager -o cat'
 ```
 
+Số đo ngày 16/12: push lúc 16:25:30, test và build 5 image mất 1 phút 41 giây, EC2 chạy bản mới lúc 16:28:51. **Tổng khoảng 3 phút 20 giây, không thao tác tay.**
+
 Cần thấy `"status":"Synced"`, image `ghcr.io/potato1476/stormsmarthome2/...:sha-xxxxxxx` trùng với `images.env`, và log rolling update, health check, topology ACTIVE.
 
 > "Không có Kubernetes nên không dùng ArgoCD, nhưng làm đúng mô hình của nó. Agent trên EC2 tự kéo trạng thái mong muốn từ Git mỗi 60 giây, theo kiểu pull-based. EC2 không phải mở cổng nào cho CI. Agent thay từng container, chờ healthy, lỗi thì rollback và báo Slack. Ai sửa tay container trên máy thì agent tự đưa về đúng bản trong Git, tức là có phát hiện drift."
