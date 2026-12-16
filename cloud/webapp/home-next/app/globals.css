@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+
+html, body { height: 100%; }
+body {
+  background: #0F142B;
+  color: #0F142B;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'cv11', 'ss01';
+}
+
+@layer components {
+  /* Bề mặt kính sáng: nội dung chính, chữ tối trên nền trắng mờ */
+  .glass {
+    @apply rounded-[28px] border border-white/60 bg-[rgba(248,248,250,0.86)] shadow-glass backdrop-blur-xl backdrop-saturate-150;
+  }
+  /* Bề mặt kính tối: khung điều hướng nằm trực tiếp trên ảnh */
+  .glass-dark {
+    @apply border border-white/15 bg-white/10 backdrop-blur-xl;
+  }
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .focus-ring {
+    @apply outline-none focus-visible:ring-2 focus-visible:ring-warm focus-visible:ring-offset-2 focus-visible:ring-offset-transparent;
+  }
+}
+
+/* Thanh cuộn ngang của dãy pill: ẩn thanh nhưng vẫn cuộn được */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

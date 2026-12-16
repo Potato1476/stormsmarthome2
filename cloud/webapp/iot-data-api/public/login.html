@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E5238">
+<title>Đăng nhập · Điện nhà tôi</title>
+<meta name="description" content="Theo dõi tiền điện và thiết bị tốn điện của gia đình bạn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/home/tokens.css">
+<link rel="stylesheet" href="/static/home/app.css">
+</head>
+<body>
+
+<main class="auth">
+
+  <!-- Nửa kể chuyện: chỉ hiện trên màn hình rộng, mang con số thật -->
+  <section class="auth-tell" aria-hidden="true">
+    <div class="auth-mark">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M13 2 3 14h8l-1 8 10-12h-8z"/>
+      </svg>
+      Điện nhà tôi
+    </div>
+
+    <div>
+      <p class="auth-lede">Biết tiền điện đi đâu, trước khi hoá đơn về.</p>
+      <p class="auth-sub">
+        Từng ổ cắm trong nhà được đo liên tục ngay tại chỗ. Bạn thấy thiết bị nào
+        đang ngốn điện, còn bao nhiêu ngày nữa thì nhảy bậc giá, và được báo khi
+        công suất vượt ngưỡng bạn đặt. Mất mạng thì số đo được giữ ở nhà và gửi
+        bù khi có mạng lại.
+      </p>
+    </div>
+
+    <div class="auth-nums">
+      <div class="auth-num" style="--i:0"><b>30 phút</b><span>chi tiết từng thiết bị</span></div>
+      <div class="auth-num" style="--i:1"><b>6 bậc</b><span>tính đúng giá EVN luỹ tiến</span></div>
+      <div class="auth-num" style="--i:2"><b>0%</b><span>mất dữ liệu khi đứt mạng</span></div>
+    </div>
+  </section>
+
+  <!-- Nửa nhập liệu -->
+  <section class="auth-form-wrap">
+    <form class="auth-form" id="login-form" novalidate>
+      <div class="auth-mark-sm">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M13 2 3 14h8l-1 8 10-12h-8z"/>
+        </svg>
+        Điện nhà tôi
+      </div>
+
+      <div>
+        <h1 class="auth-h1">Đăng nhập</h1>
+        <p class="auth-p">Xem tiền điện và thiết bị của gia đình bạn.</p>
+      </div>
+
+      <div class="auth-alert" id="login-error" role="alert" hidden></div>
+
+      <div class="field">
+        <label for="username">Tên đăng nhập</label>
+        <input id="username" name="username" type="text" autocomplete="username"
+               autocapitalize="none" spellcheck="false"
+               aria-describedby="username-err">
+        <span class="err" id="username-err" role="alert" hidden></span>
+      </div>
+
+      <div class="field">
+        <label for="password">Mật khẩu</label>
+        <input id="password" name="password" type="password" autocomplete="current-password"
+               aria-describedby="password-err">
+        <span class="err" id="password-err" role="alert" hidden></span>
+      </div>
+
+      <button type="submit" class="btn" id="login-btn">
+        <span id="login-btn-text">Đăng nhập</span>
+      </button>
+
+      <p class="auth-foot">
+        Chưa có tài khoản? Liên hệ đơn vị lắp đặt thiết bị đo trong nhà bạn.
+      </p>
+
+    </form>
+  </section>
+
+</main>
+
+<script type="module">
+const $ = s => document.querySelector(s);
+const form = $('#login-form');
+const errBox = $('#login-error');
+const btn = $('#login-btn');
+
+
+// Đã đăng nhập rồi thì vào thẳng, không bắt gõ lại
+fetch('/api/auth/me').then(r => r.json()).then(d => {
+  if (d.account) location.replace('/home.html');
+}).catch(() => {});
+
+function showFieldError(id, message) {
+  const el = $(`#${id}-err`);
+  el.textContent = message;
+  el.hidden = !message;
+  $(`#${id}`).setAttribute('aria-invalid', message ? 'true' : 'false');
+}
+
+form.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  errBox.hidden = true;
+  showFieldError('username', '');
+  showFieldError('password', '');
+
+  const username = $('#username').value.trim();
+  const password = $('#password').value;
+
+  if (!username) { showFieldError('username', 'Vui lòng nhập tên đăng nhập.'); $('#username').focus(); return; }
+  if (!password) { showFieldError('password', 'Vui lòng nhập mật khẩu.'); $('#password').focus(); return; }
+
+  btn.disabled = true;
+  $('#login-btn-text').textContent = 'Đang kiểm tra…';
+
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      errBox.textContent = data.error || 'Không đăng nhập được. Vui lòng thử lại.';
+      errBox.hidden = false;
+      $('#password').value = '';
+      $('#password').focus();
+      return;
+    }
+    location.replace('/home.html');
+  } catch {
+    errBox.textContent = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+    errBox.hidden = false;
+  } finally {
+    btn.disabled = false;
+    $('#login-btn-text').textContent = 'Đăng nhập';
+  }
+});
+</script>
+</body>
+</html>

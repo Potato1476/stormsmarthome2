@@ -17,6 +17,28 @@ var prefix = "";
 app.use(express.static('public'))
 app.use(express.json())
 
+// ── Trang chủ nhà (tính năng mới) ───────────────────────────────────────────
+// Các endpoint /api/home/* trả dữ liệu ĐÃ TỔNG HỢP để trình duyệt điện thoại
+// không phải tải hàng nghìn lát thời gian. Chạy song song với các endpoint
+// /api/query… cũ (dữ liệu thô) — không thay thế.
+const { initUserSchema } = require('./db/pool');
+const authService = require('./services/auth');
+
+// Đọc phiên cho MỌI request trước khi vào route, để cả trang tĩnh lẫn API đều
+// biết ai đang đăng nhập.
+app.use((req, res, next) => { authService.attachSession(req, res, next).catch(next); });
+app.use('/api/auth', require('./routes/auth'));
+// Toàn bộ API của trang chủ nhà đều yêu cầu đăng nhập — phạm vi dữ liệu lấy
+// từ phiên, không từ tham số URL.
+app.use('/api/home', authService.requireAuth, require('./routes/home'));
+// Biểu giá dùng chung cho mọi hộ — chỉ role='admin' được ghi (routes/admin.js).
+app.use('/api/admin', authService.requireAuth, require('./routes/admin'));
+initUserSchema().catch(err => {
+    // Không chặn khởi động: các endpoint cũ vẫn phục vụ được khi bảng người
+    // dùng chưa tạo xong (ví dụ CSDL khởi động chậm hơn web app).
+    console.error('[db] Không khởi tạo được bảng người dùng:', err.message);
+});
+
 app.get('/api/query', (req, res) => {
     let queryParams = req.query;
     sql.query(new iot_data(queryParams.house_id, queryParams.household_id, queryParams.device_id, queryParams.year, queryParams.month, queryParams.day, queryParams.slice_gap, queryParams.slice_index), (err, result) => {
@@ -65,29 +87,17 @@ app.get('/api/getforecastmetadata', (req, res) => {
     });
 })
 
-app.get('/api/getdevicenotification', (req, res) => {
-    let queryParams = req.query;
-    sql.getdevicenotifications(queryParams.house_id, queryParams.household_id, queryParams.device_id, queryParams.offset || 0, queryParams.limit || 10, (err, result) => {
-        if (err) res.status(500).send('Server error but it must be your fault');
-        else res.json(result);
-    })
-})
-
-app.get('/api/gethouseholdnotification', (req, res) => {
-    let queryParams = req.query;
-    sql.gethouseholdnotifications(queryParams.house_id, queryParams.household_id, queryParams.offset || 0, queryParams.limit || 10, (err, result) => {
-        if (err) res.status(500).send('Server error but it must be your fault');
-        else res.json(result);
-    })
-})
-
-app.get('/api/gethousenotification', (req, res) => {
-    let queryParams = req.query;
-    sql.gethousenotifications(queryParams.house_id, queryParams.offset || 0, queryParams.limit || 10, (err, result) => {
-        if (err) res.status(500).send('Server error but it must be your fault');
-        else res.json(result);
-    })
-})
+// Ba endpoint thông báo của hệ cũ đọc device_notification / household_notification
+// / house_notification — topology KHÔNG ghi vào bảng nào trong số đó (SHOW TABLES
+// trên DB thật không có; chỉ seed-demo.js từng tạo device_notification). Trước
+// đây chúng luôn trả 500, và câu SQL nối chuỗi tham số URL (house_id="${...}")
+// mà không cần đăng nhập: chỉ cần bảng được tạo ra là lộ dữ liệu của mọi hộ.
+// Giữ đường dẫn để trang cũ không vỡ, nhưng không chạm CSDL nữa. Cảnh báo cho
+// chủ nhà tính tại chỗ ở GET /api/home/alerts.
+const noLegacyNotifications = (_req, res) => res.json([]);
+app.get('/api/getdevicenotification', noLegacyNotifications);
+app.get('/api/gethouseholdnotification', noLegacyNotifications);
+app.get('/api/gethousenotification', noLegacyNotifications);
 
 app.get('/', (req, res) => {
     res.sendFile(__dirname + '/public/index.html');

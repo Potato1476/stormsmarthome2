@@ -1,0 +1,159 @@
+/* ============================================================================
+   HỆ THIẾT KẾ — "Điện nhà tôi"
+
+   HƯỚNG THỊ GIÁC
+   Sản phẩm nói về TIỀN ĐIỆN của một gia đình Việt Nam, xem trên điện thoại
+   lúc cuối tháng. Ngôn ngữ hình lấy từ hoá đơn tiện ích và đồng hồ đo: nền
+   trung tính hơi ám xanh, một màu nhấn duy nhất bão hoà thấp, và con số là
+   nhân vật chính — chữ display nén, nặng, đặt lớn để đọc lướt trong một giây.
+
+   BA QUYẾT ĐỊNH CHỦ ĐÍCH
+   1. Chữ display là ANTON — nén, đậm, rất đặc trưng. Tương phản mạnh với chữ
+      giao diện humanist, tạo cá tính mà không cần màu mè.
+   2. KHÔNG dùng tím, gradient nhiều màu, viền phát sáng — những dấu hiệu quen
+      thuộc của giao diện sinh tự động.
+   3. Nhấn bằng XANH RÊU trầm (#3F6B4A). Bão hoà thấp để ngồi yên cạnh ba màu
+      ngữ nghĩa (tốt/chú ý/nguy hiểm) mà không tranh chỗ.
+
+   VỀ CHỮ TIẾNG VIỆT — một ràng buộc đã kiểm chứng, không phải sở thích:
+   Các chữ hay được khuyên cho giao diện cao cấp (Outfit, Sora, Manrope,
+   Lexend, Geist) đều KHÔNG có bộ dấu tiếng Việt trên Google Fonts — kiểm tra
+   trực tiếp: chúng chỉ trả về subset latin và latin-ext. Dùng chúng thì mọi
+   chữ có dấu rơi sang phông dự phòng của hệ điều hành, câu chữ vỡ thành hai
+   kiểu chữ khác nhau. Anton và Be Vietnam Pro là hai phông vừa có cá tính
+   vừa có subset "vietnamese" đầy đủ.
+   ============================================================================ */
+
+:root {
+  /* ── Nền và bề mặt ─────────────────────────────────────────────────────── */
+  --c-bg:          #F4F4F1;   /* xám ấm rất nhạt, không phải trắng tinh */
+  --c-surface:     #FAFAF8;
+  --c-raised:      #FFFFFF;
+  --c-sunk:        #EBEBE6;
+  --c-line:        #DEDED7;
+  --c-line-soft:   #E8E8E2;
+  --c-line-strong: #C4C4BA;
+
+  /* ── Chữ ───────────────────────────────────────────────────────────────── */
+  --c-ink:      #16181A;   /* không dùng đen tuyệt đối */
+  --c-ink-2:    #4E5459;
+  --c-ink-3:    #7A8288;   /* đạt 4.5:1 trên nền */
+
+  /* ── Màu nhấn: một màu duy nhất ────────────────────────────────────────── */
+  --c-accent:      #3F6B4A;
+  --c-accent-deep: #2E5238;
+  --c-accent-wash: #E4EDE6;
+  --c-accent-ink:  #2A4C33;
+
+  /* ── Ngữ nghĩa: tách bạch khỏi màu nhấn ────────────────────────────────── */
+  --c-good:      #2F7D4F;
+  --c-good-wash: #E3F0E7;
+  --c-warn:      #9A6410;
+  --c-warn-wash: #F7EEDD;
+  --c-bad:       #A93A2E;
+  --c-bad-wash:  #F8E6E3;
+
+  /* ── Đồ thị ────────────────────────────────────────────────────────────── */
+  --c-plot:       #3F6B4A;
+  --c-plot-fill:  rgba(63, 107, 74, .13);
+  --c-plot-grid:  #E2E2DB;
+  --c-plot-ghost: #B6BDB4;
+
+  /* ── Chữ: ba vai trò rõ rệt ────────────────────────────────────────────── */
+  --f-display: 'Anton', 'Be Vietnam Pro', system-ui, sans-serif;
+  --f-ui:      'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --f-num:     'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Thang chữ: nhảy bậc rõ, không đều đều */
+  --t-2xs: 11px;
+  --t-xs:  12px;
+  --t-sm:  13.5px;
+  --t-md:  15px;
+  --t-lg:  18px;
+  --t-xl:  24px;
+  --t-2xl: 34px;
+  --t-3xl: 52px;
+  --t-4xl: 76px;   /* chỉ dành cho con số tiền chính */
+
+  /* ── Nhịp khoảng cách: bậc 4px ─────────────────────────────────────────── */
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px; --s5: 20px;
+  --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px; --s20: 80px;
+
+  /* ── Bo góc: có thứ bậc, không bo tất cả như nhau ──────────────────────── */
+  --r-xs: 3px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-pill: 999px;
+
+  /* ── Đổ bóng: nhuộm theo nền, không xám trung tính ─────────────────────── */
+  --sh-1: 0 1px 2px rgba(22, 24, 26, .04);
+  --sh-2: 0 1px 3px rgba(22, 24, 26, .06), 0 8px 24px -8px rgba(22, 24, 26, .07);
+  --sh-3: 0 2px 8px rgba(22, 24, 26, .08), 0 24px 48px -16px rgba(22, 24, 26, .12);
+
+  --focus: 0 0 0 3px rgba(63, 107, 74, .3);
+
+  /* ── Chuyển động: một đường cong duy nhất, cảm giác có quán tính ───────── */
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --t-fast: 140ms;
+  --t-med: 260ms;
+  --t-slow: 480ms;
+
+  --w-page: 1360px;
+  --h-bar: 60px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --c-bg:          #131513;
+    --c-surface:     #191C19;
+    --c-raised:      #1F231F;
+    --c-sunk:        #232723;
+    --c-line:        #2C312C;
+    --c-line-soft:   #262B26;
+    --c-line-strong: #414841;
+
+    --c-ink:   #ECEFEA;
+    --c-ink-2: #AEB6AE;
+    --c-ink-3: #838C84;
+
+    --c-accent:      #7FB08C;
+    --c-accent-deep: #9CC7A7;
+    --c-accent-wash: #1C2C20;
+    --c-accent-ink:  #A5CFB0;
+
+    --c-good:      #6BB98A;
+    --c-good-wash: #16291C;
+    --c-warn:      #D2A24E;
+    --c-warn-wash: #2E2513;
+    --c-bad:       #DE7C6E;
+    --c-bad-wash:  #301B18;
+
+    --c-plot:       #7FB08C;
+    --c-plot-fill:  rgba(127, 176, 140, .15);
+    --c-plot-grid:  #262B26;
+    --c-plot-ghost: #4B544C;
+
+    --sh-1: 0 1px 2px rgba(0, 0, 0, .3);
+    --sh-2: 0 1px 3px rgba(0, 0, 0, .4), 0 8px 24px -8px rgba(0, 0, 0, .5);
+    --sh-3: 0 2px 8px rgba(0, 0, 0, .45), 0 24px 48px -16px rgba(0, 0, 0, .6);
+    --focus: 0 0 0 3px rgba(127, 176, 140, .35);
+  }
+}
+
+/* Người dùng chọn tay thì thắng cài đặt hệ điều hành, cả hai chiều */
+:root[data-theme="dark"] {
+  --c-bg: #131513; --c-surface: #191C19; --c-raised: #1F231F; --c-sunk: #232723;
+  --c-line: #2C312C; --c-line-soft: #262B26; --c-line-strong: #414841;
+  --c-ink: #ECEFEA; --c-ink-2: #AEB6AE; --c-ink-3: #838C84;
+  --c-accent: #7FB08C; --c-accent-deep: #9CC7A7; --c-accent-wash: #1C2C20; --c-accent-ink: #A5CFB0;
+  --c-good: #6BB98A; --c-good-wash: #16291C;
+  --c-warn: #D2A24E; --c-warn-wash: #2E2513;
+  --c-bad: #DE7C6E; --c-bad-wash: #301B18;
+  --c-plot: #7FB08C; --c-plot-fill: rgba(127, 176, 140, .15);
+  --c-plot-grid: #262B26; --c-plot-ghost: #4B544C;
+  --sh-1: 0 1px 2px rgba(0, 0, 0, .3);
+  --sh-2: 0 1px 3px rgba(0, 0, 0, .4), 0 8px 24px -8px rgba(0, 0, 0, .5);
+  --sh-3: 0 2px 8px rgba(0, 0, 0, .45), 0 24px 48px -16px rgba(0, 0, 0, .6);
+  --focus: 0 0 0 3px rgba(127, 176, 140, .35);
+}

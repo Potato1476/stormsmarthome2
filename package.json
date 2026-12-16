@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@google/genai": "^2.13.0",
     "mqtt": "^5.15.1"
   }
 }
