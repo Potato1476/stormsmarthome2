@@ -87,15 +87,31 @@ done
 for _ in $(seq 1 60); do docker logs gw-01 2>&1 | grep -q "Alerting ON" && break; sleep 2; done
 ok "8/8 gateway healthy · $(docker logs gw-01 2>&1 | grep -m1 'Alerting ON' | sed 's/.*Alerting ON: //')"
 
+# AIOps engine: vòng khắc phục gateway (⑧) + trang phân bố biên/mây.
+# AIOPS_PLACEMENT=observe: engine HIỂN THỊ đề xuất phân bố nhưng không tự gửi lệnh,
+# để bước ③ (mất WAN) giữ đúng hành vi đã đo — chính sách tự động sẽ giữ hàng đợi
+# tại biên tới khi hệ về NORMAL (~2–4 phút), làm lệch thời gian xả trong demo.
+# Bước ⑦ vẫn điều khiển được qua kênh ghi đè của người vận hành.
+say "Bật AIOps engine (khắc phục gateway + trang phân bố)..."
+AIOPS_PLACEMENT="${AIOPS_PLACEMENT:-observe}" "${COMPOSE_GW[@]}" --profile adaptive up -d --build fog-aiops 2>&1 | tail -1
+docker exec fog-aiops rm -f /data/override_mode 2>/dev/null || true
+for _ in $(seq 1 20); do curl -sf -m 2 localhost:9109/api/placement >/dev/null && break; sleep 2; done
+curl -sf -m 2 localhost:9109/api/placement >/dev/null && ok "AIOps engine chạy · http://localhost:9109/topology"                                                      || warn "AIOps engine chưa trả lời — xem: docker logs fog-aiops"
+
 # ── 5. Phát lại DEBS 40 nhà (10 msg/s mỗi nhà ≈ 400 msg/s, như KB1-A) ─────────
-if pgrep -f "index.js.*-t iot-data" >/dev/null; then
-  ok "Publisher DEBS đang chạy"
-else
-  say "Phát lại DEBS 40 nhà × 10 msg/s (chạy nền tối đa 2 giờ)..."
-  (cd "$PUBLISHER_DIR" && BROKER_HOST=localhost SPEED=10 DURATION=7200 nohup ./send_all.sh \
-     > "$STATE_DIR/publisher.log" 2>&1 &)
-  sleep 5
+# Luôn khởi động lại publisher để có đủ 3 giờ tính từ lúc chuẩn bị: publisher cũ có
+# DURATION cố định, nếu tái dùng có thể tự dừng giữa buổi demo → mọi thiết bị "im
+# lặng" → hàng trăm cảnh báo SILENCE làm Slack trả 429 (gặp khi diễn tập 16/12).
+if pgrep -f "index.js.*-t iot-data" >/dev/null || pgrep -f "send_all.sh" >/dev/null; then
+  pkill -f "send_all.sh" 2>/dev/null || true
+  pkill -f "index.js.*-t iot-data" 2>/dev/null || true
+  sleep 2
 fi
+say "Phát lại DEBS 40 nhà × 10 msg/s (chạy nền 3 giờ, đến $(date -v+3H +%H:%M 2>/dev/null || date -d '+3 hours' +%H:%M))..."
+(cd "$PUBLISHER_DIR" && BROKER_HOST=localhost SPEED=10 DURATION=10800 nohup ./send_all.sh \
+   > "$STATE_DIR/publisher.log" 2>&1 &)
+sleep 5
+pgrep -f "index.js.*-t iot-data" >/dev/null && ok "Publisher DEBS đang chạy" || fail "Publisher DEBS không khởi động — xem $STATE_DIR/publisher.log"
 
 # ── 6. Chờ dữ liệu đi hết đường xuống DB ─────────────────────────────────────
 say "Chờ lô đầu tiên vào DB (tối đa ~2 phút)..."
@@ -108,6 +124,7 @@ done
 
 title "SẴN SÀNG — mở 4 tab"
 echo "  Grafana       http://localhost:3000        (admin/admin) → trang chủ: Tổng quan vận hành"
+echo "  Topology AIOps http://localhost:9109/topology  (luồng xử lý biên → WAN → mây, trạng thái gateway)"
 echo "  Storm UI      http://$CLOUD_IP:8080"
 echo "  Web chủ nhà   http://$CLOUD_IP:9000        (tài khoản trong .env.demo)"
 echo "  Slack         kênh mặc định + kênh nhà 1, nhà 3"

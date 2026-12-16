@@ -333,6 +333,8 @@ services:
   # hiệu gateway CÓ PHẢN HỒI (queue depth, flush latency) → hysteresis → publish
   # mode retained lên fog-control (hợp đồng v1, gateway không đổi) + Slack
   # incident + knowledge JSONL. KHÔNG nằm trong data path; profile "adaptive".
+  # Thêm: vòng khắc phục từng gateway (restart gateway treo, leo thang khi cần
+  # người) và trang http://localhost:9109/placement — thành phần nào xử lý ở đâu.
   fog-aiops:
     build: ./fog-monitoring/aiops
     container_name: fog-aiops
@@ -351,8 +353,23 @@ services:
       BASELINE_WARMUP: ${BASELINE_WARMUP:-12}
       ESCALATE_VOTES: ${ESCALATE_VOTES:-2}
       DEESCALATE_VOTES: ${DEESCALATE_VOTES:-8}
+      # auto = gửi quyết định phân bố lên fog-control; observe = chỉ hiển thị đề xuất
+      AIOPS_PLACEMENT: ${AIOPS_PLACEMENT:-auto}
+      # Vòng khắc phục gateway: on = tự sửa · observe = chỉ chẩn đoán + báo · off = tắt
+      REMEDIATION: ${AIOPS_REMEDIATION:-on}
+      REMEDIATE_CONFIRM_SEC: ${REMEDIATE_CONFIRM_SEC:-30}
+      REMEDIATE_MAX_ATTEMPTS: ${REMEDIATE_MAX_ATTEMPTS:-3}
+      GATEWAY_WINDOWS: ${GATEWAY_WINDOWS:-1,5,10,15,20,30}
     volumes:
       - fog_aiops_data:/data
+      # Quyền restart container gateway (vòng khắc phục). Socket Docker ≈ quyền
+      # root trên máy: engine chỉ gọi inspect/restart/start/unpause trên container
+      # trùng tên gateway_id. Gateway ở máy khác (Pi) không có socket → engine
+      # chỉ chẩn đoán và leo thang cho người.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Bảng định tuyến Slack theo nhà (dùng chung với cảnh báo bất thường của gateway):
+      # gateway ngừng / hoạt động lại → báo kênh riêng của các nhà nó phục vụ.
+      - ./fog-gateway/config/alert-routes.json:/config/alert-routes.json:ro
     ports:
       - "9109:9109"   # /metrics — Prometheus giám sát ngược lại tầng AIOps
     depends_on:

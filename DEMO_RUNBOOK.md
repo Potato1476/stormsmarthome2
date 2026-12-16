@@ -16,7 +16,7 @@ cd ~/stormsmarthome2
 
 - Tự làm: bật EC2 (security group đang mở 0.0.0.0/0 nên đổi mạng không cần cập nhật IP), bật dịch vụ cloud, nộp topology, bật 8 gateway, bật publisher DEBS.
 - An toàn khi hệ thống đang chạy sẵn — chỉ kiểm tra và bật lại phần nào đang tắt.
-- Publisher tự dừng sau **2 giờ** → nếu đã quá 2 giờ kể từ lần chạy trước, chạy lại lệnh này.
+- Mỗi lần chạy lệnh này publisher được khởi động lại và chạy **3 giờ** (setup in giờ dừng) → chạy lệnh này trong vòng 3 giờ trước khi demo.
 - Kết thúc bằng dòng `SẴN SÀNG — mở 4 tab`.
 
 **Mở sẵn 4 tab:**
@@ -67,6 +67,10 @@ Gợi ý: mở Grafana **Tổng quan vận hành** song song — đồ thị "H�
 ```
 
 Thấy: `kill -SEGV` gw-05 → tự khởi động lại, HEALTHY sau ~6 s (đồ án: MTTR 6,6 s).
+Nếu AIOps engine đang chạy (bước 0 bật sẵn): Slack kênh vận hành nhận 🔴 **NGỪNG PHỤC VỤ** (chẩn đoán: crash, Docker
+đang dựng lại) rồi 🟢 **ĐÃ HOẠT ĐỘNG LẠI** sau ~6 s. Engine bắt crash qua `RestartCount` của Docker, nên crash
+ngắn lọt giữa hai lần Prometheus scrape vẫn được báo. Chọn `VICTIM=gw-01 ./demo.sh 4` để **kênh nhà 1 và nhà 3**
+cũng nhận tin (gw-01 phục vụ nhà 0–4) — đó là "báo cho người dùng".
 
 ### ⑤ Cảnh báo tại gateway → Slack (~1 phút)
 
@@ -93,6 +97,37 @@ Câu hỏi lặp lại trong ngày sẽ trả từ bộ đệm (không tốn lư
 ```
 
 Thấy: phát lệnh CRITICAL → 8 gateway giãn chu kỳ 60 → 240 s · phát NORMAL → về 60 s.
+Mở song song **http://localhost:9109/topology**: khi CRITICAL, cạnh "cửa sổ tinh 1/5/10' → hoãn" từ bolt-ingest
+xuống **Hàng đợi lưu tạm** sáng vàng (nhãn "AIOps dời về biên"), cạnh xả lên mây bị chặn ("xả bị giữ"), GZIP lên mức 9,
+bolt-cloud-merge gắn nhãn "AIOps giãn ×4".
+Khi engine đang chạy, lệnh đi qua kênh ghi đè của người vận hành (`/data/override_mode`), header ghi
+"NGƯỜI VẬN HÀNH GHI ĐÈ → CRITICAL".
+
+### ⑧ AIOps tự khắc phục gateway TREO (~60 s)
+
+```bash
+./demo.sh 8          # VICTIM=gw-05 ./demo.sh 8 để chọn gateway khác
+```
+
+Thấy (bảng in theo từng 3 s): SIGSTOP gw-03 → cột **Docker vẫn `running/healthy`** suốt thời gian treo
+(healthcheck TCP qua vì kernel tự bắt tay hộ, restart policy chỉ xét exit) · Prometheus `up=0` ·
+engine SUSPECT → sau 30 s xác nhận + probe HTTP hỏng → REMEDIATING (restart) → HEALTHY. Đo 16/12: **hồi phục 49–62 s**;
+không có engine thì treo vô thời hạn. Slack: 🔴 "NGỪNG PHỤC VỤ" (chẩn đoán treo, đang restart) → 🟢 "ĐÃ HOẠT ĐỘNG LẠI",
+ở kênh vận hành và kênh riêng của các nhà gateway đó phục vụ (`VICTIM=gw-01` → nhà 1, nhà 3).
+Cột GatewayDown hiện `suppressed`: Alertmanager nín cảnh báo trùng vì engine đang giữ sự cố
+(engine chết → GatewayDown tự báo lại).
+
+Ý để nói: **3 tầng phục hồi** — ④ crash: Docker (6 s) · ⑧ treo: AIOps (~1 phút) · hết ngân sách 3 lần/giờ,
+container mất, gateway ở máy khác (Pi): leo thang Slack cho người, kèm chẩn đoán. Engine **không bao giờ**
+restart dựa trên một nguồn: Prometheus đỏ mà probe HTTP xanh ⇒ đứt đường giám sát ⇒ không đụng gateway khoẻ.
+
+Trang **http://localhost:9109/topology** (để mở suốt buổi): đồ thị luồng xử lý kiểu Storm UI —
+thiết bị → spout-rawdata (bỏ số đo tích luỹ kWh) → bolt-ingest (gộp, bản tin thô dừng tại biên) → GZIP → WAN →
+cloud-mqtt → spout-aggregated → bolt-cloud-merge → MySQL → web; số liệu biên từ Prometheus từng gateway, số liệu mây
+từ REST API Storm UI. Ô chọn "Xem" hoặc bấm ô gateway để xem riêng một gateway (5 nhà).
+
+Bảo trì một gateway mà không để engine bật lại:
+`docker exec fog-aiops sh -c 'echo gw-03 >> /data/maintenance'` (xoá dòng đó khi xong).
 
 ---
 
@@ -117,7 +152,7 @@ terraform apply -auto-approve
 ## Tập dượt nhanh
 
 ```bash
-./demo.sh rehearse      # chạy liền ①→⑦, ~10 phút
+./demo.sh rehearse      # chạy liền ①→⑦, ~10 phút (⑧ chạy riêng: ./demo.sh 8)
 ```
 
 ## Khi có sự cố

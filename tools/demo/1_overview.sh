@@ -16,7 +16,11 @@ for i in 01 02 03 04 05 06 07 08; do
     "$(python3 -c "print('%.2f %%' % (float('${CAP:-0}')*100))")"
   TOTAL=$(python3 -c "print(${TOTAL} + float('${RATE:-0}'))")
 done
-ok "Tổng tầng biên: $(printf '%.1f' "$TOTAL") bản tin/s (đồ án KB1-A: 248,6 msg/s ở 40 nhà)"
+if python3 -c "import sys; sys.exit(0 if ${TOTAL} > 1 else 1)"; then
+  ok "Tổng tầng biên: $(printf '%.1f' "$TOTAL") bản tin/s (đồ án KB1-A: 248,6 msg/s ở 40 nhà)"
+else
+  fail "Tầng biên không xử lý bản tin nào (${TOTAL}/s) — gateway/publisher chưa chạy hoặc vừa khởi động lại; chạy lại ./demo.sh 0"
+fi
 
 echo
 say "Tầng đám mây (Storm UI $CLOUD_IP:8080):"

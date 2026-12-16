@@ -34,7 +34,6 @@ public class Spout_trigger extends BaseRichSpout {
     private SpoutOutputCollector collector;
     private transient MqttClient controlClient;
     private transient long lastControlAttemptMs;
-    private transient volatile boolean everConnected;
     private static final long CONTROL_RETRY_MS = 15000L;
 
     public Spout_trigger(GatewayConfig config) {
@@ -63,14 +62,14 @@ public class Spout_trigger extends BaseRichSpout {
         lastControlAttemptMs = System.currentTimeMillis();
         try {
             if (controlClient == null) {
-                controlClient = new MqttClient(config.getCloudMqttUrl(),
-                                               "gateway-control-" + config.getGatewayId(),
-                                               new MemoryPersistence());
-                controlClient.setCallback(new MqttCallbackExtended() {
+              final String id = controlId();
+              controlClient = SharedMqtt.get(config.getCloudMqttUrl(), id, client -> {
+                client.setTimeToWait(15000);
+                client.setCallback(new MqttCallbackExtended() {
                     @Override public void connectComplete(boolean reconnect, String serverURI) {
-                        everConnected = true;
+                        SharedMqtt.markConnected(id);
                         try {
-                            controlClient.subscribe(config.getControlTopic(), 1);
+                            client.subscribe(config.getControlTopic(), 1);
                             System.out.printf("[Spout_trigger-%s] Adaptive ON — %s %s @ %s%n",
                                     config.getGatewayId(), reconnect ? "re-subscribed" : "subscribed",
                                     config.getControlTopic(), serverURI);
@@ -88,7 +87,9 @@ public class Spout_trigger extends BaseRichSpout {
                     }
                     @Override public void deliveryComplete(IMqttDeliveryToken token) {}
                 });
+              });
             }
+            if (controlClient.isConnected() || SharedMqtt.everConnected(controlId())) return;
             MqttConnectOptions opts = new MqttConnectOptions();
             opts.setAutomaticReconnect(true);
             opts.setMaxReconnectDelay(5000);
@@ -106,7 +107,7 @@ public class Spout_trigger extends BaseRichSpout {
         if (controlClient != null && controlClient.isConnected()) return;
         if (System.currentTimeMillis() - lastControlAttemptMs < CONTROL_RETRY_MS) return;
         // Đã từng nối thành công thì Paho tự nối lại; chỉ can thiệp khi chưa từng nối.
-        if (controlClient != null && everConnected) return;
+        if (controlClient != null && SharedMqtt.everConnected(controlId())) return;
         subscribeControlTopic();
     }
 
@@ -128,12 +129,11 @@ public class Spout_trigger extends BaseRichSpout {
         collector.emit("trigger", new Values(AdaptiveFlushState.effectiveIntervalSec()));
     }
 
+    private String controlId() { return "gateway-control-" + config.getGatewayId(); }
+
+    /** Client điều khiển dùng chung cả JVM (SharedMqtt) — không ngắt khi Storm dựng lại spout. */
     @Override
-    public void close() {
-        try {
-            if (controlClient != null) controlClient.disconnect();
-        } catch (Exception ignored) {}
-    }
+    public void close() {}
 
     @Override
     public void declareOutputFields(OutputFieldsDeclarer declarer) {

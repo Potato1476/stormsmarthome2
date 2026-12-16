@@ -34,6 +34,18 @@ public class PrometheusMetricsServer {
     // Placement actuator (AIOps v2): fine windows rerouted to the queue in COARSE scope
     private final AtomicLong windowsDeferred  = new AtomicLong();
 
+    // Luồng dữ liệu qua biên (trang topology của AIOps): bản tin thô vào → bản ghi
+    // gộp ra → byte JSON → byte sau GZIP. Bản tin thô do spout đếm; mỗi gateway là
+    // một JVM nên bộ đếm tĩnh không lẫn giữa các gateway.
+    private static final AtomicLong RAW_MSGS_IN    = new AtomicLong();
+    private static final AtomicLong SHARD_DROPPED  = new AtomicLong();
+    private static final AtomicLong OWN_MSGS       = new AtomicLong();
+    private static final AtomicLong OWN_BYTES      = new AtomicLong();
+    private static final AtomicLong PROP_DROPPED   = new AtomicLong();
+    private final AtomicLong recordsSent  = new AtomicLong();
+    private final AtomicLong jsonBytesOut = new AtomicLong();
+    private final AtomicLong gzipBytesOut = new AtomicLong();
+
     // EMA of bolt execute latency; Double.NaN means "no measurement yet"
     private volatile double executeLatencyEmaMs = Double.NaN;
     // Max execute latency in the current flush window (reset after each flush)
@@ -90,6 +102,23 @@ public class PrometheusMetricsServer {
         metric(sb, "fog_gateway_windows_deferred_total", "counter",
                "Fine-grained window batches deferred to the queue by COARSE placement", lbl, windowsDeferred.get());
 
+        metric(sb, "fog_gateway_raw_messages_in_total", "counter",
+               "Raw MQTT messages received by the spout (all houses on the broker)", lbl, RAW_MSGS_IN.get());
+        metric(sb, "fog_gateway_shard_dropped_total", "counter",
+               "Messages of houses served by another gateway (shared broker in simulation)", lbl, SHARD_DROPPED.get());
+        metric(sb, "fog_gateway_own_messages_total", "counter",
+               "Raw messages of this gateway's own houses", lbl, OWN_MSGS.get());
+        metric(sb, "fog_gateway_own_bytes_total", "counter",
+               "Raw bytes of this gateway's own houses — what would cross the WAN without fog", lbl, OWN_BYTES.get());
+        metric(sb, "fog_gateway_property_dropped_total", "counter",
+               "Own-house messages dropped at the edge: cumulative readings (property != 1)", lbl, PROP_DROPPED.get());
+        metric(sb, "fog_gateway_records_sent_total", "counter",
+               "Aggregated (count,sum) records delivered to cloud (live + drained)", lbl, recordsSent.get());
+        metric(sb, "fog_gateway_payload_json_bytes_total", "counter",
+               "JSON bytes of batches delivered to cloud, before GZIP", lbl, jsonBytesOut.get());
+        metric(sb, "fog_gateway_payload_gzip_bytes_total", "counter",
+               "Bytes actually sent over WAN after GZIP", lbl, gzipBytesOut.get());
+
         // Execute latency: report 0 until first measurement to avoid NaN in output
         double execEma = Double.isNaN(executeLatencyEmaMs) ? 0.0 : executeLatencyEmaMs;
         dmetric(sb, "fog_gateway_bolt_execute_latency_ms", "gauge",
@@ -114,6 +143,22 @@ public class PrometheusMetricsServer {
         metric(sb, "fog_gateway_flush_interval_effective_sec", "gauge",
                "Effective flush interval after adaptive multiplier", lbl,
                com.storm.iotdata.fog.AdaptiveFlushState.effectiveIntervalSec());
+
+        // Quyết định phân bố ĐANG ÁP DỤNG tại gateway (4 núm của hợp đồng fog-control v2).
+        // Đây là sự thật phía biên: trang phân bố của AIOps đọc các gauge này thay vì
+        // tin vào quyết định controller đã gửi (gateway có thể chưa nhận, hoặc bản cũ).
+        metric(sb, "fog_gateway_placement_flush_mult", "gauge",
+               "Applied flush multiplier (1/2/4)", lbl,
+               com.storm.iotdata.fog.AdaptiveFlushState.currentFlushMult());
+        metric(sb, "fog_gateway_placement_gzip_level", "gauge",
+               "Applied GZIP level for cloud payloads (1-9)", lbl,
+               com.storm.iotdata.fog.AdaptiveFlushState.currentGzipLevel());
+        metric(sb, "fog_gateway_placement_window_scope", "gauge",
+               "Which windows ship live to cloud: 0=ALL 1=COARSE (fine windows held at edge)", lbl,
+               com.storm.iotdata.fog.AdaptiveFlushState.currentWindowScope().ordinal());
+        metric(sb, "fog_gateway_placement_drain_normal_only", "gauge",
+               "Queue drain policy: 0=always 1=hold at edge until NORMAL", lbl,
+               com.storm.iotdata.fog.AdaptiveFlushState.drainOnlyWhenNormal() ? 1 : 0);
 
         return sb.toString();
     }
@@ -141,6 +186,15 @@ public class PrometheusMetricsServer {
     public void incrementAlertsSuppressed()     { alertsSuppressed.incrementAndGet(); }
     public void recordAlertDelivery(boolean ok) { (ok ? alertsDelivered : alertsFailed).incrementAndGet(); }
     public void incrementWindowsDeferred()      { windowsDeferred.incrementAndGet(); }
+    public static void recordRawIn()            { RAW_MSGS_IN.incrementAndGet(); }
+    public static void recordShardDrop()        { SHARD_DROPPED.incrementAndGet(); }
+    public static void recordOwn(int bytes)     { OWN_MSGS.incrementAndGet(); OWN_BYTES.addAndGet(bytes); }
+    public static void recordPropertyDrop()     { PROP_DROPPED.incrementAndGet(); }
+    public void recordDelivered(int records, int jsonBytes, int gzipBytes) {
+        recordsSent.addAndGet(records);
+        jsonBytesOut.addAndGet(jsonBytes);
+        gzipBytesOut.addAndGet(gzipBytes);
+    }
 
     /**
      * Called after each data tuple is processed in Bolt_ingest.

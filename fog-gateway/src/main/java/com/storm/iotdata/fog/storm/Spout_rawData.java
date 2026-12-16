@@ -41,13 +41,18 @@ public class Spout_rawData implements MqttCallback, IRichSpout {
     private void connect() {
         System.out.printf("[Spout_rawData-%s] Connecting to %s ...%n", config.getGatewayId(), config.getSourceMqttUrl());
         try {
-            if (client != null) client.close(true);
-            client = new MqttClient(config.getSourceMqttUrl(), "gateway-spout-" + config.getGatewayId());
-            MqttConnectOptions opts = new MqttConnectOptions();
-            opts.setAutomaticReconnect(true);
-            opts.setConnectionTimeout(15);
-            client.connect(opts);
+            // Client dùng chung cả JVM (SharedMqtt): Storm dựng lại spout thì instance mới
+            // nhận lại client cũ và chỉ trỏ callback về mình — không sinh client trùng ID.
+            client = SharedMqtt.get(config.getSourceMqttUrl(), "gateway-spout-" + config.getGatewayId(), null);
             client.setCallback(this);
+            if (!client.isConnected() && !SharedMqtt.everConnected(client.getClientId())) {
+                MqttConnectOptions opts = new MqttConnectOptions();
+                opts.setAutomaticReconnect(true);
+                opts.setMaxReconnectDelay(5000);
+                opts.setConnectionTimeout(15);
+                client.connect(opts);
+                SharedMqtt.markConnected(client.getClientId());
+            }
             System.out.printf("[Spout_rawData-%s] Connected.%n", config.getGatewayId());
         } catch (MqttException e) {
             e.printStackTrace();
@@ -74,6 +79,7 @@ public class Spout_rawData implements MqttCallback, IRichSpout {
     public void messageArrived(String topic, MqttMessage message) {
         queue.offer(message.toString());
         received++;
+        com.storm.iotdata.fog.metrics.PrometheusMetricsServer.recordRawIn();
     }
 
     @Override
@@ -92,10 +98,19 @@ public class Spout_rawData implements MqttCallback, IRichSpout {
             String[] f = msg.split(",");
             if (f.length < 7) return;
             int property = Integer.parseInt(f[3].trim());
-            if (property != 1) return;                                  // load readings only
             int houseId = Integer.parseInt(f[6].trim());
+            // Đếm theo thứ tự lọc để trang topology tách được hai loại bỏ:
+            //   shard  — bản tin của nhà gateway KHÁC (chỉ có vì 8 gateway giả lập dùng
+            //            chung một broker; Pi thật chỉ nhận bản tin của nhà mình)
+            //   property≠1 — số đo tích luỹ (kWh), thiết kế chỉ gộp công suất tức thời
             if (!config.getHouseIds().contains(houseId)) {             // gateway shard filter
+                com.storm.iotdata.fog.metrics.PrometheusMetricsServer.recordShardDrop();
                 filtered++;
+                return;
+            }
+            com.storm.iotdata.fog.metrics.PrometheusMetricsServer.recordOwn(msg.length());
+            if (property != 1) {                                        // load readings only
+                com.storm.iotdata.fog.metrics.PrometheusMetricsServer.recordPropertyDrop();
                 return;
             }
             // Fields: timestamp, value, property, plugId, householdId, houseId
@@ -121,7 +136,9 @@ public class Spout_rawData implements MqttCallback, IRichSpout {
 
     @Override
     public void close() {
-        try { if (client != null) client.disconnect(); } catch (MqttException ignored) {}
+        // Không ngắt client dùng chung; chỉ bỏ đăng ký để instance cũ không nhận thêm bản tin.
+        try { if (client != null && client.isConnected()) client.unsubscribe(config.getMqttDataTopic()); }
+        catch (MqttException ignored) {}
     }
 
     @Override

@@ -1,0 +1,4 @@
+[Bolt_ingest-gw-01] ALERT CRITICAL house=1 hh=0 plug=91 reading 3978W exceeds absolute ceiling 3500W
+[Bolt_ingest-gw-01] ALERT WARNING house=3 hh=0 plug=92 reading 720W is 161.1 sigma from baseline 121W
+[SlackNotifier] DELIVERED gw=gw-01 house=1 hh=0 plug=91 severity=CRITICAL value=3977.8 http=200 alert_ts=1797426424907 acked_ts=1797426425557 detect_to_ack_ms=650 post_ms=346
+[SlackNotifier] DELIVERED gw=gw-01 house=3 hh=0 plug=92 severity=WARNING value=720.0 http=200 alert_ts=1797426425211 acked_ts=1797426425910 detect_to_ack_ms=699 post_ms=353

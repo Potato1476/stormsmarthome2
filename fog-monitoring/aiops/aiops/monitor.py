@@ -74,6 +74,16 @@ class PrometheusMonitor:
             print(f"[aiops.monitor] prom query lỗi ({expr}): {e}", flush=True)
             return None
 
+    def vector(self, expr):
+        """Kết quả dạng vector (nhiều chuỗi, giữ nhãn) — [] nếu lỗi/không có."""
+        try:
+            url = self.prom_url + "/api/v1/query?" + urllib.parse.urlencode({"query": expr})
+            with urllib.request.urlopen(url, timeout=self.timeout) as r:
+                return json.load(r)["data"]["result"]
+        except Exception as e:
+            print(f"[aiops.monitor] prom query lỗi ({expr}): {e}", flush=True)
+            return []
+
     def sample(self):
         """Một vòng poll: {tên tín hiệu: giá trị} — thiếu metric trả về None."""
         return {name: self._scalar(sig.query) for name, sig in self.signals.items()}

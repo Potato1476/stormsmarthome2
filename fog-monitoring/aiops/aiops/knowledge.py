@@ -64,6 +64,7 @@ class KnowledgeStore:
         self.baseline_path = os.path.join(data_dir, "knowledge.json")
         self.decisions_path = os.path.join(data_dir, "decisions.jsonl")
         self.incidents_path = os.path.join(data_dir, "incidents.jsonl")
+        self.remediations_path = os.path.join(data_dir, "remediations.jsonl")
 
     def load_baselines(self):
         try:
@@ -93,6 +94,11 @@ class KnowledgeStore:
 
     def record_incident(self, incident):
         self._append(self.incidents_path, incident.as_dict())
+
+    def record_remediation(self, event):
+        """Mỗi sự kiện khắc phục (ACT/ESCALATE/RECOVER/SELF_HEALED/MONITORING_GAP):
+        dữ liệu để đo MTTR theo tầng (Docker vs AIOps vs người) và chỉnh ngân sách."""
+        self._append(self.remediations_path, event)
 
     def search_similar(self, incident, k=3, exclude=None):
         """k incident ĐÃ ĐÓNG giống `incident` nhất, kèm chẩn đoán đã chốt.

@@ -21,8 +21,16 @@ route:
     # burn-rate — chỉ hiện trên UI, không gửi Slack để khỏi báo 2 lần một sự cố.
     - matchers: [alertname="OfflineQueueGrowing"]
       receiver: blackhole
+    # Tín hiệu nội bộ để nín GatewayDown (xem inhibit_rules) — không gửi đi đâu
+    - matchers: [alertname="AIOpsHandlingGateway"]
+      receiver: blackhole
 
 inhibit_rules:
+  # AIOps engine đang giữ gateway này (tự restart / đã leo thang kèm chẩn đoán)
+  # → không báo GatewayDown trùng. Engine chết thì luật nguồn biến mất → báo lại.
+  - source_matchers: [alertname="AIOpsHandlingGateway"]
+    target_matchers: [alertname="GatewayDown"]
+    equal: [gateway_id]
   # Gateway đã báo rơi thì không báo thêm các cảnh báo khác của cùng gateway
   - source_matchers: [alertname="GatewayDown"]
     target_matchers: [severity=~"warning|info"]

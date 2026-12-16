@@ -114,7 +114,20 @@ public class Bolt_ingest extends BaseRichBolt {
         });
         initCloudClient();
         ensureQueueDir();
+        // Gauge khởi đầu bằng số lô thật còn trong file (hàng đợi sống qua restart);
+        // nếu để 0 thì addQueueSize(-1) khi xả làm gauge âm.
+        if (metrics != null) metrics.setQueueSize(countQueued());
         initAlerting();
+    }
+
+    private long countQueued() {
+        File f = queueFile();
+        if (!f.exists()) return 0;
+        try (BufferedReader br = new BufferedReader(new FileReader(f))) {
+            return br.lines().filter(l -> !l.trim().isEmpty()).count();
+        } catch (IOException e) {
+            return 0;
+        }
     }
 
     private void initAlerting() {
@@ -267,13 +280,17 @@ public class Bolt_ingest extends BaseRichBolt {
     /** Best-effort, không bao giờ chặn data path; client lazy + tự nối lại. */
     private void publishLocalAlert(Alert alert, int houseId) {
         try {
-            if (localAlertClient == null || !localAlertClient.isConnected()) {
-                localAlertClient = new MqttClient(config.getSourceMqttUrl(),
-                        "gateway-alerts-" + config.getGatewayId(), new MemoryPersistence());
+            String id = "gateway-alerts-" + config.getGatewayId();
+            if (localAlertClient == null) {
+                localAlertClient = SharedMqtt.get(config.getSourceMqttUrl(), id, c -> c.setTimeToWait(5000));
+            }
+            if (!localAlertClient.isConnected() && !SharedMqtt.everConnected(id)) {
                 MqttConnectOptions opts = new MqttConnectOptions();
                 opts.setAutomaticReconnect(true);
+                opts.setMaxReconnectDelay(5000);
                 opts.setConnectionTimeout(5);
                 localAlertClient.connect(opts);
+                SharedMqtt.markConnected(id);
             }
             MqttMessage msg = new MqttMessage(gson.toJson(alert).getBytes(StandardCharsets.UTF_8));
             msg.setQos(0);
@@ -375,7 +392,8 @@ public class Bolt_ingest extends BaseRichBolt {
         batch.traceparent = Tracing.traceparent(Context.root().with(span));
         String json = gson.toJson(batch);
         try (Scope ignored = span.makeCurrent()) {
-            byte[] payload = gzip(json.getBytes(StandardCharsets.UTF_8));
+            byte[] raw = json.getBytes(StandardCharsets.UTF_8);
+            byte[] payload = gzip(raw);
             span.setAttribute("fog.payload_bytes", payload.length);
             if (cloudClient == null || !cloudClient.isConnected()) {
                 initCloudClient();
@@ -384,9 +402,13 @@ public class Bolt_ingest extends BaseRichBolt {
             msg.setQos(1);
             msg.setRetained(false);
             cloudClient.publish(config.getAggTopic(), msg);
-            if (metrics != null) metrics.incrementMqttPublished();
+            if (metrics != null) {
+                metrics.incrementMqttPublished();
+                metrics.recordDelivered(batch.deviceRecords.size(), raw.length, payload.length);
+            }
             span.setAttribute("fog.outcome", "published");
         } catch (Exception e) {
+            restoreInterrupt(e);
             System.err.printf("[Bolt_ingest-%s] MQTT publish failed, queuing: %s%n",
                 config.getGatewayId(), e.getMessage());
             appendToQueue(json);
@@ -434,17 +456,20 @@ public class Bolt_ingest extends BaseRichBolt {
                     if (ntp != null) line = line.replace(tp, ntp);
                 }
                 try {
-                    byte[] payload = gzip(line.getBytes(StandardCharsets.UTF_8));
+                    byte[] raw = line.getBytes(StandardCharsets.UTF_8);
+                    byte[] payload = gzip(raw);
                     MqttMessage msg = new MqttMessage(payload);
                     msg.setQos(1);
                     cloudClient.publish(config.getAggTopic(), msg);
                     if (drain != null) drain.end();
                     if (metrics != null) {
                         metrics.incrementMqttPublished();
+                        metrics.recordDelivered(countRecords(line), raw.length, payload.length);
                         metrics.incrementQueueDrained();
                         metrics.addQueueSize(-1);
                     }
                 } catch (Exception e) {
+                    restoreInterrupt(e);
                     if (drain != null) { drain.setAttribute("fog.outcome", "requeued"); drain.end(); }
                     remaining.add(line);
                 }
@@ -461,6 +486,13 @@ public class Bolt_ingest extends BaseRichBolt {
             System.err.println("[Bolt_ingest] Failed to rewrite queue: " + e.getMessage());
         }
         if (metrics != null) metrics.setQueueSize(remaining.size());
+    }
+
+    /** Số bản ghi trong một dòng JSON hàng đợi (đếm "sliceIndex" — mỗi bản ghi có đúng một). */
+    static int countRecords(String json) {
+        int n = 0, i = 0;
+        while ((i = json.indexOf("\"sliceIndex\"", i)) >= 0) { n++; i++; }
+        return n;
     }
 
     private void cleanOldSlices(long now) {
@@ -482,23 +514,58 @@ public class Bolt_ingest extends BaseRichBolt {
         }
     }
 
+    /**
+     * Mỗi gateway chỉ có MỘT MqttClient "gateway-publisher-<gw>" trong suốt vòng đời.
+     * Trước đây khi broker cloud khởi động lại, isConnected()=false trong lúc Paho đang
+     * tự nối lại → hàm này tạo thêm client thứ hai CÙNG client ID (close(true) cũ ném
+     * lỗi bị nuốt) → hai client đá nhau khỏi broker liên tục, hàng đợi không xả được.
+     * Giờ: tạo client một lần; đã từng nối thì để Paho tự nối lại; chưa từng nối
+     * (cloud chưa lên lúc khởi động) thì thử connect() lại trên CHÍNH client đó.
+     */
     private void initCloudClient() {
+        final String id = "gateway-publisher-" + config.getGatewayId();
+        final String gw = config.getGatewayId();
         try {
-            if (cloudClient != null) {
-                try { cloudClient.close(true); } catch (Exception ignored) {}
+            if (cloudClient == null) {
+                cloudClient = SharedMqtt.get(config.getCloudMqttUrl(), id, c -> {
+                    // publish QoS1 mặc định chờ PUBACK vô hạn → giới hạn để bolt không treo.
+                    c.setTimeToWait(15000);
+                    c.setCallback(new MqttCallbackExtended() {
+                        @Override public void connectComplete(boolean reconnect, String serverURI) {
+                            SharedMqtt.markConnected(id);
+                            System.out.printf("[Bolt_ingest-%s] %s Cloud MQTT %s%n", gw,
+                                    reconnect ? "Reconnected to" : "Connected to", serverURI);
+                        }
+                        @Override public void connectionLost(Throwable cause) {
+                            System.err.printf("[Bolt_ingest-%s] Cloud MQTT connection lost: %s%n",
+                                    gw, cause == null ? "?" : cause.getMessage());
+                        }
+                        @Override public void messageArrived(String topic, MqttMessage message) {}
+                        @Override public void deliveryComplete(IMqttDeliveryToken token) {}
+                    });
+                });
             }
-            cloudClient = new MqttClient(config.getCloudMqttUrl(),
-                                          "gateway-publisher-" + config.getGatewayId(),
-                                          new MemoryPersistence());
+            // Đã từng nối → Paho tự nối lại; chỉ connect() khi chưa từng nối (cloud chưa lên lúc khởi động).
+            if (cloudClient.isConnected() || SharedMqtt.everConnected(id)) return;
             MqttConnectOptions opts = new MqttConnectOptions();
             opts.setAutomaticReconnect(true);
+            opts.setMaxReconnectDelay(5000);
             opts.setConnectionTimeout(10);
             cloudClient.connect(opts);
-            System.out.printf("[Bolt_ingest-%s] Connected to Cloud MQTT %s%n",
-                config.getGatewayId(), config.getCloudMqttUrl());
         } catch (MqttException e) {
-            System.err.printf("[Bolt_ingest-%s] Cloud MQTT connect failed: %s%n",
-                config.getGatewayId(), e.getMessage());
+            System.err.printf("[Bolt_ingest-%s] Cloud MQTT connect failed: %s%n", gw, e.getMessage());
+        }
+    }
+
+    /**
+     * Paho bọc InterruptedException trong MqttException và xoá cờ interrupt. Khi Storm
+     * tắt worker (vd. heartbeat quá hạn), nó interrupt luồng bolt rồi join(); nếu cờ bị
+     * nuốt, vòng lặp executor chạy mãi → join() treo vĩnh viễn, worker không được dựng
+     * lại và gateway ngừng xử lý (gặp ở gw-07 khi diễn tập). Trả lại cờ để luồng thoát.
+     */
+    private static void restoreInterrupt(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof InterruptedException) { Thread.currentThread().interrupt(); return; }
         }
     }
 

@@ -65,3 +65,28 @@ groups:
         annotations:
           summary: "Mất kết nối tới storm-exporter trên cloud >1 phút"
           description: "Không còn metrics tầng cloud (exporter chết, EC2 tắt, hoặc security group chặn cổng 8000)."
+
+  # ── Vòng khắc phục của AIOps engine (remediate.py) ───────────────────────────
+  # Engine đang giữ một gateway (nghi ngờ / đang restart / đã leo thang cho người)
+  # → Alertmanager NÍN GatewayDown của đúng gateway đó: engine đã tự báo Slack kèm
+  # chẩn đoán, báo thêm lần nữa chỉ là nhiễu. Engine chết → gauge biến mất → luật
+  # này tắt → GatewayDown báo trở lại như cũ: Alertmanager là lưới an toàn.
+  - name: fog-aiops
+    rules:
+      - alert: AIOpsHandlingGateway
+        expr: fog_aiops_gateway_state >= 1 and fog_aiops_gateway_state != 4
+        labels:
+          severity: internal   # tín hiệu nín, không phải cảnh báo; tránh bị GatewayDown nín ngược
+          layer: aiops
+        annotations:
+          summary: "AIOps engine đang xử lý {{ $labels.gateway_id }} (state {{ $value }})"
+
+      - alert: AIOpsEngineDown
+        expr: up{job="fog-aiops"} == 0 and max_over_time(up{job="fog-aiops"}[15m]) == 1
+        for: 1m
+        labels:
+          severity: warning
+          layer: aiops
+        annotations:
+          summary: "AIOps engine mất tín hiệu >1 phút"
+          description: "Gateway tiếp tục chạy với mode retained cuối cùng (fail-safe); gateway treo sẽ KHÔNG được tự restart, GatewayDown trở lại kênh Slack."

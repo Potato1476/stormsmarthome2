@@ -155,6 +155,8 @@ public final class AdaptiveFlushState {
     public static int  modeOrdinal()          { return mode.ordinal(); }
 
     public static int currentGzipLevel()      { return gzipLevel; }
+    public static int currentFlushMult()      { return flushMult; }
+    public static boolean drainOnlyWhenNormal() { return drainOnlyWhenNormal; }
     public static WindowScope currentWindowScope() { return windowScope; }
 
     /**

@@ -5,6 +5,10 @@
 source "$(dirname "$0")/lib.sh"
 
 title "KẾT THÚC DEMO"
+# AIOps engine dừng TRƯỚC gateway: còn chạy thì nó thấy gateway "exited" và tự bật
+# lại (vòng khắc phục không phân biệt được tắt chủ ý với chết bất thường).
+say "Dừng AIOps engine..."
+docker stop fog-aiops >/dev/null 2>&1 || true
 say "Dừng 8 gateway, broker local, Prometheus, Grafana..."
 "${COMPOSE_GW[@]}" stop 2>&1 | tail -1
 say "Dừng publisher DEBS..."

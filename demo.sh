@@ -23,6 +23,7 @@ run() {
     5) python3 tools/prove_alerts.py ;;
     6) bash $D/6_web.sh ;;
     7) bash $D/7_mapek.sh ;;
+    8) bash $D/8_aiops_heal.sh ;;
     9) bash $D/teardown.sh ;;
     *) echo "Bước không hợp lệ: $1"; return 1 ;;
   esac
@@ -50,6 +51,8 @@ while true; do
   5  ⑤ Cảnh báo tại biên → Slack đúng kênh từng nhà           CT 5, 6
   6  ⑥ Web chủ nhà + trợ lý hỏi đáp
   7  ⑦ (dự phòng) MAPE-K giãn chu kỳ gửi lô 60 → 240 s       CT 11
+  8  ⑧ Gateway TREO → AIOps tự chẩn đoán + restart + Slack
+     Topology biên → WAN → mây: http://localhost:9109/topology
   ─────────────────────────────────────────────────────────────────────
   9  Kết thúc: dừng tất cả, tắt EC2                q  Thoát
 MENU
