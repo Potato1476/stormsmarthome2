@@ -13,7 +13,7 @@ name: CD — build image & promote (GitOps)
 
 on:
   push:
-    branches: ["main", "ci-gitops"]
+    branches: ["main"]
     paths-ignore:
       - "deploy/*/images.env"
       - "**.md"

@@ -6,7 +6,7 @@ name: CI — build & test fog two-tier
 
 on:
   push:
-    branches: ["main", "sync-8-windows", "ci-gitops"]
+    branches: ["main"]
   pull_request:
 
 jobs:
