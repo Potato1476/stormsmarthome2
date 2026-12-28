@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v11_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261736,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1365-300",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 7849,
+  "output_tokens": 1391,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.4,
+  "cost_usd": 0.0058
+ },
+ "n_messages": 2,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~882.38 ms tại t=1305s lên 952.76 ms tại t=1365s (kích hoạt cảnh báo DEGRADED do CUSUM drift tích lũy vượt 8.0σ) và tiếp tục leo thang đều đặn vượt ngưỡng 5000 ms ở t=3585s (5295.84 ms), đạt đỉnh CRITICAL 20998.99 ms tại t=5385s.",
+   "queue_depth luôn giữ ở mức tuyệt đối 0.0 trong suốt toàn bộ khoảng thời gian diễn ra sự cố (từ t=1305s đến t=5835s).",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 đến 0.07) và cloud_fail_rate luôn bằng 0.0."
+  ],
+  "impact": "flush_latency_ms tăng cao kéo dài lên tới ~21 giây khiến việc đồng bộ dữ liệu tổng hợp từ gateway biên lên cloud bị chậm trễ nghiêm trọng, hệ thống chuyển sang trạng thái CRITICAL nhưng không gây mất dữ liệu nhờ duy trì store-and-forward thành công (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra tình trạng hiệu năng, tài nguyên (CPU, I/O) và mạng của phía Cloud/EC2 nhận dữ liệu flush.",
+   "Kiểm tra cấu hình nén GZIP hoặc đường truyền WAN xem có hiện tượng nghẽn cổ chai (bottleneck) làm tăng độ trễ xử lý gói tin hay không.",
+   "Theo dõi xu hướng trôi dần (drift) của flush_latency_ms để tinh chỉnh các ngưỡng cảnh báo CUSUM và GUARD nếu cần thiết."
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-1365-300\n\n### 1. Tóm tắt\nSự cố `INC-1365-300` bắt đầu từ thời điểm $t = 1365\\text{s}$ và được ghi nhận kéo dài cho đến khi kết thúc phiên đo ($t = 5835\\text{s}$). Hệ thống đã chuyển từ trạng thái `NORMAL` lên `DEGRADED` tại $t = 1365\\text{s}$ và leo thang lên `CRITICAL` tại $t = 4875\\text{s}$. Đỉnh điểm của độ trễ flush (`flush_latency_ms`) đạt giá trị `20998.99 ms`.\n\n### 2. Dòng thời gian (Timeline)\n- **$t = 1305\\text{s} - 1365\\text{s}$**: `flush_latency_ms` bắt đầu nhích tăng từ `882.38 ms` lên `952.76 ms`. CUSUM phát hiện drift tích lũy vượt $8.0\\sigma$, kích hoạt chuyển mode sang `DEGRADED`.\n- **$t = 3585\\text{s}$**: `flush_latency_ms` vượt ngưỡng cảnh báo 5000 ms (`5295.84 ms`).\n- **$t = 4875\\text{s}$**: `flush_latency_ms` đạt `14083.12 ms` (vượt ngưỡng `warn 5000`), vòng điều khiển chuyển trạng thái sang `CRITICAL`.\n- **$t = 5385\\text{s}$**: Đạt đỉnh `flush_latency_ms = 20998.99 ms`.\n- **$t = 5835\\text{s}$**: Phiên đo kết thúc và đóng cưỡng bức sự cố.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- **`cloud_degradation`** (Suy thoái phía Cloud): Do tín hiệu `flush_latency_ms` tăng trôi dần liên tục trong khi `queue_depth` luôn duy trì ở mức `0.0` (WAN vẫn hoạt động bình thường, không bị đứt) và `cloud_fail_rate` bằng `0.0` (không có lỗi tuple phía cloud). Hiện tượng này đặc trưng cho việc hạ tầng cloud bị suy giảm năng lực xử lý/nghẽn cổ chai làm thời gian phản hồi flush kéo dài.\n\n### 4. Bằng chứng (Evidence)\n- **flush_latency_ms**: Tăng đều đặn từ nền ~882 ms lên mức đỉnh `20998.99 ms`.\n- **queue_depth**: Luôn bằng `0.0` trong suốt sự cố (không có backlog phát sinh do đứt WAN).\n- **cloud_capacity & cloud_fail_rate**: `cloud_capacity` dao động ổn định ở mức thấp (`0.04 - 0.07`), `cloud_fail_rate = 0.0`.\n\n### 5. Khuyến nghị\n- Kiểm tra tải, CPU, I/O và các thành phần xử lý (bolt merge) phía Cloud EC2.\n- Kiểm tra đường truyền WAN và cấu hình nén GZIP xem có gây áp lực xử lý lên phía nhận hay không.\n- Xem xét điều chỉnh núm phân bố GZIP hoặc phân chia tải nếu tình trạng suy thoái cloud tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v11",
+ "repeat": 0
+}

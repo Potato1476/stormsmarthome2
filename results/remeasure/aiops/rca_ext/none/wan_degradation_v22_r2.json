@@ -1,0 +1,27 @@
+{
+ "case": "wan_degradation_v22_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261747,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-735-260",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 21129,
+  "output_tokens": 244,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.5,
+  "cost_usd": 0.0069
+ },
+ "n_messages": 8,
+ "predicted": null,
+ "correct": false,
+ "base_case": "wan_degradation_v22",
+ "repeat": 2
+}

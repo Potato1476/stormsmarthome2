@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v13_r0",
+ "scenario": "wan_outage",
+ "seed": 20261738,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-885-168",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27115,
+  "output_tokens": 1545,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.4,
+  "cost_usd": 0.012
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=840s lên đỉnh 1284.94 batch lúc sự cố (tốc độ tăng tuyến tính ~0.62 batch/s), phản ánh hàng đợi store-and-forward đầy do không gửi được dữ liệu lên cloud",
+   "flush_latency_ms nhảy vọt từ nền ~800 ms (t=840s là 854.71 ms) lên mức timeout ~10 000 ms (đạt 11063.63 ms lúc t=870s và duy trì quanh 10000–11500 ms trong suốt sự cố), đúng dấu hiệu publish timeout khi WAN đứt hẳn",
+   "Sau khi WAN phục hồi khoảng t=2880s–3060s, queue_depth giảm nhanh về 0.0 batch (tại t=3060s) với tốc độ xả ~10.5 batch/s, và flush_latency_ms trở về nền bình thường (~675–830 ms), xác nhận hệ thống hoạt động store-and-forward hoàn toàn bình thường khi có kết nối mạng"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong khoảng thời gian từ t=870s đến t=2880s (khoảng 34 phút), khiến hàng đợi store-and-forward trên các gateway biên tích lũy tối đa 1284.94 batch dữ liệu nhưng không làm mất dữ liệu nhờ cơ chế lưu trữ cục bộ.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN/routing giữa các gateway biên (fog) và cloud (cáp quang, thiết bị định tuyến, firewall).",
+   "Kiểm tra trạng thái kết nối MQTT broker trên cloud và network interface của các gateway.",
+   "Theo dõi sự ổn định của liên kết mạng sau khi hệ thống đã tự động xả hàng đợi thành công về 0 batch."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-885-168\n\n## Tóm tắt\nSự cố **INC-885-168** bắt đầu từ giây thứ **870** và được hệ thống MAPE-K ghi nhận chuyển sang trạng thái **CRITICAL** tại giây thứ **885**. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)** kéo dài khoảng 34 phút, khiến các gateway biên không thể gửi dữ liệu lên cloud và phải chuyển sang cơ chế store-and-forward.\n\n## Dòng thời gian\n- **t = 810s – 840s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` ổn định ở mức nền ~774–854 ms.\n- **t = 870s**: Khởi phát đồng thời: `flush_latency_ms` nhảy vọt lên **11063.63 ms** (đạt ngưỡng timeout ~10s) và `queue_depth` bắt đầu tăng từ **9.38 batch**.\n- **t = 885s**: Controller phát hiện sự cố, ghi nhận `queue_depth` = 18.76 batch (z=6.33) và `flush_latency_ms` = 10715.68 ms, chuyển mode lên **CRITICAL**.\n- **t = 900s – 2880s**: `queue_depth` tăng tuyến tính đều đặn từ 28.14 batch lên đỉnh **1284.94 batch**, trong khi `flush_latency_ms` duy trì ổn định ở mức timeout cao (~10000–11500 ms).\n- **t = 2880s – 3060s**: WAN phục hồi, hàng đợi xả toàn bộ với tốc độ cao (~10.5 batch/s), `queue_depth` giảm nhanh về **0.0 batch** tại t = 3060s và `flush_latency_ms` trở về mức nền bình thường (~830 ms).\n- **t = 3240s**: Controller hạ thang thành công về trạng thái **NORMAL**, đóng sự cố.\n\n## Nguyên nhân gốc\n- **wan_outage (Đứt WAN hoàn toàn)**: Bằng chứng rõ ràng từ việc `flush_latency_ms` chạm mốc timeout ~10 000 ms đi kèm với việc `queue_depth` tích lũy liên tục theo tuyến tính (~0.62 batch/s) đúng mô tả chuẩn của sự cố đứt WAN. Không có hiện tượng cloud degradation hay edge overload (cloud capacity và fail rate không đổi).\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Tăng từ nền 0.0 batch (t=840s) lên đỉnh **1284.94 batch** trước khi xả về 0.0 batch tại t=3060s.\n2. **Flush Latency**: Tăng đột ngột từ mức nền **854.22 ms** (t=855s) lên **11063.63 ms** (t=870s) và duy trì ở mức timeout ~10–11 giây trong suốt thời gian gián đoạn.\n3. **Phục hồi**: Tốc độ xả hàng đợi đạt ~10.5 batch/s khi kết nối được khôi phục, bảo toàn 100% dữ liệu không bị thất thoát.\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra hạ tầng đường truyền WAN, cáp quang và thiết bị định tuyến kết nối giữa gateway biên và Cloud.\n2. Kiểm tra nhật ký kết nối mạng và tường lửa (firewall) trong khoảng thời gian từ t=870s đến t=2880s.\n3. Giám sát các chỉ số mạng để đảm bảo tính ổn định sau khi hệ thống đã tự động phục hồi và xả hết hàng đợi."
+ },
+ "base_case": "wan_outage_v13",
+ "repeat": 0
+}

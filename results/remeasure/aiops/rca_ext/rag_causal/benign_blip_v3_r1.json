@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v3_r1",
+ "scenario": "benign_blip",
+ "seed": 20261728,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1185-364",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 17450,
+  "output_tokens": 1232,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0083
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1185-364 ghi nhận peak_mode là DEGRADED, mở ở giây thứ 1185 và đóng ở giây thứ 1830 (thời gian tồn tại 645 giây).",
+   "Tín hiệu queue_depth có các điểm spike thoáng qua đạt 28.327 batch (cụ thể tại t=1170s và t=1515s, với giá trị mean nền là 0.00022), nhưng phần lớn thời gian còn lại duy trì ở mức 0.0.",
+   "Các tín hiệu khác hoàn toàn ổn định quanh baseline: flush_latency_ms dao động quanh mức bình thường ~800 ms (mean baseline 820.6 ms), cloud_capacity và cloud_fail_rate không có bất thường.",
+   "Engine phát hiện lỗi bằng CUSUM trên queue_depth với drift tích lũy vượt 8.0σ (z = -0.33, giá trị thực tế tại thời điểm mở là 0.0), dẫn đến việc kích hoạt mode DEGRADED giả do nhiễu CUSUM (false positive)."
+  ],
+  "impact": "Hệ thống chuyển nhầm sang chế độ DEGRADED trong 645 giây do nhiễu CUSUM trên queue_depth, tuy nhiên các chỉ số vận hành thực tế hoàn toàn bình thường và không có sự cố hạ tầng hay gián đoạn dịch vụ thực sự.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm và tham số decay/drift của thuật toán CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive).",
+   "Theo dõi thêm các mét thông kê queue_depth để đảm bảo không có hiện tượng tiệm cận ngưỡng cảnh báo thật."
+  ],
+  "report_vi": "### Báo cáo điều tra Incident INC-1185-364\n\n#### 1. Tóm tắt\nIncident **INC-1185-364** được ghi nhận chuyển sang trạng thái `DEGRADED` từ giây thứ **1185** và tự động hồi phục về `NORMAL` tại giây thứ **1830** (tổng thời gian 645 giây). Tuy nhiên, sau khi kiểm tra chi tiết các chuỗi thời gian và thuật toán phát hiện, đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM kích hoạt nhầm khi phát hiện drift tích lũy trên tín hiệu `queue_depth`.\n\n#### 2. Dòng thời gian (Timeline)\n- **t = 1170s**: Ghi nhận một điểm spike thoáng qua trên `queue_depth` đạt `28.327` batch trước khi về lại `0.0`.\n- **t = 1185s**: Controller mở incident, chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM của tín hiệu `queue_depth` (drift tích luỹ vượt `8.0σ`, giá trị thực tế tại thời điểm kích hoạt là `0.0`).\n- **t = 1515s**: Xuất hiện một điểm spike thoáng qua thứ hai trên `queue_depth` đạt `28.327` batch.\n- **t = 1830s**: Incident đóng lại, controller chuyển mode trở lại `NORMAL`.\n\n#### 3. Nguyên nhân gốc (Root Cause)\n- **no_incident** (Cảnh báo giả / False Positive do CUSUM). Hệ thống không hề gặp sự cố WAN hay Cloud nào; các chỉ số `flush_latency_ms` (~800 ms), `cloud_capacity` và `cloud_fail_rate` hoàn toàn ổn định xuyên suốt thời gian diễn ra incident.\n\n#### 4. Bằng chứng (Evidence)\n- **Queue Depth & Spike**: Peak queue depth đạt `28.327` batch tại t=1170s và t=1515s, trong khi mean baseline là `0.00022`.\n- **Latency & Cloud Metrics**: `flush_latency_ms` duy trì bình thường quanh mức trung bình nền `820.6 ms` (dao động ổn định từ 630 ms đến 951 ms, không chạm ngưỡng timeout hay suy thoái).\n- **Controller Decision**: Nhật ký quyết định ghi nhận chuyển mode `DEGRADED` tại t=1185s hoàn toàn do CUSUM trigger trên `queue_depth` với chi tiết *\"drift tích luỹ vượt 8.0σ\"* mặc dù giá trị thực tế ngay lúc đó là `0.0`.\n\n#### 5. Khuyến nghị (Recommended Actions)\n- Tinh chỉnh lại tham số độ nhạy (sensitivity/decay) của bộ phát hiện CUSUM đối với tín hiệu `queue_depth` để hạn chế hiện tượng báo động giả do nhiễu dao động nhỏ.\n- Giữ nguyên cấu hình phân bố hiện tại vì không có sự cố hạ tầng thực tế cần can thiệp."
+ },
+ "base_case": "benign_blip_v3",
+ "repeat": 1
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v3_r2",
+ "scenario": "benign_blip",
+ "seed": 20261728,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1185-366",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 30688,
+  "output_tokens": 1173,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 12.2,
+  "cost_usd": 0.0121
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.909,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth ghi nhận hai điểm nhọn nhỏ đạt 28.33 batch tại t_rel = 1170s và t_rel = 1515s, sau đó nhanh chóng về mức bình thường 0.0 batch",
+   "flush_latency_ms dao động ổn định trong khoảng 630ms đến 951ms, hoàn toàn không có hiện tượng tăng vọt hay chạm ngưỡng timeout 10000ms",
+   "cloud_capacity duy trì ổn định ở mức nền thấp khoảng 0.03 đến 0.07",
+   "cloud_fail_rate giữ mức 0.0 tuyệt đối xuyên suốt thời gian đo",
+   "hệ thống tự phục hồi trạng thái NORMAL tại t_rel = 1830s mà không cần can thiệp vận hành"
+  ],
+  "impact": "Incident INC-1185-366 gây chuyển trạng thái sang DEGRADED từ t_rel = 1185 đến 1830 do CUSUM phát hiện drift tích lũy của queue_depth. Tuy nhiên đây chỉ là biến động tức thời rất nhỏ, không ảnh hưởng đến khả năng xử lý dữ liệu hay gây mất mát dữ liệu (store-and-forward xả nhanh chóng).",
+  "recommended_actions": [
+   "Theo dõi định kỳ các biến động nhỏ của queue_depth trên gateway biên.",
+   "Không cần can thiệp phần cứng hoặc khởi động lại container vì hệ thống tự động ổn định về NORMAL."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1185-366\n\n## Tóm tắt\nIncident **INC-1185-366** được kích hoạt vào thời điểm $t_{rel} = 1185$s do bộ phát hiện CUSUM ghi nhận drift tích lũy vượt ngưỡng trên tín hiệu `queue_depth`, làm hệ thống chuyển sang trạng thái `DEGRADED`. Sau một thời gian ngắn, hệ thống tự động hồi phục và đóng incident về `NORMAL` tại $t_{rel} = 1830$s.\n\n## Dòng thời gian\n- **$t_{rel} = 1170$s**: `queue_depth` xuất hiện điểm nhọn nhẹ đạt **28.33 batch** (latency ở mức **660.05 ms**).\n- **$t_{rel} = 1185$s**: Controller ghi nhận cảnh báo CUSUM (drift tích lũy vượt $8.0\\sigma$), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1515$s**: `queue_depth` ghi nhận thêm một điểm nhọn **28.33 batch** tương tự, độ trễ flush ổn định ở mức **805.61 ms**.\n- **$t_{rel} = 1830$s**: Hệ thống đóng incident, chuyển mode trở lại `NORMAL`.\n\n## Nguyên nhân gốc\n**Không có sự cố thực sự (No Incident / Transient Fluctuation)**. Các chỉ số vận hành cho thấy đây chỉ là một biến động (blip) ngắn hạn, lành tính của hàng đợi (`queue_depth`), không có dấu hiệu đứt mạng WAN (`wan_outage`), suy thoái WAN (`wan_degradation`) hay quá tải cloud (`cloud_degradation`).\n\n## Bằng chứng từ dữ liệu\n1. `queue_depth`: Chỉ xuất hiện 2 điểm nhọn nhỏ **28.33 batch** tại $1170$s và $1515$s, các thời điểm còn lại duy trì hoàn hảo ở mức **0.0 batch**.\n2. `flush_latency_ms`: Dao động bình thường quanh nền trung bình **~820.6 ms** (dao động thực tế từ **630.02 ms** đến **951.59 ms**), không chạm ngưỡng cảnh báo hay timeout.\n3. `cloud_capacity`: Duy trì ổn định ở mức thấp **0.03 – 0.07** (nền chuẩn ~0.05).\n4. `cloud_fail_rate`: Giữ nguyên ở mức **0.0** tuyệt đối.\n\n## Khuyến nghị\n- Không cần thực hiện hành động khắc phục nào do hệ thống tự điều chỉnh và ổn định hoàn toàn.\n- Giữ nguyên cấu hình hiện tại và tiếp tục giám sát định kỳ."
+ },
+ "base_case": "benign_blip_v3",
+ "repeat": 2
+}

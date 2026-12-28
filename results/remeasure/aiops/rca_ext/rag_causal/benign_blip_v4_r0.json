@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v4_r0",
+ "scenario": "benign_blip",
+ "seed": 20261729,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-990-368",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25917,
+  "output_tokens": 1442,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0114
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.81,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-990-368 được ghi nhận mở lúc t = 990s và đóng lúc t = 1440s, thời gian kéo dài 450s, đạt đỉnh ở mode DEGRADED.",
+   "Tín hiệu queue_depth duy trì hoàn toàn ở mức 0.0 batch (ngoại trừ một điểm bất thường nhỏ 14.74 batch tại t = 975s, không duy trì), hoàn toàn nằm dưới ngưỡng cảnh báo WARN >= 30 batch và CRIT >= 300 batch.",
+   "Tín hiệu flush_latency_ms dao động ổn định trong khoảng 621.97 ms đến 981.97 ms, bám sát mức nền trung bình 786.20 ms, không có dấu hiệu trôi hoặc chạm ngưỡng timeout (WARN >= 5000 ms).",
+   "Tín hiệu cloud_capacity dao động trong khoảng 0.03 đến 0.07 (nền ~0.048), cách rất xa ngưỡng cảnh báo (0.60/0.85).",
+   "Tín hiệu cloud_fail_rate duy trì bằng tuyệt đối 0.0.",
+   "Trình phát hiện CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ nhưng không có sự thay đổi thực sự nào trên các tín hiệu vận hành thực tế của hệ thống."
+  ],
+  "impact": "Không có tác động tiêu cực đến hiệu năng hệ thống hay việc lưu trữ dữ liệu; hệ thống vẫn hoạt động bình thường, không có thất thoát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình độ nhạy và ngưỡng trôi (drift threshold) của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) khi hệ thống hoàn toàn ổn định.",
+   "Không cần thực hiện can thiệp phần cứng hay khởi động lại dịch vụ vì đây là incident giả (no incident)."
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident: INC-990-368\n\n#### 1. Tóm tắt\nIncident **INC-990-368** diễn ra từ giây thứ **990** đến giây thứ **1440** (tổng thời gian 450 giây), đạt đỉnh ở trạng thái **DEGRADED**. Tuy nhiên, qua việc truy vấn toàn bộ chuỗi thời gian của các tín hiệu vận hành, không ghi nhận bất kỳ sự cố hay suy giảm hiệu năng thực tế nào của hệ thống. Đây là một cảnh báo giả (false positive) do CUSUM trigger nhầm.\n\n#### 2. Dòng thời gian\n- **t = 900s - 960s**: Các hệ thống vận hành hoàn toàn bình thường, `queue_depth` = 0.0, `flush_latency_ms` ổn định quanh nền ~750-960 ms.\n- **t = 975s**: Xuất hiện một biến động nhỏ thoáng qua trên `queue_depth` (14.74 batch) nhưng lập tức trở về 0.0 ở các chu kỳ tiếp theo.\n- **t = 990s**: Vòng điều khiển MAPE-K chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt 8.0σ trên `queue_depth`.\n- **t = 990s - 1425s**: Các chỉ số `queue_depth` duy trì ổn định ở mức 0.0, `flush_latency_ms` dao động bình thường từ 621.97 ms đến 981.97 ms, `cloud_capacity` và `cloud_fail_rate` không đổi.\n- **t = 1440s**: Vòng điều khiển hạ thang và đóng incident, chuyển mode trở lại `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **no_incident**: Không có sự cố kỹ thuật hay suy giảm hạ tầng (WAN/Cloud/Edge) nào xảy ra. Incident xuất hiện do bộ phát hiện CUSUM nhạy cảm quá mức với sai số thống kê tích lũy nhỏ, dẫn đến kích hoạt cảnh báo giả (false positive).\n\n#### 4. Bằng chứng\n- `queue_depth` duy trì ở mức `0.0` trong suốt incident (ngoại trừ một điểm nhiễu đơn lẻ `14.74` tại t = 975s, không vượt ngưỡng WARN 30).\n- `flush_latency_ms` dao động trong khoảng `621.97 ms` đến `981.97 ms`, bám rất sát baseline mean `786.20 ms`, hoàn toàn không chạm ngưỡng timeout `5000 ms`.\n- `cloud_capacity` dao động ổn định từ `0.03` đến `0.07` (baseline `~0.048`).\n- `cloud_fail_rate` giữ nguyên ở mức `0.0`.\n- Nhật ký quyết định (`read_decisions`) ghi nhận việc chuyển mode `DEGRADED` chỉ dựa trên thông báo drift CUSUM (`z = -0.33`, vượt 8.0σ) mà không có sự suy giảm tương ứng từ dữ liệu đo đạc thực tế.\n\n#### 5. Khuyến nghị\n- Tinh chỉnh ngưỡng drift và độ nhạy CUSUM cho tín hiệu `queue_depth` để loại bỏ các cảnh báo giả tương tự trong tương lai.\n- Không cần thực hiện hành động can thiệp vận hành nào vì hệ thống hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v4",
+ "repeat": 0
+}

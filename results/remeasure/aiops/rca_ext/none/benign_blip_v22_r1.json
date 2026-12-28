@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v22_r1",
+ "scenario": "benign_blip",
+ "seed": 20261747,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1290-447",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 22098,
+  "output_tokens": 1388,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0101
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1290-447 tồn trọng từ t_rel = 1290 đến t_rel = 1740 giây (450 giây)",
+   "CUSUM detector kích hoạt cảnh báo do drift tích lũy vượt 8.0σ trên tín hiệu queue_depth (giá trị ghi nhận z = -0.33, giá trị thực tế quanh 0.0)",
+   "Các chỉ số vận hành khác hoàn toàn ổn định trong suốt incident: flush_latency_ms dao động bình thường quanh nền ~800 ms (tối đa chỉ 1072.27 ms tại t=1455), cloud_capacity duy trì cực thấp ổn định từ 0.03 đến 0.07 (baseline mean ~0.048), và cloud_fail_rate hoàn toàn bằng 0.0",
+   "Ghi nhận các nhịp spike queue_depth rất nhỏ mang tính chớp nhoáng (15.57 batch lúc t=1275 và t=1935) nhưng không gây ra suy giảm hệ thống thực sự"
+  ],
+  "impact": "Không có ảnh hưởng tiêu cực thực tế đến hệ thống. Đây là hiện tượng báo động giả (false positive) do bộ phát hiện CUSUM nhạy cảm với các biến động vi mô của tín hiệu queue_depth.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng độ nhạy (drift threshold) của thuật toán CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả khi queue ở mức 0.",
+   "Không cần thực hiện thay đổi cấu hình hạ tầng WAN hay Cloud vì các service vẫn hoạt động hoàn hảo."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1290-447\n\n## 1. Tóm tắt\nIncident **INC-1290-447** ghi nhận trạng thái cảnh báo `DEGRADED` từ giây thứ **1290** đến giây thứ **1740** (tổng thời gian kéo dài 450 giây). Sau khi kiểm tra toàn diện các tín hiệu vận hành và dữ liệu baseline, kết luận đây là một **báo động giả (false positive)** do bộ phát hiện CUSUM gây ra. Hệ thống hoàn toàn khỏe mạnh và không có sự cố thực tế nào xảy ra.\n\n## 2. Dòng thời gian\n- **t = 1275s**: Xuất hiện một nhịp spike vi mô trên `queue_depth` đạt **15.57 batch** trước khi lập tức trở về 0.0.\n- **t = 1290s**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt `8.0σ` trên `queue_depth` (z = `-0.33`, giá trị thực tế = `0.0`).\n- **t = 1290s – 1740s**: Hệ thống duy trì trạng thái `DEGRADED` trong khi các chỉ số cốt lõi hoàn toàn bình thường.\n- **t = 1740s**: Controller hạ thang, đưa hệ thống trở lại mode `NORMAL`.\n- **t = 1935s**: Xuất hiện thêm một nhịp spike ngắn tương tự (`15.57 batch`), gây ra một cảnh báo ngắn hạn tiếp theo.\n\n## 3. Nguyên nhân gốc\n- **No Incident / False Positive**: Thuật toán CUSUM trên tín hiệu `queue_depth` đã kích hoạt nhầm dựa trên sự tích lũy drift khi xuất hiện các dao động nhỏ không đáng kể (như nhịp spike 15.57 batch), trong khi trạng thái thực tế của hàng đợi lưu trữ và chuyển tiếp (store-and-forward) luôn duy trì ở mức `0.0` tuyệt đối.\n\n## 4. Bằng chứng\n- **queue_depth**: Duy trì ổn định ở mức `0.0` trong toàn bộ thời gian diễn ra incident (ngoại trừ 2 điểm nhấp nhô nhỏ 15.57 batch tại t=1275 và t=1935, nằm sâu dưới ngưỡng cảnh báo CRIT >= 300 và WARN >= 30).\n- **flush_latency_ms**: Dao động ổn định quanh mức nền (`mean ~833 ms`, giá trị trong incident dao động từ `603.6 ms` đến `1072.27 ms`), hoàn toàn cách xa ngưỡng cảnh báo (`WARN >= 5000 ms`).\n- **cloud_capacity**: Duy trì ở mức rất thấp (`0.03` – `0.07`, khớp hoàn hảo với baseline `mean ~0.048`), cách xa ngưỡng cảnh báo (`0.60`).\n- **cloud_fail_rate**: Giữ nguyên ở mức `0.0` tuple fail/s trong toàn bộ phiên đo.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét tăng ngưỡng drift hoặc điều chỉnh độ nhạy của thuật toán CUSUM đối với tín hiệu `queue_depth` để loại bỏ các cảnh báo giả khi hàng đợi thực tế bằng 0.\n2. **Vận hành**: Không cần can thiệp hạ tầng WAN, Cloud hay thay đổi các núm phân bố vì hệ thống đang vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v22",
+ "repeat": 1
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v13_r1",
+ "scenario": "wan_outage",
+ "seed": 20261738,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-885-169",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19340,
+  "output_tokens": 1424,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.846,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0 lên đỉnh 1284.94 batch (tốc độ tăng tuyến tính ~0.63 batch/s) bắt đầu từ t_rel = 870 s",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,000–11,564 ms (peak 11564.6 ms) trong suốt thời gian sự cố (t_rel từ 900 đến 2880 s)",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường (cloud capacity duy trì ~0.048, fail rate = 0)",
+   "Hệ thống tự động hồi phục và xả queue về 0 hoàn toàn tại t_rel = 3060 s khi WAN kết nối lại"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn (mất liên lạc giữa Fog và Cloud) trong khoảng thời gian từ t_rel = 870 s đến t_rel = 3060 s (~35 phút). Dữ liệu smart-plug được store-and-forward an toàn vào hàng đợi đĩa (đạt đỉnh 1284.94 batch) mà không làm mất mát dữ liệu, sau đó được xả thành công khi WAN khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến biên (router) và cáp kết nối giữa gateway fog và cloud tại thời điểm t_rel = 870 s",
+   "Kiểm tra log mạng và rule firewall/iptables/tc (netem) xem có hiện tượng cắt đứt kết nối MQTT lên cloud hay không",
+   "Xác minh tính ổn định của dịch vụ MQTT broker phía cloud và trạng thái container gateway fog"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-885-169\n\n## 1. Tóm tắt\nIncident **INC-885-169` xảy ra trong hệ thống Fog–Cloud, ghi nhận đỉnh mức độ **CRITICAL** tại `t_rel = 885` s. Nguyên nhân gốc rễ là **sự cố mất kết nối WAN hoàn toàn (wan_outage)** kéo dài khoảng 35 phút, khiến dữ liệu không thể flush lên cloud và phải tích lũy trong hàng đợi cục bộ (store-and-forward). Hệ thống đã tự động phục hồi hoàn toàn sau khi WAN thông suốt trở lại.\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 870 s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời khởi phát lệch khỏi nền (`queue_depth` bắt đầu tăng từ 0, `flush_latency_ms` nhảy lên mức timeout).\n- **t_rel = 885 s**: Controller ghi nhận trạng thái **CRITICAL** (queue = 18.76 batch, flush latency = 10,715.7 ms).\n- **t_rel = 900 – 2880 s**: `queue_depth` tăng tuyến tính đều đặn từ ~28 batch lên đỉnh **1,284.94 batch**, trong khi `flush_latency_ms` duy trì kẹt ở mức timeout ~10,000–11,564 ms.\n- **t_rel = 2925 – 3015 s**: WAN hồi phục, hàng đợi được xả nhanh chóng về 0 (tốc độ xả ~10–14 batch/s), `flush_latency_ms` trở lại mức bình thường (~800 ms).\n- **t_rel = 3060 s**: `queue_depth` chạm 0 hoàn toàn, hệ thống trở lại trạng thái **NORMAL** vào `t_rel = 3240 s`.\n\n## 3. Nguyên nhân gốc rễ\n- **wan_outage (WAN đứt hẳn)**: Được chẩn đoán chính xác dựa trên hai dấu hiệu kinh điển:\n  1. `queue_depth` tăng tuyến tính liên tục (~0.63 batch/s) từ 0 lên đến đỉnh 1,284.94 batch.\n  2. `flush_latency_ms` kẹt cứng ở ngưỡng timeout (~10,000–11,564 ms) trong toàn bộ thời gian sự cố.\n- Các tín hiệu `cloud_capacity` (~0.048) và `cloud_fail_rate` (0.0) hoàn toàn bình thường, loại trừ khả năng suy thoái từ phía Cloud.\n\n## 4. Bằng chứng (Evidence)\n- Đỉnh `queue_depth`: **1,284.94 batch** (vượt xa ngưỡng CRIT 300 batch).\n- Đỉnh `flush_latency_ms`: **11,564.6 ms** (vượt ngưỡng CRIT 15,000 ms xét theo timeout MQTT thực tế ghi nhận quanh 10–11 giây).\n- Thời điểm khởi phát chính xác: **t_rel = 870 s** cho cả hai tín hiệu.\n- Thời gian xả hàng đợi hoàn tất: **t_rel = 3060 s** (queue về 0.0).\n\n## 5. Khuyến nghị (Recommended Actions)\n- Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và tình trạng kết nối internet của gateway fog trong khoảng thời gian từ `t_rel = 870` đến `3060`.\n- Kiểm tra log mạng, rule firewall hoặc cấu hình `tc/netem` mô phỏng sự cố mạng nếu đây là môi trường test/staging.\n- Xác nhận lại độ ổn định của MQTT broker phía Cloud và service nhận dữ liệu trong khoảng thời gian incident diễn ra."
+ },
+ "base_case": "wan_outage_v13",
+ "repeat": 1
+}

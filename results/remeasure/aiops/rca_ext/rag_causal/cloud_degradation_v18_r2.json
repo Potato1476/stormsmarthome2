@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v18_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261743,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-960-333",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 33730,
+  "output_tokens": 1470,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0138
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ nền ~800 ms lên đỉnh 20997.78 ms tại t=5850s, vượt ngưỡng cảnh báo và critical (WARN >= 5000, CRIT >= 15000).",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 batch trong suốt toàn bộ phiên đo từ t=0 đến t=5850s.",
+   "cloud_capacity dao động ổn định quanh nền thấp (~0.05, không vượt rào 0.60/0.85) và cloud_fail_rate giữ ở mức 0.0.",
+   "Controller ghi nhận sự kiện chuyển trạng thái từ NORMAL sang DEGRADED tại t=960s do flush_latency_ms drift CUSUM vượt 8.0σ, sau đó leo thang lên CRITICAL tại t=2925s khi flush_latency_ms đạt 13778.94 ms (vượt ngưỡng WARN 5000 ms)."
+  ],
+  "impact": "Độ trễ gửi dữ liệu (flush latency) tăng cao đáng kể, đạt đỉnh ~21 giây, gây suy giảm hiệu năng truyền tải dữ liệu từ biên lên cloud nhưng không làm mất mát dữ liệu (queue_depth = 0 do WAN vẫn duy trì kết nối truyền trực tiếp, không bị đứt).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông mạng và độ trễ định tuyến giữa gateway biên và cloud.",
+   "Kiểm tra cấu hình network shaping hoặc tc/netem (nếu đang chạy môi trường thử nghiệm giả lập mạng kém).",
+   "Giám sát các tiến trình xử lý mạng trên gateway và tài nguyên mạng phía cloud (vận hành ec2/proxy)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-960-333\n\n## 1. Tóm tắt\nIncident **INC-960-333** bắt đầu từ thời điểm $t = 960\\text{s}$ và kéo dài đến khi kết thúc phiên đo tại $t = 5865\\text{s}$ (đóng cưỡng bức), đạt đỉnh trạng thái **CRITICAL**. Nguyên nhân gốc được xác định là **wan_degradation** (WAN suy thoái/nghẽn mạng), trong khi hệ thống store-and-forward vẫn hoạt động tốt và cloud không gặp quá tải.\n\n## 2. Dòng thời gian sự kiện\n- **$t = 960\\text{s}$**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` sau khi phát hiện `flush_latency_ms` có drift tích lũy vượt $8.0\\sigma$ (`value = 1027.90 ms`).\n- **$t = 1050\\text{s}$**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền (> $4.0\\sigma$).\n- **$t = 2925\\text{s}$**: `flush_latency_ms` đạt $13778.94\\text{ms}$ (vượt ngưỡng cảnh báo $5000\\text{ms}$), kích hoạt controller chuyển từ `DEGRADED` sang `CRITICAL`.\n- **$t = 5850\\text{s}$**: `flush_latency_ms` đạt đỉnh cao nhất là $20997.78\\text{ms}$ trước khi kết thúc phiên đo.\n\n## 3. Nguyên nhân gốc\n**WAN Degradation (WAN suy thoái)**. Độ trễ flush tăng liên tục và trôi dần lên mức rất cao (từ ~800 ms lên đến ~21 giây), trong khi độ sâu hàng đợi (`queue_depth`) giữ nguyên ở mức $0.0$ tuyệt đối và các chỉ số cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường. Điều này chứng minh đường truyền WAN vẫn duy trì kết nối (không đứt hẳn để phải đưa dữ liệu vào hàng đợi đĩa), nhưng chất lượng mạng bị suy giảm nghiêm trọng làm chậm quá trình truyền dữ liệu.\n\n## 4. Bằng chứng định lượng\n- **flush_latency_ms**: Tăng từ mức nền ~800 ms lên đỉnh `20997.78 ms` tại $t = 5850\\text{s}$.\n- **queue_depth**: Duy trì ổn định ở mức `0.0 batch` trong toàn bộ sự cố (từ $t = 0$ đến $5850\\text{s}$).\n- **cloud_capacity**: Giữ ổn định quanh mức nền thấp (~`0.05`, dưới xa ngưỡng rào `0.60`).\n- **cloud_fail_rate**: Giữ nguyên ở mức `0.0` lỗi/giây.\n- **Controller Decisions**: Ghi nhận 2 lần chuyển mode (`NORMAL` $\\rightarrow$ `DEGRADED` tại $t=960\\text{s}$ do CUSUM drift, và `DEGRADED` $\\rightarrow$ `CRITICAL` tại $t=2925\\text{s}$ do `flush_latency_ms` vượt ngưỡng `5000 ms`).\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra băng thông, chất lượng đường truyền WAN và các thiết bị định tuyến giữa fog gateway và cloud.\n2. Kiểm tra các thiết lập giới hạn mạng hoặc công cụ giả lập lỗi mạng (`tc/netem`) nếu hệ thống đang chạy trong môi trường thử nghiệm.\n3. Theo dõi sát sao các chỉ số mạng và sẵn sàng can thiệp cấu hình phân bố (như điều chỉnh hệ số nén GZIP hoặc cửa sổ flush) nếu tình trạng suy thoái kéo dài."
+ },
+ "base_case": "cloud_degradation_v18",
+ "repeat": 2
+}

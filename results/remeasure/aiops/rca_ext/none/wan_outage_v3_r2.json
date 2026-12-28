@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v3_r2",
+ "scenario": "wan_outage",
+ "seed": 20261728,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1245-128",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 13561,
+  "output_tokens": 1403,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0076
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.688,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident bắt đầu ở t_rel = 1245 và kết thúc ở t_rel = 3465 (tổng thời gian gián đoạn khoảng 37 phút).",
+   "queue_depth tăng tuyến tính từ 0 lên đỉnh 1897.27 batch (đạt ~1.02 batch/s trong suốt sự cố, đúng với đặc trưng WAN đứt hẳn ~0.8-1 batch/s).",
+   "flush_latency_ms nhảy vọt và neo cố định ở mức publish timeout khoảng 10000 - 11320 ms (nền bình thường là ~799.5 ms), không có hiện tượng trôi từ từ.",
+   "Sau khi hồi phục lúc t_rel = 3075, queue giảm nhanh chóng về 0 với tốc độ xả ~10.5 batch/s và latency trở về bình thường (~862 ms lúc t_rel = 3120)."
+  ],
+  "impact": "Hệ thống ghi nhận mất kết nối mạng WAN hoàn toàn trong khoảng 37 phút, khiến dữ liệu tổng hợp phải lưu tạm vào hàng đợi đĩa store-and-forward (đạt tối đa 1897.27 batch). Không có dữ liệu smart-plug nào bị mất mát nhờ cơ chế store-and-forward hoạt động chính xác.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, router biên và trạng thái kết nối MQTT gateway tới Cloud.",
+   "Kiểm tra log tường lửa (firewall) hoặc thiết bị định tuyến xem có sự cố gián đoạn đường uplink hoặc đổi cấu hình mạng trong khoảng thời gian t_rel 1245 - 3075.",
+   "Giám sát dung lượng ổ đĩa lưu trữ hàng đợi store-and-forward nếu sự cố kéo dài hơn."
+  ],
+  "report_vi": "### Báo cáo điều tra sự cố INC-1245-128\n\n#### 1. Tóm tắt\nSự cố **INC-1245-128** ghi nhận hệ thống chuyển sang trạng thái **CRITICAL** lúc `t_rel = 1245` do mất kết nối mạng WAN hoàn toàn. Sự cố kéo dài đến `t_rel = 3465` thì hệ thống hồi phục hoàn toàn về trạng thái **NORMAL**. Nhờ cơ chế store-and-forward, toàn bộ dữ liệu được lưu tạm trên đĩa và xả thành công lên cloud sau khi kết nối được khôi phục, đảm bảo không mất dữ liệu.\n\n#### 2. Dòng thời gian\n- **`t_rel = 1245`**: Hệ thống chuyển từ `NORMAL` sang `CRITICAL`. `queue_depth` vượt ngưỡng cảnh báo (30.6 batch) và `flush_latency_ms` chạm mức publish timeout (`10283.9 ms`).\n- **`t_rel = 1275 - 3075`**: `queue_depth` tăng đều đặn tuyến tính từ `61.2` lên đỉnh `1897.27 batch`. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức cao (`~10000 - 11320 ms`).\n- **`t_rel = 3075 - 3300`**: Kết nối WAN được khôi phục. `queue_depth` giảm nhanh chóng về `0` (tốc độ xả khoảng `10.5 batch/s`), `flush_latency_ms` trở lại mức bình thường (`~862.7 ms`).\n- **`t_rel = 3345 - 3465`**: Controller hạ dần mức cảnh báo qua `DEGRADED` và chính thức đóng incident về `NORMAL` tại `t_rel = 3465`.\n\n#### 3. Nguyên nhân gốc\n- **`wan_outage` (Đứt kết nối WAN hoàn toàn)**: \n  - `flush_latency_ms` kẹt cứng ở mức timeout (~10-11 giây) thay vì trôi tăng dần.\n  - `queue_depth` tăng tuyến tính ổn định suốt thời gian xảy ra sự cố (~1 batch/s).\n  - Không có hiện tượng suy thoái cloud (capacity và fail rate giữ nguyên bình thường).\n\n#### 4. Bằng chứng cụ thể\n- **`flush_latency_ms`**: Tăng vọt từ nền bình thường `799.5 ms` lên `10049.4 ms` tại `t_rel = 1230` và duy trì quanh mức `10320 - 11320 ms` suốt sự cố.\n- **`queue_depth`**: Tăng từ `0` lên đỉnh `1897.27 batch` tại `t_rel = 3075`, sau đó xả sạch về `0` lúc `t_rel = 3300`.\n- **Quyết định Controller**: Ghi nhận chuyển `CRITICAL` tại `t_rel = 1245` với bằng chứng từ detector GUARD (`queue_depth = 30.6 >= 30` và `flush_latency = 10283.9 ms >= 5000`).\n\n#### 5. Khuyến nghị\n1. Kiểm tra phần cứng mạng WAN, thiết bị định tuyến (router) và đường truyền cáp tại trạm biên.\n2. Kiểm tra cấu hình tường lửa hoặc nhà mạng cung cấp đường truyền WAN trong khoảng thời gian hệ thống ghi nhận mất kết nối.\n3. Đảm bảo dung lượng đĩa tại gateway đủ lớn để chịu được các đợt gián đoạn WAN kéo dài trên 30 phút."
+ },
+ "base_case": "wan_outage_v3",
+ "repeat": 2
+}

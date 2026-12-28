@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v12_r2",
+ "scenario": "wan_outage",
+ "seed": 20261737,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-750-155",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14669,
+  "output_tokens": 1393,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0079
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở t=705s lên đỉnh 657.02 batch ở t=1845s (tốc độ tăng ~0.58 batch/s, đặc trưng của WAN đứt hoàn toàn)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10000 ms - 11211.9 ms trong suốt thời gian xảy ra sự cố (từ t=735s đến t=1845s)",
+   "Hệ thống store-and-forward xả hàng đợi hoàn toàn về 0.0 batch từ t=1935s, với tốc độ xả ~10.5 batch/s sau khi kết nối WAN hồi phục",
+   "Incident kéo dài từ t=750s đến t=2115s (tổng cộng 1365 giây)"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn khiến 8 gateway biên không thể flush dữ liệu lên Cloud, dữ liệu tích lũy vào hàng đợi đĩa (Store-and-Forward) đạt đỉnh 657.02 batch. Không mất dữ liệu nhờ cơ chế store-and-forward hoạt động chính xác.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, router giữa các gateway biên và cloud",
+   "Kiểm tra trạng thái cấu hình tường lửa (firewall) hoặc security group có chặn cổng MQTT của cloud không",
+   "Theo dõi log của gateway fog để đảm bảo tiến trình xả hàng đợi (drain) hoạt động ổn định sau khi WAN hồi phục"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-750-155\n\n## 1. Tóm tắt\nIncident `INC-750-155` xảy ra từ giây thứ `750` đến `2115` của phiên đo (kéo dài 1365 giây). Hệ thống ghi nhận trạng thái cao nhất là `CRITICAL` với lượng queue tích lũy đạt đỉnh `657.02` batch và độ trễ flush kẹt ở mức timeout ~10.000 ms. Nguyên nhân gốc xác định là **WAN đứt hoàn toàn**.\n\n## 2. Dòng thời gian\n- **t = 705s - 750s**: Hệ thống bắt đầu mất kết nối WAN. `queue_depth` nhích lên từ `0.0` batch, `flush_latency_ms` nhảy vọt từ nền `~754 ms` lên `10,426.7 ms` (t=735s).\n- **t = 750s**: Controller phát hiện sự cố, chuyển trạng thái từ `NORMAL` sang `CRITICAL` (queue `17.52` batch, flush latency `10,660.46 ms`).\n- **t = 750s - 1845s**: WAN đứt liên tục. `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.58 batch/s, đạt đỉnh `657.02` batch vào t=1845s. `flush_latency_ms` duy trì ổn định ở mức publish timeout (~10.000 - 11,211.9 ms).\n- **t = 1875s - 1935s**: Kết nối WAN hồi phục. `flush_latency_ms` giảm nhanh về nền `~947.96 ms` (t=1935s) và `queue_depth` được xả sạch về `0.0` batch (tốc độ xả ~10.5 batch/s).\n- **t = 2115s**: Incident chính thức đóng (`resolved_at_rel = 2115`), controller chuyển hẳn về mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**wan_outage** (Đứt đường truyền WAN hoàn toàn). \n*Lý do phân biệt*: Kết hợp giữa `queue_depth` tăng tuyến tính đều (~0.58 batch/s) và `flush_latency_ms` nằm kẹt ở mức timeout (~10.000 - 11.211 ms) là dấu hiệu kinh điển của việc WAN bị ngắt kết nối hoàn toàn, khiến các gateway phải chuyển sang chế độ store-and-forward trên đĩa cục bộ.\n\n## 4. Bằng chứng cụ thể\n- **Queue depth**: Tăng từ `0.0` batch (t=705s) lên đỉnh `657.01787314562` batch (t=1845s), sau đó xả về `0.0` batch (t=1935s).\n- **Flush latency**: Tăng vọt lên `11,211.896196362126` ms tại đỉnh (t=1755s) và duy trì quanh mức ~10.000 ms trong suốt sự cố.\n- **Thời gian sự cố**: Mở lúc `t=750s`, đóng lúc `t=2115s`.\n\n## 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang và thiết bị định tuyến (router) kết nối các fog gateway tới cloud.\n2. Kiểm tra log hệ thống mạng tại thời điểm `t=705s` để xác định nguyên nhân mất kết nối (lỗi thiết bị, bảo nhà mạng, hoặc cấu hình mạng).\n3. Đảm bảo cơ chế store-and-forward tiếp tục hoạt động tốt nếu sự cố tái diễn."
+ },
+ "base_case": "wan_outage_v12",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v19_r0",
+ "scenario": "benign_blip",
+ "seed": 20261744,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1110-435",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 29183,
+  "output_tokens": 1457,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0124
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1110-435 diễn ra trong khoảng thời gian tương đối từ t=1110 đến t=1710.",
+   "Tín hiệu queue_depth chỉ xuất hiện các điểm giá trị 17.4 đơn vị tại các thời điểm rời rạc t = 1095, 1260, 1410 s trong khi các thời điểm khác đều bằng 0.0 tuyệt đối.",
+   "Tín hiệu flush_latency_ms duy trì ổn định quanh nền bình thường ~800 ms (dao động trong khoảng 600 - 959 ms), không có hiện tượng tăng vọt hay chạm ngưỡng timeout 10000 ms.",
+   "Tín hiệu cloud_capacity duy trì ổn định ở mức ~0.05 và cloud_fail_rate bằng 0.0 hoàn toàn trong suốt sự cố.",
+   "Cơ chế phát hiện CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ dẫn đến chuyển mode DEGRADED giả từ t=1110 đến t=1710."
+  ],
+  "impact": "Hệ thống không gặp sự cố thực tế về hạ tầng, WAN hay Cloud; không có gián đoạn dịch vụ hay mất dữ liệu. Tuy nhiên, vòng điều khiển đã chuyển trạng thái sang DEGRADED không cần thiết trong 10 phút (từ t=1110 đến t=1710) do nhiễu thống kê kích hoạt CUSUM.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng cấu hình của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do các biến động nhỏ mang tính ngẫu nhiên.",
+   "Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ số flush latency, cloud capacity và fail rate hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1110-435\n\n## 1. Tóm tắt\nIncident **INC-1110-435** được ghi nhận bắt đầu từ giây thứ **1110** và kết thúc vào giây thứ **1710** (tổng thời gian kéo dài 600 giây), với đỉnh trạng thái đạt **DEGRADED**. Tuy nhiên, qua kiểm tra chi tiết các chuỗi thời gian vận hành, đây là một **sự cố giả (false positive)** do nhiễu thống kê kích hoạt nhầm bộ phát hiện CUSUM.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 1095 – 1410 s**: Xuất hiện các điểm dữ liệu `queue_depth` ghi nhận giá trị rời rạc **17.4** tại các mốc t = 1095, 1260, và 1410 s.\n- **t = 1110 s**: Vòng điều khiển ghi nhận cảnh báo từ CUSUM (`drift tích luỹ vượt 8.0σ`) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1110 – 1710 s**: Hệ thống duy trì trạng thái DEGRADED dù các chỉ số vận hành khác hoàn toàn bình thường.\n- **t = 1710 s**: Vòng điều khiển hạ thang và đưa hệ thống trở lại trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **no_incident**: Không có sự cố thực tế về hạ tầng WAN, Cloud hay thiết bị biên. Các biến động nhỏ của `queue_depth` (17.4 ở một vài thời điểm đơn lẻ) nằm trong biên độ nhiễu thống kê ngắn hạn, không phản ánh tình trạng tắc nghẽn hay đứt kết nối thực sự (vốn phải tăng liên tục hoặc đạt mức cao bền vững).\n\n## 4. Bằng chứng (Evidence)\n- **Queue Depth**: Giá trị đa phần bằng **0.0** tuyệt đối trong toàn bộ cửa sổ thời gian (từ t=900 đến t=2000), ngoại trừ 3 điểm ghi nhận mức **17.4** đơn vị tại t=1095, 1260 và 1410 s.\n- **Flush Latency**: Duy trì ổn định xung quanh mức nền **812.35 ms** (dao động trong khoảng từ **600.94 ms** đến **959.0 ms**), không ghi nhận hiện tượng trôi tăng dần hay chạm ngưỡng timeout **10000 ms**.\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định quanh mức **0.05** (rào cản bình thường), và `cloud_fail_rate` giữ nguyên ở mức **0.0** tuyệt đối trong suốt thời gian diễn ra incident.\n- **Controller Decision**: Nhật ký quyết định ghi nhận chuyển mode sang `DEGRADED` tại t=1110 do tín hiệu `queue_depth` kích hoạt detector CUSUM với chi tiết `drift tích luỹ vượt 8.0σ` và tự hồi phục về `NORMAL` tại t=1710.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. **Tinh chỉnh CUSUM**: Xem xét lại độ nhạy hoặc điều chỉnh ngưỡng phát hiện của thuật toán CUSUM trên tín hiệu `queue_depth` nhằm hạn chế hiện tượng báo động giả do các biến động nhỏ mang tính ngẫu nhiên.\n2. **Bỏ qua can thiệp hạ tầng**: Không cần thực hiện thao tác kiểm tra hay restart các service mạng WAN/Cloud vì hạ tầng hiện đang vận hành hoàn toàn ổn định."
+ },
+ "base_case": "benign_blip_v19",
+ "repeat": 0
+}

@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v12_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261737,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1245-305",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 10798,
+  "output_tokens": 1149,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.9,
+  "cost_usd": 0.0061
+ },
+ "n_messages": 4,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 7,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~791.31 ms lúc t=1005s lên đỉnh 20941.86 ms vào cuối phiên",
+   "queue_depth duy trì ổn định ở mức 0.0 tuyệt đối trong suốt toàn bộ incident (từ t=1005s đến t=5625s)",
+   "cloud_fail_rate giữ ở mức 0.0"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (vượt ngưỡng CRIT 15000ms từ t=4305s), tuy nhiên không gây mất mát dữ liệu do WAN vẫn duy trì kết nối và hàng đợi không bị tích tụ (queue = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên EC2 / Bolt merge phía Cloud (CPU, memory, I/O)",
+   "Kiểm tra băng thông và tải của mạng WAN kết nối từ fog gateway lên cloud",
+   "Theo dõi sát xu hướng flush_latency_ms và tinh chỉnh cấu hình nén GZIP hoặc phân bố flush nếu cloud tiếp tục quá tải"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-1245-305)\n\n## 1. Tóm tắt\nIncident được ghi nhận từ thời điểm $t = 1245s$ đến $t = 5670s$ với đỉnh trạng thái **CRITICAL**. Triệu chứng chính là độ trễ flush (`flush_latency_ms`) tăng liên tục và đạt đỉnh `20941.86 ms`. \n\n## 2. Dòng thời gian\n- **t = 1005s - 1245s**: `flush_latency_ms` bắt đầu trôi nhẹ từ `791.31 ms` lên `1014.45 ms`. Incident chính thức mở cửa tại `t = 1245s` do CUSUM phát hiện drift tích luỹ vượt $8.0\\sigma$.\n- **t = 1305s - 3105s**: Độ trễ tiếp tục tăng đều đặn từ `1090.72 ms` vượt qua ngưỡng cảnh báo WARNING (5000 ms) vào khoảng `t = 3045s`.\n- **t = 3165s - 4245s**: Độ trễ tiếp tục leo thang, vượt ngưỡng CRIT (15000 ms) tại `t = 4305s` (`15872.47 ms`).\n- **t = 4365s - 5625s**: Độ trễ chạm ngưỡng bão hòa và dao động ổn định ở mức cao (khoảng từ `19000 ms` đến `20941.86 ms`).\n\n## 3. Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái Cloud)**: Dựa trên phân biệt then chốt trong hệ thống fog-cloud:\n  1. `flush_latency_ms` tăng trôi dần đều theo thời gian từ mức nền lên tới trên 20 giây.\n  2. `queue_depth` duy trì hoàn toàn ở mức **0.0** trong suốt thời gian diễn ra incident.\n  Điều này chứng tỏ kết nối WAN vẫn hoàn toàn bình thường (không bị đứt hay nghẽn gói tin store-and-forward), nhưng phía Cloud (bolt merge / collector) đang gặp vấn đề suy thoái hiệu năng xử lý, làm chậm quá trình tiếp nhận và phản hồi lệnh flush.\n\n## 4. Bằng chứng\n- `flush_latency_ms`: Tăng từ `791.31 ms` (t=1005s) $\\rightarrow$ `1014.45 ms` (t=1245s, mở incident) $\\rightarrow$ vượt ngưỡng CRIT `15872.47 ms` (t=4305s) $\\rightarrow$ đỉnh `20941.86 ms`.\n- `queue_depth`: Giữ nguyên ở mức `0.0` ở tất cả các mốc thời gian kiểm tra.\n- `cloud_fail_rate`: Duy trì ở mức `0.0`.\n\n## 5. Khuyến nghị\n- Kiểm tra tải CPU, Memory và tài nguyên xử lý phía Cloud EC2 / Bolt merge.\n- Kiểm tra các luồng mạng giữa gateway fog và cloud endpoint để loại trừ các điểm nghẽn cổ chai trung gian.\n- Xem xét điều chỉnh các núm phân bố (ví dụ: tăng mức nén GZIP hoặc giảm tần suất flush nếu cloud tiếp tục chịu tải cao)."
+ },
+ "base_case": "cloud_degradation_v12",
+ "repeat": 2
+}

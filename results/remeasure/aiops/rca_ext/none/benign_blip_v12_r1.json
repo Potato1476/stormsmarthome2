@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v12_r1",
+ "scenario": "benign_blip",
+ "seed": 20261737,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2490-405",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23906,
+  "output_tokens": 1473,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2490-405 kích hoạt từ t_rel = 2490 đến t_rel = 3060 (kéo dài 570 giây).",
+   "Tín hiệu queue_depth xuất hiện 2 điểm nhọn ngắn (blip) lên giá trị 25.83 batch tại t_rel = 2475-2490 và t_rel = 2730, trong khi các thời điểm khác giữ nguyên giá trị 0.0 tuyệt đối (mean baseline = 0.007).",
+   "flush_latency_ms duy trì ổn định trong khoảng 563 ms đến 957 ms (rất gần mức nền baseline mean ~805.7 ms), hoàn toàn không có dấu hiệu tăng kẹt timeout (>= 15000 ms) hay trôi dần.",
+   "cloud_capacity dao động bình thường quanh mức 0.02 - 0.07 (mean baseline ~0.049, rào cảnh báo 0.60).",
+   "cloud_fail_rate duy trì ở mức 0.0 tuyệt đối trong toàn bộ khoảng thời gian điều tra."
+  ],
+  "impact": "Hệ thống tự động chuyển sang mode DEGRADED trong ngắn hạn (từ t_rel = 2490 đến t_rel = 3060) do CUSUM phát hiện drift tích luỹ vượt 8.0σ từ các nhịp biến động nhỏ thoáng qua, tuy nhiên không có sự cố thực tế nào xảy ra (không mất dữ liệu, không nghẽn WAN/Cloud).",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng cấu hình của bộ dò CUSUM đối với tín hiệu queue_depth để tránh kích hoạt nhầm (false positive) khi queue chỉ xuất hiện các nhịp blip ngắn dưới ngưỡng cảnh báo WARN (30 batch).",
+   "Không cần can thiệp hạ tầng hay khởi động lại dịch vụ do hệ thống vẫn hoạt động hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-2490-405\n\n## 1. Tóm tắt\nIncident **INC-2490-405** được ghi nhận chuyển từ mode `NORMAL` sang `DEGRADED` tại thời điểm $t_{rel} = 2490$ s và tự động hồi phục về `NORMAL` tại $t_{rel} = 3060$ s (tổng thời gian kéo dài 570 giây). Qua phân tích dữ liệu vận hành, đây là một **báo động giả (false positive / no incident)** do bộ dò CUSUM nhạy cảm với các biến động thoáng qua nhỏ.\n\n## 2. Dòng thời gian sự cố\n- **$t_{rel} = 2475 - 2490$ s**: Tín hiệu `queue_depth` ghi nhận điểm nhọn (blip) ngắn đạt $25.83$ batch.\n- **$t_{rel} = 2490$ s**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ (`queue_depth` value = $0.0$, $z = -0.33$, severity WARNING).\n- **$t_{rel} = 2730$ s**: Ghi nhận thêm một nhịp blip ngắn thứ hai với giá trị `queue_depth` là $25.83$ batch.\n- **$t_{rel} = 3060$ s**: Controller hạ thang/đóng incident, chuyển mode trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **No Incident (Bất thường giả)**: Hệ thống hoàn toàn khỏe mạnh. Không có sự cố WAN đứt, WAN suy thoái hay Cloud nghẽn. Các chỉ số về độ trễ, tài nguyên và lỗi đều nằm hoàn toàn trong vùng ổn định. Nguyên nhân xuất phát từ việc các biến động nhỏ (blip) thoáng qua của hàng đợi chưa chạm ngưỡng cảnh báo cứng (WARN $\\ge 30$) nhưng đã kích hoạt bộ dò CUSUM của vòng điều khiển.\n\n## 4. Bằng chứng định lượng\n- **queue_depth**: Duy trì ở mức $0.0$ tuyệt đối trong hầu hết thời gian (baseline mean = $0.007$), chỉ xuất hiện 2 điểm nhọn ngắn đạt $25.83$ batch tại $2475$ s và $2730$ s (chưa đạt ngưỡng cảnh báo WARN $\\ge 30$).\n- **flush_latency_ms**: Dao động ổn định từ $563.7$ ms đến $957.8$ ms, khớp hoàn toàn với giá trị baseline trung bình ($\\sim 805.7$ ms), không có hiện tượng tăng timeout (mức CRIT $\\ge 15000$ ms).\n- **cloud_capacity**: Dao động ổn định trong khoảng $0.02 - 0.07$ (baseline mean $\\sim 0.049$, rất xa ngưỡng cảnh báo $0.60$).\n- **cloud_fail_rate**: Ghi nhận giá trị $0.0$ xuyên suốt sự cố.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh bộ dò CUSUM**: Điều chỉnh cấu hình độ nhạy hoặc thêm điều kiện lọc nhiễu cho tín hiệu `queue_depth` để tránh hiện tượng kích hoạt nhầm (false positive) khi các nhịp blip chưa vượt ngưỡng vận hành thực tế.\n2. **Vận hành**: Không cần thực hiện thao tác can thiệp hạ tầng vì hệ thống không có sự cố thực tế."
+ },
+ "base_case": "benign_blip_v12",
+ "repeat": 1
+}

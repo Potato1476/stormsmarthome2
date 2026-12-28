@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v23_r0",
+ "scenario": "wan_outage",
+ "seed": 20261748,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1095-198",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20111,
+  "output_tokens": 1459,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=1065s lên đỉnh 893.404 batch vào lúc t=2565s, với tốc độ tăng tuyến tính ~0.58 batch/s trong giai đoạn sự cố",
+   "flush_latency_ms nhảy vọt từ mức nền ~828 ms lên quanh ngưỡng timeout ~8659-10356 ms (luôn vượt ngưỡng cảnh báo 5000 ms và tiệm cận 10000 ms) từ t=1095s đến t=2565s",
+   "queue_depth giảm nhanh chóng về 0.0 batch từ t=2595s đến t=2685s sau khi kết nối được khôi phục, tốc độ xả đạt khoảng 10.5 batch/s"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy tới 893.4 batch do không thể gửi dữ liệu lên cloud qua WAN, thời gian flush kẹt ở mức timeout ~10 giây trong suốt thời gian sự cố kéo dài từ t=1095s đến t=2865s trước khi toàn bộ batch được xả thành công và hệ thống trở lại trạng thái bình thường mà không mất mát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, thiết bị định tuyến giữa gateway biên và cloud",
+   "Kiểm tra log của MQTT broker và tường lửa (firewall) xem có hiện tượng chặn gói tin hoặc gián đoạn kết nối định kỳ hay không",
+   "Theo dõi cơ chế store-and-forward và tốc độ xả hàng đợi để đảm bảo không xảy ra quá tải bộ nhớ đĩa biên khi sự cố kéo dài"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1095-198\n\n## 1. Tóm tắt\nIncident **INC-1095-198** bắt đầu từ thời điểm $t = 1095\\text{s}$ và được giải quyết hoàn toàn lúc $t = 2865\\text{s}$ (tổng thời gian kéo dài 1770 giây). Hệ thống ghi nhận trạng thái **CRITICAL** do đường truyền WAN bị đứt hoàn toàn, dẫn đến việc dữ liệu tích lũy trong hàng đợi store-and-forward và thời gian flush chạm ngưỡng timeout. Nhờ cơ chế store-and-forward, toàn bộ dữ liệu đã được giữ lại ở biên và tự động xả thành công sau khi kết nối phục hồi mà không bị mất mát.\n\n## 2. Dòng thời gian sự cố\n- **$t = 1065\\text{s}$ trở về trước**: Hệ thống hoạt động bình thường (`queue_depth` = 0.0 batch, `flush_latency_ms` quanh mức nền ~828 ms).\n- **$t = 1080\\text{s} - 1095\\text{s}$**: Phát hiện sự cố đồng thời trên hai tín hiệu `queue_depth` (lên 17.69 batch) và `flush_latency_ms` (lên 8659.73 ms). Controller chuyển mode lên **CRITICAL**.\n- **$t = 1095\\text{s} \\rightarrow 2565\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ ~17.69 batch lên đỉnh **893.404 batch**, trong khi `flush_latency_ms` duy trì ở mức timeout cao liên tục (dao động từ 8659 ms đến 10356 ms).\n- **$t = 2595\\text{s} \\rightarrow 2685\\text{s}$**: Kết nối WAN phục hồi, hàng đợi được xả nhanh chóng với tốc độ ~10.5 batch/s và giảm hoàn toàn về `0.0 batch`. `flush_latency_ms` trở lại mức nền bình thường (~700-900 ms).\n- **$t = 2865\\text{s}$**: Controller hạ thang trạng thái về **NORMAL**, sự cố được đóng hoàn toàn.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (Đứt WAN hoàn toàn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính với tốc độ ổn định trong khi `flush_latency_ms` duy trì cố định ở mức timeout ~10 giây (đây là dấu hiệu đặc trưng của timeout publish MQTT khi WAN mất kết nối, khác với cloud degradation hay wan degradation).\n\n## 4. Bằng chứng cụ thể\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ 0.0 batch lên đỉnh **893.404 batch** tại $t = 2565\\text{s}$, sau đó xả về 0.0 batch tại $t = 2685\\text{s}$.\n- **Độ trễ flush (`flush_latency_ms`)**: Nhảy vọt lên **8659.73 ms** lúc mở incident và đạt đỉnh **10356.48 ms**, duy trì ở mức timeout trong suốt sự cố trước khi hồi phục về mức nền ~828.5 ms.\n- **Tín hiệu cloud**: `cloud_capacity` và `cloud_fail_rate` hoàn toàn ổn định (không có onset), loại trừ khả năng lỗi phía cloud.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra phần cứng đường truyền WAN, cáp mạng, và thiết bị định tuyến tại các gateway biên.\n2. Kiểm tra log của MQTT broker và tường lửa/NAT gateway xem có hiện tượng rớt gói tin hoặc ngắt kết nối phiên TCP đột ngột hay không.\n3. Giám sát dung lượng ổ đĩa lưu trữ hàng đợi store-and-forward nếu sự cố WAN kéo dài hơn để tránh đầy bộ nhớ đệm biên."
+ },
+ "base_case": "wan_outage_v23",
+ "repeat": 0
+}

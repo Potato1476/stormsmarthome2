@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v21_r2",
+ "scenario": "wan_outage",
+ "seed": 20261746,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1110-194",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19688,
+  "output_tokens": 1390,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=1065s lên đỉnh 763.04 batch lúc t=2445s (tốc độ tăng tuyến tính ~0.56 batch/s), trước khi giảm nhanh về 0.0 batch vào t=2535s.",
+   "flush_latency_ms nhảy vọt từ nền ~800 ms lên quanh mức timeout ~10,000 ms (đỉnh 10624.77 ms) bắt đầu từ t=1095s và duy trì suốt sự cố trước khi hồi phục về mức nền 816.6 ms tại t=2475s.",
+   "Incident kéo dài từ t=1110s đến t=2715s với peak_mode là CRITICAL.",
+   "Không ghi nhận bất thường ở cloud_capacity và cloud_fail_rate (cloud vẫn ổn định, không bị suy thoái hay quá tải)."
+  ],
+  "impact": "Store-and-forward queue tăng cao đến 763.04 batch do WAN mất kết nối hoàn toàn, flush latency kẹt ở mức timeout ~10,000 ms. Toàn bộ dữ liệu được gom trên đĩa biên và được xả thành công sau khi WAN phục hồi, đảm bảo không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra kết nối vật lý WAN, cáp mạng, router giữa fog gateway và cloud.",
+   "Chạy lệnh kiểm tra công cụ mạng (ví dụ: ping, traceroute, tc/netem) trên đường truyền WAN.",
+   "Theo dõi log MQTT client trên các fog gateway để phát hiện lỗi timeout hoặc ngắt kết nối định kỳ."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1110-194\n\n## 1. Tóm tắt\nIncident **INC-1110-194** xảy ra từ giây thứ `1110` đến `2715` (tổng thời gian 1605 giây) với trạng thái đỉnh là **CRITICAL**. Nguyên nhân gốc rễ là **WAN mất kết nối hoàn toàn (wan_outage)**, khiến dữ liệu không thể flush lên cloud và phải dồn vào hàng đợi store-and-forward trên đĩa biên trước khi được xả thành công sau khi đường truyền phục hồi.\n\n## 2. Dòng thời gian sự kiện\n- **t = 1065s**: Hệ thống vận hành bình thường (`queue_depth = 0.0`, `flush_latency_ms = 789.39 ms`).\n- **t = 1095s**: Phát hiện hiện tượng lệch khỏi nền (`queue_depth` bắt đầu tăng, `flush_latency_ms` nhảy vọt lên `10225.19 ms`).\n- **t = 1110s**: Controller ghi nhận cảnh báo và chuyển mode từ `NORMAL` sang `CRITICAL`.\n- **t = 1110s – 2445s**: `queue_depth` tăng liên tục từ `16.77` lên đỉnh `763.04 batch`, trong khi `flush_latency_ms` duy trì ở mức timeout ~10,000 ms (đỉnh `10624.77 ms`).\n- **t = 2475s – 2535s**: WAN phục hồi, `flush_latency_ms` giảm về nền (`715.53 ms`) và hàng đợi xả sạch về `0.0 batch`.\n- **t = 2715s**: Controller chính thức hạ thang và đóng incident về trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc rễ\n- **wan_outage (WAN đứt hẳn)**: Được xác định chính xác nhờ dấu hiệu đặc trưng: `queue_depth` tăng tuyến tính đều đặn trong suốt sự cố (đạt đỉnh `763.04 batch`), đi kèm với `flush_latency_ms` kẹt ở ngưỡng timeout `~10,000 ms`. Trong khi đó, các chỉ số của Cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường, loại trừ khả năng quá tải phía Cloud.\n\n## 4. Bằng chứng định lượng\n- **Queue Depth**: Tăng từ `0.0 batch` (t=1065s) lên `763.04 batch` (t=2445s), sau đó xả về `0.0 batch` (t=2535s).\n- **Flush Latency**: Tăng vọt từ nền `~800 ms` lên `10,624.77 ms` ở thời điểm mở incident và duy trì ổn định quanh mức timeout `~9,500 – 10,200 ms` cho đến khi hồi phục.\n- **Controller Decision**: Chuyển sang `CRITICAL` lúc `t=1110s` với chứng cứ `z=6.3` cho `queue_depth` và `flush_latency_ms >= 5000ms`.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra trạng thái kết nối WAN, thiết bị định tuyến (router) và đường truyền cáp giữa fog gateway và hạ tầng Cloud.\n2. Sử dụng công cụ chẩn đoán mạng (`ping`, `traceroute`, `tc/netem`) để kiểm tra gói tin rơi (packet loss) hoặc độ trễ mạng trong khoảng thời gian diễn ra sự cố.\n3. Kiểm tra log của MQTT client trên các fog gateway để rà soát nguyên nhân mất kết nối đường truyền."
+ },
+ "base_case": "wan_outage_v21",
+ "repeat": 2
+}

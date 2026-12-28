@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v17_r2",
+ "scenario": "benign_blip",
+ "seed": 20261742,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1860-436",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 30553,
+  "output_tokens": 1511,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.4,
+  "cost_usd": 0.0129
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.962,
+ "grounded_numbers_checked": 26,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1860-436 mở tại t_rel = 1860 và đóng tại t_rel = 2700 do CUSUM phát hiện drift tích lũy của queue_depth vượt 8.0σ (z = -0.33, value = 0.0) kích hoạt phiếu WARNING chuyển mode sang DEGRADED.",
+   "Truy vấn metric queue_depth trong khoảng [1800, 2800] cho thấy các điểm nhọn đơn lẻ đạt 29.71 batch (ví dụ tại t_rel = 1845, 2295, 2430), trong khi các thời điểm khác giữ mức 0.0 tuyệt đối đúng chuẩn nền (mean = 0.0012).",
+   "Các tín hiệu flush_latency_ms (dao động quanh nền ~700-900 ms, mean = 797.7 ms), cloud_capacity (dao động ổn định quanh ~0.04-0.07, mean = 0.044), và cloud_fail_rate (0.0 xuyên suốt) hoàn toàn không có dấu hiệu suy thoái hay bất thường thực sự.",
+   "Bảng onsets xác nhận không có tín hiệu nào lệch khỏi nền liên tục (> max(4.0σ, 5%) trong ≥ 3 mẫu liên tiếp). Các nhịp queue_depth = 29.71 chỉ là các biến động ngắn, đơn lẻ (blip) không duy trì thành sự cố hệ thống thực tế."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống; đây là một nhịp báo động giả (blip/false positive) do CUSUM nhạy cảm với các biến động ngắn hạn của queue_depth.",
+  "recommended_actions": [
+   "Theo dõi độ nhạy của thuật toán CUSUM đối với queue_depth để tránh các cảnh báo giả tương tự trong tương lai.",
+   "Kiểm tra lại ngưỡng trôi tích lũy (drift threshold) nếu hiện tượng báo động giả lặp lại nhiều lần."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1860-436\n\n## 1. Tóm tắt\nIncident **INC-1860-436** được hệ thống MAPE-K ghi nhận mở vào thời điểm $t_{rel} = 1860\\text{ s}$ và tự động đóng vào $t_{rel} = 2700\\text{ s}$. Đỉnh điểm trạng thái đạt **DEGRADED** với giá trị đỉnh queue_depth là **29.71 batch**. Sau khi điều tra toàn bộ dữ liệu chuỗi thời gian, quyết định controller và baseline, kết luận đây là **không có sự cố thực sự (no_incident)** do các giá trị cao chỉ xuất hiện dưới dạng các nhịp đơn lẻ (blip) ngắn hạn, trong khi các tín hiệu cốt lõi khác hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1845\\text{ s}$**: Xuất hiện nhịp queue_depth đạt **29.71 batch** (các thời điểm trước đó và ngay sau đó đều là **0.0**).\n- **$t_{rel} = 1860\\text{ s}$**: Controller ghi nhận drift tích luỹ vượt $8.0\\sigma$ ($z = -0.33$, value = $0.0$), chuyển mode từ **NORMAL** sang **DEGRADED**.\n- **$t_{rel} = 2295\\text{ s}$ & $2430\\text{ s}$**: Ghi nhận thêm hai nhịp queue_depth đạt **29.71 batch**.\n- **$t_{rel} = 2700\\text{ s}$**: Controller hạ thang trạng thái về **NORMAL**, khép lại incident.\n\n## 3. Nguyên nhân gốc\n- **no_incident**: Hệ thống không ghi nhận bất kỳ sự cố WAN, cloud hay quá tải biên thực sự nào. Cảnh báo được kích hoạt do thuật toán CUSUM nhạy cảm với sự xuất hiện rời rạc của các giá trị queue_depth ngắn hạn ($\\le 1$ mẫu mỗi lần), không duy trì thành xu hướng tắc nghẽn.\n\n## 4. Bằng chứng\n- **Queue Depth**: Đa số thời gian ở mức chuẩn **0.0**, chỉ có các điểm nhọn độc lập đạt **29.71 batch** tại các mốc $1845$, $2295$ và $2430\\text{ s}$ trước khi lập tức trở về $0.0$.\n- **Flush Latency**: Duy trì ổn định quanh nền trung bình **797.7 ms** (dao động trong khoảng $600 - 964\\text{ ms}$), không có hiện tượng nghẽn mạng hay timeout.\n- **Cloud Capacity**: Ổn định ở mức thấp (mean **0.044**, dao động từ $0.03$ đến $0.07$).\n- **Cloud Fail Rate**: Giữ nguyên mức **0.0** xuyên suốt toàn bộ khoảng thời gian điều tra.\n- **Onsets**: Bảng onsets xác nhận **không có tín hiệu nào** đạt tiêu chí lệch khỏi nền liên tục (> max(4.0σ, 5%) trong $\\ge 3$ mẫu liên tiếp).\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh độ nhạy hoặc thêm điều kiện lọc nhiễu (debounce) cho detector CUSUM trên tín hiệu `queue_depth` nhằm hạn chế hiện tượng báo động giả do các nhịp đơn lẻ ngắn hạn.\n2. **Giám sát tiếp theo**: Không cần can thiệp hạ tầng phần cứng hay thay đổi núm phân bố hệ thống vì các chỉ số vận hành hoàn toàn nằm trong giới hạn bình thường."
+ },
+ "base_case": "benign_blip_v17",
+ "repeat": 2
+}

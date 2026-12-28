@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v16_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261741,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-326",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25204,
+  "output_tokens": 1341,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu drift từ t_rel = 1410 s (baseline mean = 836.72 ms, sd = 75.904 ms) và tăng dần liên tục lên mức đỉnh 20997.49 ms tại t_rel = 5655 s.",
+   "queue_depth duy trì tuyệt đối ở mức 0.0 trong suốt toàn bộ thời gian diễn ra incident (t từ 1005 s đến 6105 s).",
+   "cloud_capacity ổn định ở mức nền thấp (~0.05, đỉnh 0.086) và cloud_fail_rate = 0.",
+   "Controller chuyển sang mode DEGRADED tại t_rel = 1215 s và leo thang lên CRITICAL tại t_rel = 4815 s khi flush_latency_ms đạt 14769.57 ms (vượt ngưỡng cảnh báo 5000 ms)."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng dần liên tục từ mức nền ~800 ms lên hơn 20.9 giây, làm chậm trễ quá trình đồng bộ định kỳ nhưng không làm gián đoạn hay mất dữ liệu nhờ queue_depth giữ vững ở 0.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên EC2, mạng và các tiến trình merge bolt phía Cloud.",
+   "Theo dõi sát log kết nối WAN và kiểm tra băng thông giữa các fog gateway và Cloud.",
+   "Tinh chỉnh núm GZIP hoặc cấu hình flush nếu độ trễ cloud tiếp tục duy trì cao."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-1215-326\n\n## Tóm tắt\nIncident **INC-1215-326** được ghi nhận từ **t_rel = 1215 s** đến **t_rel = 6120 s** (được đóng cưỡng bức để phân tích). Hệ thống chuyển từ mode `NORMAL` sang `DEGRADED` rồi lên `CRITICAL` do độ trễ flush dữ liệu tăng cao liên tục, trong khi các tín hiệu khác hoàn toàn bình thường. Nguyên nhân gốc được xác định là **cloud_degradation** (suy thoái phía cloud).\n\n## Dòng thời gian\n- **t_rel = 1215 s**: Controller ghi nhận cảnh báo CUSUM trên `flush_latency_ms` (giá trị 1016.33 ms) và chuyển mode sang `DEGRADED`.\n- **t_rel = 1410 s**: `flush_latency_ms` chính thức lệch khỏi baseline (>4.0σ, ghi nhận từ baseline mean 836.72 ms).\n- **t_rel = 4815 s**: Controller leo thang lên mode `CRITICAL` khi `flush_latency_ms` đạt 14769.57 ms (vượt ngưỡng WARN 5000 ms).\n- **t_rel = 5655 s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20997.49 ms**.\n- **t_rel = 6120 s**: Phiên đo kết thúc và incident được đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái phía Cloud)**. \nBằng chứng phân biệt then chốt:\n1. `flush_latency_ms` trôi tăng dần đều từ mức nền ~800 ms lên tới ~21 000 ms (không bị kẹt cứng đột ngột ở mức timeout 10 000 ms như sự cố đứt WAN).\n2. `queue_depth` duy trì ổn định ở mức **0.0 tuyệt đối** trong toàn bộ incident, chứng tỏ kết nối WAN vẫn hoạt động thông suốt và dữ liệu vẫn được đẩy đi thành công mà không bị dồn ứ vào hàng đợi đĩa.\n3. `cloud_capacity` và `cloud_fail_rate` không có bất thường lớn, cho thấy hệ thống cloud vẫn xử lý được nhưng bị chậm trễ (degraded).\n\n## Bằng chứng số liệu cụ thể\n- **flush_latency_ms**: Baseline mean = 836.72 ms, SD = 75.904 ms; bắt đầu drift từ t_rel = 1410 s và đạt đỉnh **20997.49 ms**.\n- **queue_depth**: 0.0 trong tất cả các mốc thời gian (từ t_rel = 1005 s đến 6105 s).\n- **Controller Decisions**: Chuyển `DEGRADED` lúc t_rel = 1215 s và `CRITICAL` lúc t_rel = 4815 s (flush latency = 14769.57 ms).\n\n## Khuyến nghị vận hành\n1. Kiểm tra tải CPU/Memory của các EC2 instance hoặc các service bolt merge phía Cloud.\n2. Kiểm tra đường truyền WAN trung gian xem có hiện tượng nghẽn băng thông phụ (không phải đứt hẳn) hay không.\n3. Theo dõi sát sao các chỉ số flush latency sau khi khởi động lại hoặc scale-out các tiến trình xử lý cloud."
+ },
+ "base_case": "cloud_degradation_v16",
+ "repeat": 1
+}

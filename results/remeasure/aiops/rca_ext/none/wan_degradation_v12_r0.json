@@ -1,0 +1,49 @@
+{
+ "case": "wan_degradation_v12_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261737,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-735-228",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 17528,
+  "output_tokens": 1573,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.864,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch ở t=690s lên đỉnh 264.52 batch tại t=1890s (tốc độ tăng trung bình ~0.22 batch/s), sau đó xả sạch về 0.0 batch tại t=1920s",
+   "flush_latency_ms dao động cao bất thường trong khoảng từ ~1,500 ms đến 4,238.62 ms (cao hơn mức nền ~810 ms) trong suốt thời gian xảy ra sự cố từ t=720s đến t=1890s, nhưng không đạt mức timeout 10,000 ms",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.07) trong toàn bộ thời gian sự cố",
+   "cloud_fail_rate giữ ở mức 0.0 (baseline mean = 0.0)",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t=735s do queue_depth có z=6.3 và flush_latency_ms kích hoạt CUSUM vượt 8.0σ, và hồi phục về NORMAL tại t=2070s"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 264.52 batch dữ liệu do kết nối WAN bị suy thoái (tăng độ trễ flush lên mức 1.5s - 4.2s), làm chậm quá trình truyền dữ liệu từ fog lên cloud nhưng không gây mất dữ liệu (0% mất mát nhờ cơ chế store-and-forward và tự động xả hàng đợi khi hồi phục).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, băng thông giữa các fog gateway và cloud",
+   "Kiểm tra các rule QoS hoặc thiết bị định tuyến gây nghẽn mạng (traffic shaping, tc/netem)",
+   "Theo dõi các núm phân bố của controller (ví dụ: điều chỉnh tần suất flush hoặc nén GZIP nếu cần thiết)",
+   "Kiểm tra tải trên interface mạng của các gateway biên"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-735-228\n\n## Tóm tắt\nIncident **INC-735-228** xảy ra từ thời điểm $t = 735\\text{s}$ đến $t = 2070\\text{s}$ (tổng thời gian 1335 giây), với trạng thái đỉnh đạt mức **DEGRADED**. Nguyên nhân gốc của sự cố được xác định là **wan_degradation** (WAN suy thoái).\n\n## Dòng thời gian\n- **$t = 600\\text{s} - 690\\text{s}$**: Hệ thống hoạt động bình thường ở mode `NORMAL`, `queue_depth` = 0.0 batch, `flush_latency_ms` ở mức nền ~781–845 ms.\n- **$t = 720\\text{s} - 735\\text{s}$**: `queue_depth` bắt đầu tăng lên 3.35 batch ($z=6.3$), `flush_latency_ms` nhảy vọt lên 4103.34 ms. Controller chuyển mode từ `NORMAL` sang `DEGRADED` tại $t = 735\\text{s}$.\n- **$t = 750\\text{s} - 1890\\text{s}$**: `queue_depth` tích lũy đều đặn từ 10.05 batch lên đỉnh **264.52 batch** tại $t = 1890\\text{s}$. `flush_latency_ms` dao động bất thường trong khoảng 1,570 ms đến 4,238.62 ms. `cloud_capacity` và `cloud_fail_rate` hoàn toàn ổn định (không có dấu hiệu nghẽn cloud).\n- **$t = 1920\\text{s}$**: Kết nối WAN hồi phục, hàng đợi (`queue_depth`) xả toàn bộ về 0.0 batch.\n- **$t = 2070\\text{s}$**: Controller chính thức đóng incident và chuyển trạng thái về `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN suy thoái (wan_degradation)**: \n- `flush_latency_ms` tăng cao dao động trong khoảng 1.5s – 4.2s (so với mức nền ~810 ms) nhưng chưa chạm ngưỡng timeout nghiêm trọng (~10,000 ms của WAN outage đứt hẳn).\n- `queue_depth` tăng từ từ (tốc độ trung bình ~0.22 batch/s) thay vì tăng tuyến tính dốc đứng như khi đứt WAN hoàn toàn.\n- Phía Cloud hoàn toàn khỏe mạnh (`cloud_capacity` duy trì ~0.04–0.07, `cloud_fail_rate` = 0.0).\n\n## Bằng chứng\n- `queue_depth` đạt đỉnh **264.52 batch** tại $t = 1890\\text{s}$ (tăng từ 0.0 batch).\n- `flush_latency_ms` dao động liên tục ở mức cao, đạt đỉnh **4,238.62 ms** (so với baseline mean là 810.33 ms).\n- `cloud_capacity` ổn định ở mức ~0.05 (thấp hơn nhiều ngưỡng cảnh báo 0.60/0.85).\n- `cloud_fail_rate` luôn bằng **0.0**.\n- Nhật ký controller ghi nhận sự kiện chuyển mode `NORMAL` -> `DEGRADED` tại $t = 735\\text{s}$ do `queue_depth` ($z=6.3$) và `flush_latency_ms` (CUSUM vượt 8.0σ).\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, thiết bị định tuyến mạng giữa fog gateway và cloud.\n2. Kiểm tra các thiết lập QoS, giới hạn băng thông hoặc hiện tượng nghẽn mạng cục bộ (traffic shaping).\n3. Giám sát các trạm gateway biên để phát hiện sớm các dấu hiệu suy thoái mạng tương tự."
+ },
+ "base_case": "wan_degradation_v12",
+ "repeat": 0
+}

@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v13_r0",
+ "scenario": "wan_outage",
+ "seed": 20261738,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-885-156",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14820,
+  "output_tokens": 1493,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.95,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều từ 0.0 batch lúc t=855 lên đỉnh 1266.18 batch lúc t=2880 (tốc độ tích lũy ~0.63 batch/s), sau đó xả nhanh về 0.0 batch vào t=3060 với tốc độ xả ~10.5 batch/s",
+   "flush_latency_ms nhảy vọt từ mức nền ~854.22 ms lên kẹt cứng ở ngưỡng publish timeout ~10200 - 11430 ms trong suốt thời gian xảy ra sự cố (từ t=900 đến t=2880) và phục hồi về ~830.15 ms lúc t=3060",
+   "Controller ghi nhận chuyển trạng thái từ NORMAL sang CRITICAL tại t=885 với queue_depth = 18.76 batch và flush_latency_ms = 10715.68 ms, duy trì sự cố trong 2355 giây trước khi hạ thang và khôi phục hoàn toàn lúc t=3240"
+  ],
+  "impact": "Hàng đợi store-and-forward lưu trữ cục bộ tích lũy tối đa 1266.18 batch dữ liệu do WAN mất kết nối hoàn toàn, nhưng không gây mất dữ liệu nhờ cơ chế lưu trữ đĩa; hệ thống tự động khôi phục và xả hàng đợi thành công sau khi kết nối WAN được lập lại.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và cấu hình mạng giữa các gateway biên (fog) và Cloud",
+   "Kiểm tra trạng thái các service mạng, quy tắc firewall hoặc công cụ mô phỏng mạng (như tc/netem) nếu đang chạy trong môi trường thử nghiệm",
+   "Theo dõi sát log của MQTT broker và controller để đảm bảo không có hiện tượng lặp lại sự cố ngắt kết nối WAN"
+  ],
+  "report_vi": "# Báo cáo Sự cố INC-885-156\n\n### 1. Tóm tắt\nVào thời điểm $t = 885\\text{s}$, hệ thống ghi nhận sự cố gián đoạn kết nối nghiêm trọng (WAN outage) khiến các gateway biên không thể đẩy dữ liệu lên cloud. Hàng đợi store-and-forward kích hoạt để lưu trữ dữ liệu cục bộ, ngăn chặn hoàn toàn việc mất mát dữ liệu. Sự cố kéo dài trong khoảng 2355 giây trước khi đường truyền phục hồi và hàng đợi được xả thành công hoàn toàn vào thời điểm $t = 3060\\text{s}$.\n\n### 2. Dòng thời gian\n- **$t = 815\\text{s} - 855\\text{s}$**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms ~ 854.22\\text{ms}`).\n- **$t = 885\\text{s}$**: Controller phát hiện bất thường và chuyển trạng thái từ `NORMAL` sang `CRITICAL` (`queue_depth = 18.76\\text{batch}`, `flush_latency_ms = 10715.68\\text{ms}`).\n- **$t = 900\\text{s} - 2880\\text{s}$**: `flush_latency_ms` kẹt cứng ở mức timeout (`~10200 - 11430\\text{ms}`), trong khi `queue_depth` tăng tuyến tính đều đặn từ `28.14\\text{batch}` lên đỉnh `1266.18\\text{batch}` (tốc độ tích lũy trung bình ~0.63 batch/s).\n- **$t = 2925\\text{s} - 3015\\text{s}$**: WAN hồi phục, hàng đợi bắt đầu xả nhanh về `0.0\\text{batch}` với tốc độ xả ~10.5 batch/s, đồng thời `flush_latency_ms` giảm trở lại mức bình thường (`~830\\text{ms}`).\n- **$t = 3240\\text{s}$**: Controller hạ thang trạng thái hoàn toàn về `NORMAL`, đóng incident.\n\n### 3. Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `flush_latency_ms` đạt ngưỡng publish timeout (`~11s`) đồng thời với việc `queue_depth` tăng tuyến tính ổn định từ 0 lên tới hơn 1260 batch mà không có sự dao động bất thường nào từ phía cloud capacity hay cloud fail rate.\n\n### 4. Bằng chứng\n- `queue_depth` tăng liên tục từ `0.0` lên đỉnh `1266.18` batch tại $t = 2880\\text{s}$ và xả về `0.0` tại $t = 3060\\text{s}$.\n- `flush_latency_ms` duy trì ở mức timeout cao (`10200 - 11430\\text{ms}`) trong toàn bộ thời gian sự cố và trở về mức nền `830.15\\text{ms}` khi kết nối hồi phục.\n- Log controller ghi nhận chuyển `CRITICAL` tại $t = 885\\text{s}$ với `flush_latency_ms = 10715.68\\text{ms}` (vượt ngưỡng cảnh báo `5000\\text{ms}`).\n\n### 5. Khuyến nghị\n1. Kiểm tra hạ tầng WAN, đường truyền cáp quang/mạng giữa khu vực fog và cloud.\n2. Kiểm tra thiết bị định tuyến (router), firewall hoặc các công cụ điều khiển mạng (như `tc/netem`) nếu sự cố diễn ra trong môi trường thực nghiệm/testbed.\n3. Theo dõi bộ đếm `queue_depth` và `flush_latency_ms` qua các bảng điều khiển để phát hiện sớm các dấu hiệu đứt quãng kết nối tương tự trong tương lai."
+ },
+ "base_case": "wan_outage_v13",
+ "repeat": 0
+}

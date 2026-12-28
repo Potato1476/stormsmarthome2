@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v6_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261731,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1110-221",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19343,
+  "output_tokens": 1401,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.2,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.917,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ t_rel=1095 đạt đỉnh 528.8 batch tại t_rel=2445 (tốc độ tích lũย์ ~0.38 batch/s, thấp hơn mức WAN đứt hẳn ~0.8 batch/s)",
+   "flush_latency_ms dao động ở mức cao bất thường từ 1,5s đến 3,5s (đỉnh 3577.1 ms), không kẹt ở timeout 10000 ms",
+   "cloud_capacity và cloud_fail_rate giữ nguyên mức bình thường (không có bất thường phía cloud)",
+   "Hệ thống tự hồi phục hoàn toàn về queue_depth = 0 và flush_latency_ms ~800 ms sau t_rel=2475"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến đỉnh 528.8 batch và latency flush tăng lên ~3,5s trong thời gian từ t_rel=1095 đến t_rel=2475, gây suy thoái truyền dữ liệu qua WAN nhưng không làm mất dữ liệu (0% mất mát nhờ cơ chế store-and-forward) và không ảnh hưởng đến capacity của cloud.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền mạng (WAN) giữa fog gateway và cloud (packet loss, jitter, băng thông)",
+   "Kiểm tra cấu hình QoS và giao diện mạng trên các gateway biên",
+   "Theo dõi log của MQTT broker và network interface tại thời điểm t_rel=1095 đến t_rel=2700"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1110-221\n\n## Tóm tắt\nIncident **INC-1110-221** xảy ra trong khoảng thời gian từ `t_rel = 1110` đến `t_rel = 2700` (đạt đỉnh **CRITICAL**, tổng thời gian ~27 phút). Nguyên nhân gốc rễ là **WAN suy thoái (wan_degradation)**. Đường truyền WAN vẫn hoạt động nhưng bị nghẽn/suy giảm chất lượng, dẫn đến việc flush dữ liệu chậm và tích lũy hàng đợi store-and-forward.\n\n## Dòng thời gian\n- **`t_rel = 1095`**: Tín hiệu `queue_depth` và `flush_latency_ms` bắt đầu đồng thời lệch khỏi nền.\n- **`t_rel = 1110`**: Controller ghi nhận sự cố, chuyển trạng thái từ `NORMAL` sang `DEGRADED` (queue_depth = 11.6 batch, flush_latency = 3038.3 ms).\n- **`t_rel = 1755`**: Trạng thái leo thang lên `CRITICAL` khi queue_depth đạt 261.5 batch.\n- **`t_rel = 2445`**: Đỉnh `queue_depth` đạt **528.8 batch**.\n- **`t_rel = 2475`**: Hàng đợi bắt đầu được xả nhanh về 0 (`queue_depth = 0.0`), latency trở về mức nền ~697-839 ms.\n- **`t_rel = 2580 - 2700`**: Controller hạ thang dần và đóng incident, hệ thống trở về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- Phân biệt với WAN đứt hẳn (`wan_outage`): Queue tăng với tốc độ vừa phải (~0.38 batch/s, đạt đỉnh 528.8 batch) chứ không tăng tuyến tính dốc đứng ~0.8/s lên mức 1440 batch. Flush latency dao động trong khoảng 1.5s - 3.5s (đỉnh 3577.1 ms) thay vì kẹt cứng ở mức timeout 10000 ms.\n- Phân biệt với Cloud suy thoái (`cloud_degradation`): `cloud_capacity` và `cloud_fail_rate` hoàn toàn ổn định ở mức nền, không có hiện tượng trôi capacity.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng từ `0.0` lên đỉnh `528.796` batch tại `t_rel = 2445` trước khi xả về `0` tại `t_rel = 2505`.\n2. **Flush Latency**: Tăng từ nền ~800 ms lên dao động từ `1559.9 ms` đến `3577.1 ms` trong suốt sự cố, không chạm ngưỡng timeout 10s.\n3. **Cloud Metrics**: `cloud_capacity` và `cloud_fail_rate` không có onset (`no_onset`), chứng tỏ hạ tầng cloud hoàn toàn khỏe mạnh.\n4. **Hành vi Controller**: Chuyển `DEGRADED` lúc `t_rel = 1110`, lên `CRITICAL` lúc `t_rel = 1755`, và hồi phục về `NORMAL` lúc `t_rel = 2700`.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền mạng WAN giữa các gateway fog và Cloud (kiểm tra packet loss, độ trễ mạng).\n2. Kiểm tra log thiết bị mạng/router tại thời điểm `t_rel = 1095` để xác định nguyên nhân gây suy giảm băng thông hoặc tăng độ trễ mạng tạm thời.\n3. Giám sát các rule QoS trên gateway biên để đảm bảo ưu tiên gói tin quan trọng khi WAN có hiện tượng nghẽn."
+ },
+ "base_case": "wan_degradation_v6",
+ "repeat": 0
+}

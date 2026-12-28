@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v3_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261728,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-276",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13502,
+  "output_tokens": 1411,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.6,
+  "cost_usd": 0.0076
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ ~828.02 ms (t_rel = 1005) lên đỉnh 20947.01 ms (t_rel = 5385)",
+   "queue_depth giữ nguyên ở mức 0.0 tuyệt đối trong suốt toàn bộ sự cố (t_rel từ 1005 đến 5625)",
+   "Controller chuyển từ NORMAL sang DEGRADED tại t_rel = 1140 khi flush_latency_ms đạt 908.84 ms (CUSUM drift vượt 8.0σ)",
+   "Controller chuyển sang CRITICAL tại t_rel = 4845 khi flush_latency_ms đạt 13884.51 ms (vượt ngưỡng cảnh báo 5000 ms)"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục (đạt đỉnh ~20.9 giây), ảnh hưởng tới hiệu năng thời gian thực và thời gian phản hồi của hệ thống fog-cloud nhưng chưa gây mất dữ liệu (queue_depth vẫn bằng 0).",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên (CPU, memory, disk I/O) và network băng thông của các dịch vụ cloud/merge bolt.",
+   "Kiểm tra trạng thái kết nối WAN và các cấu hình QoS hoặc routing trung gian xem có hiện tượng nghẽn cổ chai hoặc tăng latency mạng.",
+   "Xem xét điều chỉnh các núm phân bố của hệ thống (ví dụ: tăng cấp độ nén GZIP hoặc điều chỉnh tần suất flush) nếu nghẽn ở băng thông."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1140-276\n\n## Tóm tắt\nIncident **INC-1140-276** bắt đầu lúc `t_rel = 1140` và kéo dài đến khi phiên đo kết thúc tại `t_rel = 5625` (bị đóng cưỡng bức). Hệ thống ghi nhận trạng thái từ `NORMAL` leo thang lên `DEGRADED` rồi đạt đỉnh `CRITICAL`. Nguyên nhân gốc của sự cố được xác định là **Cloud Degradation** (Cloud suy thoái), khi WAN vẫn hoạt động bình thường nhưng phía cloud/merge bolt bị suy giảm năng lực xử lý khiến độ trễ flush tăng cao liên tục.\n\n## Dòng thời gian\n- **t_rel = 1005 - 1125**: `flush_latency_ms` bắt đầu trôi nhẹ từ `828.02 ms` lên `948.37 ms`, trong khi `queue_depth` duy trì ở mức `0.0`.\n- **t_rel = 1140**: Controller phát hiện CUSUM drift vượt `8.0σ` (`flush_latency_ms` = `908.84 ms`), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1185 - 4785**: `flush_latency_ms` tiếp tục tăng đều đặn từ `986.24 ms` lên `13548.85 ms`. `queue_depth` hoàn toàn phẳng ở `0.0`.\n- **t_rel = 4845**: `flush_latency_ms` đạt `13884.51 ms` (vượt rào `5000 ms`), Controller chuyển trạng thái lên `CRITICAL`.\n- **t_rel = 5385**: `flush_latency_ms` đạt đỉnh cao nhất ở `20947.01 ms`.\n- **t_rel = 5625**: Phiên đo kết thúc và incident bị đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái)**. \n- Bằng chứng phân biệt then chốt: `queue_depth` luôn bằng `0.0` trong suốt sự cố, chứng tỏ WAN hoàn toàn thông suốt và gateway biên không bị dồn ứ dữ liệu store-and-forward (loại trừ trường hợp WAN đứt hẳn hoặc WAN suy thoái nặng phải xếp hàng). \n- Trong khi đó, `flush_latency_ms` tăng trôi dần từ nền ~800 ms lên đến mức rất cao (~20.9 giây), phản ánh việc phía cloud/merge bolt xử lý chậm hoặc bị nghẽn năng lực.\n\n## Bằng chứng số liệu\n1. **Flush Latency**: Tăng liên tục từ `828.02 ms` (t_rel = 1005) lên đỉnh `20947.01 ms` (t_rel = 5385).\n2. **Queue Depth**: Giữ nguyên tuyệt đối ở mức `0.0` trong toàn bộ khoảng thời gian `1005` đến `5625`.\n3. **Controller Decisions**: Chuyển `DEGRADED` tại `t_rel = 1140` (`flush_latency_ms` = `908.84 ms`, CUSUM drift > 8.0σ) và chuyển `CRITICAL` tại `t_rel = 4845` (`flush_latency_ms` = `13884.51 ms`).\n\n## Khuyến nghị\n1. Kiểm tra tải tài nguyên (CPU, RAM, I/O) của các EC2 instance hoặc các bolt xử lý merge phía Cloud.\n2. Kiểm tra log của service tiếp nhận dữ liệu phía cloud để tìm nguyên nhân gây chậm trễ xử lý batch.\n3. Cân nhắc điều chỉnh các núm phân bố (ví dụ: tăng mức nén GZIP để giảm kích thước payload nếu nghẽn do băng thông đường truyền cloud)."
+ },
+ "base_case": "cloud_degradation_v3",
+ "repeat": 0
+}

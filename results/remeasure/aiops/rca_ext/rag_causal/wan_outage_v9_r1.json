@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v9_r1",
+ "scenario": "wan_outage",
+ "seed": 20261734,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-960-157",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20063,
+  "output_tokens": 1408,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0095
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-960-157 bắt đầu tại t_rel = 945s và kéo dài đến t_rel = 3420s (đóng hoàn toàn lúc t_rel = 3615s).",
+   "queue_depth tăng liên tục từ mức nền 0.0 batch lên đỉnh 1518.42 batch tại t_rel = 3240s (tốc độ tăng ~0.62 batch/s), trước khi xả sạch về 0.0 batch lúc t_rel = 3420s.",
+   "flush_latency_ms nhảy vọt từ mức nền trung bình 788.0 ms lên kịch mức publish timeout ~10580–11700 ms trong suốt thời gian xảy ra sự cố và phục hồi về ~750–850 ms khi kết thúc.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất kỳ cảnh báo hay khởi phát bất thường nào trong suốt sự cố."
+  ],
+  "impact": "Hàng đợi (store-and-forward) tại các gateway biên tăng cao đạt đỉnh 1518.4 batch do không thể flush dữ liệu lên Cloud trong suốt sự cố kéo dài ~2475 giây. Toàn bộ dữ liệu được lưu trữ an toàn trên đĩa và được xả thành công khi kết nối WAN hồi phục (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN kết nối giữa Fog gateway và Cloud (đường cáp quang, thiết bị định tuyến, nhà mạng viễn thông).",
+   "Kiểm tra cấu hình tường lửa (firewall), NAT hoặc thiết bị gateway mạng biên có bị nghẽn hay rớt gói tin (packet loss).",
+   "Theo dõi log của MQTT broker trên Cloud và gateway để xác định chi tiết lỗi kết nối mạng trong khoảng thời gian t_rel 945 đến 3420."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-960-157\n\n## Tóm tắt\nIncident **INC-960-157** là một sự cố gián đoạn đường truyền WAN nghiêm trọng (WAN outage) kéo dài gần 42 phút. Sự cố bắt đầu từ thời điểm `t_rel = 945s` và kết thúc hoàn toàn khi hệ thống xả xong hàng đợi và trở về trạng thái bình thường lúc `t_rel = 3420s` (controller đóng sự cố lúc `t_rel = 3615s`).\n\n## Dòng thời gian\n- **t_rel = 945s**: Đường truyền WAN bị đứt hoàn toàn. `queue_depth` và `flush_latency_ms` đồng thời khởi phát lệch khỏi ngưỡng nền.\n- **t_rel = 960s**: Controller phát hiện sự cố, chuyển trạng thái lên `CRITICAL` với `queue_depth = 19.47 batch` và `flush_latency_ms = 10671.2 ms`.\n- **t_rel = 960s – 3240s**: Hàng đợi (`queue_depth`) tăng tuyến tính từ 0 lên đỉnh **1518.42 batch**, trong khi `flush_latency_ms` duy trì ở mức publish timeout (~10,500 – 11,700 ms).\n- **t_rel = 3285s – 3420s**: Kết nối WAN hồi phục, hàng đợi được xả nhanh chóng về `0.0 batch` tại `t_rel = 3420s`.\n- **t_rel = 3615s**: Hệ thống hạ thang thành công về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt hoàn toàn đường truyền WAN): \n  - `flush_latency_ms` chạm mức publish timeout (~10.5s – 11.7s) đồng thời `queue_depth` tăng liên tục tuyến tính trong suốt thời gian sự cố.\n  - Các tín hiệu phía Cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường, loại trừ khả năng quá tải hoặc suy thoái phía Cloud.\n\n## Bằng chứng\n1. **Khởi phát đồng thời (`t_rel = 945s`)**: Cả `queue_depth` (mean nền 0.0) và `flush_latency_ms` (mean nền 788.0 ms, SD 66.89) đồng thời tăng vọt.\n2. **Hàng đợi tăng tuyến tính**: `queue_depth` tăng từ 0 lên đỉnh **1518.42 batch** (tốc độ trung bình ~0.62 batch/s trong suốt sự cố).\n3. **Độ trễ flush kịch trần**: `flush_latency_ms` dao động liên tục ở mức timeout cao (đỉnh **11904.59 ms**, nền ~800 ms), chứng tỏ các gói tin flush không thể truyền qua WAN và gặp timeout.\n4. **Không có lỗi Cloud**: `no_onset` xác nhận `cloud_capacity` và `cloud_fail_rate` không có bất kỳ sự thay đổi nào.\n\n## Khuyến nghị\n1. Kiểm tra vật lý và trạng thái hoạt động của các thiết bị mạng định tuyến, cáp WAN tại các gateway biên.\n2. Kiểm tra log của nhà cung cấp dịch vụ mạng WAN/ISP trong khoảng thời gian từ `t_rel = 945` đến `3420`.\n3. Kiểm tra cơ chế tự động xả hàng đợi (store-and-forward drain mechanism) để tối ưu tốc độ xả queue khi WAN phục hồi trong các sự cố tương lai."
+ },
+ "base_case": "wan_outage_v9",
+ "repeat": 1
+}

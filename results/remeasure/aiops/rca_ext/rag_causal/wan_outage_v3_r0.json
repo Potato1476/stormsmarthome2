@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v3_r0",
+ "scenario": "wan_outage",
+ "seed": 20261728,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1245-138",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19287,
+  "output_tokens": 1288,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.009
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.917,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 1897.27 batch (tốc độ tăng ~1.02 batch/s trong suốt sự cố)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10000-11320 ms ngay tại t_rel = 1230 và duy trì suốt sự cố trong khi nền bình thường là ~795 ms",
+   "incident kéo dài từ t_rel = 1245 đến t_rel = 3465 (khoảng 2220 giây), sau đó queue giảm về 0 và flush latency trở về mức bình thường ~815 ms",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có hiện tượng bất thường hay lệch khỏi nền"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy lớn (tối đa 1897.27 batch) do WAN bị đứt hoàn toàn khiến việc flush lên cloud gặp publish timeout (~10-11 giây), nhưng không có sự mất mát dữ liệu nhờ cơ chế lưu trữ cục bộ và xả lại thành công sau khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra kết nối đường truyền WAN (cáp quang, modem, routing) giữa fog gateways và cloud trong khoảng thời gian từ t_rel = 1245 đến 3465.",
+   "Kiểm tra trạng thái cấu hình tường lửa (firewall) hoặc thiết bị mạng trung gian có thể đã gây ngắt kết nối MQTT/TCP định kỳ.",
+   "Theo dõi logs của MQTT broker trên cloud để xác định xem có sự cố gián đoạn mạng diện rộng hoặc rớt gói tin ở tầng giao vận hay không."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1245-138\n\n## Tóm tắt\nIncident **INC-1245-138** xảy ra từ thời điểm `t_rel = 1245` đến `t_rel = 3465` (kéo dài 2220 giây), đạt trạng thái đỉnh **CRITICAL**. Nguyên nhân gốc rễ là **WAN đứt hoàn toàn** (wan_outage), khiến các gateway biên không thể gửi dữ liệu lên cloud, dẫn đến hiện tượng timeout flush và tích lũy hàng đợi cục bộ.\n\n## Dòng thời gian\n- **`t_rel = 1230`**: `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **`t_rel = 1245`**: Controller phát hiện sự cố, chuyển trạng thái từ `NORMAL` sang `CRITICAL` với `queue_depth` là 30.6 batch và `flush_latency_ms` là 10283.9 ms.\n- **`t_rel = 1245` đến `t_rel = 3075`**: `queue_depth` tăng tuyến tính từ 15.3 batch lên đỉnh `1897.27 batch`, trong khi `flush_latency_ms` duy trì ở mức timeout ~10000–11320 ms.\n- **`t_rel = 3120` đến `t_rel = 3300`**: WAN hồi phục, hàng đợi được xả sạch về `0.0 batch` và độ trễ flush trở về mức bình thường.\n- **`t_rel = 3345` & `3465`**: Controller hạ thang trạng thái từ `CRITICAL` -> `DEGRADED` -> `NORMAL`, đóng incident hoàn toàn.\n\n## Nguyên nhân gốc\n**WAN đứt hoàn toàn (`wan_outage`)**: Độ trễ flush nhảy vọt lên mức publish timeout (~11320 ms so với nền ~795 ms) kết hợp với việc `queue_depth` tăng đều đặn tuyến tính (~1 batch/s) và không ghi nhận bất kỳ lỗi hay quá tải nào từ phía cloud (`cloud_capacity` và `cloud_fail_rate` hoàn toàn ổn định ở mức nền).\n\n## Bằng chứng\n- **Flush latency**: Tăng vọt lên đỉnh `11320.03 ms` (vượt xa ngưỡng cảnh báo 5000 ms và mức nền `794.89 ms`), thể hiện rõ hiện tượng publish timeout do mất kết nối mạng WAN.\n- **Queue depth**: Tăng liên tục từ `0.0` lên đỉnh `1897.27 batch`, phản ánh cơ chế store-and-forward hoạt động chính xác khi không thể đẩy dữ liệu lên cloud.\n- **Cloud metrics**: `cloud_capacity` (mean ~0.05) và `cloud_fail_rate` (mean 0.0) không có bất kỳ onset hay biến động nào, loại trừ nguyên nhân từ phía cloud.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang và thiết bị định tuyến (router/gateway) kết nối giữa khu vực biên và cloud.\n2. Kiểm tra log của MQTT broker và tường lửa xem có hiện tượng rớt kết nối TCP hoặc chặn gói tin đột ngột hay không."
+ },
+ "base_case": "wan_outage_v3",
+ "repeat": 0
+}

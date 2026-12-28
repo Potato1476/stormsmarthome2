@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v1_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261726,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-795-206",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 23655,
+  "output_tokens": 1608,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ t_rel=780 đến đỉnh 344.25 batch tại t_rel=2520 (vượt ngưỡng cảnh báo và critical), sau đó giảm về 0 tại t_rel=2580",
+   "flush_latency_ms tăng cao dao động trong khoảng 1400 ms đến 3536.13 ms (nền bình thường ~783 ms) trong suốt thời gian sự cố từ t_rel=780 đến t_rel=2520",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường (không tăng, fail rate = 0)",
+   "Controller chuyển trạng thái sang DEGRADED tại t_rel=795 và CRITICAL tại t_rel=2205, sau đó hạ bậc và về NORMAL tại t_rel=2775"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến đỉnh ~344 batch do WAN bị suy thoái (không đứt hẳn vì flush latency dao động từ 1.4s đến 3.5s chứ không kẹt ở timeout 10s và queue tăng chậm hơn mức đứt hoàn toàn ~0.8 batch/s). Không mất dữ liệu vì hệ thống store-and-forward hoạt động đúng thiết kế và xả hết về 0 sau khi hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ mạng, packet loss) giữa fog gateway và cloud",
+   "Kiểm tra cấu hình QoS hoặc các tiến trình nền gây nghẽn băng thông WAN tạm thời trong khoảng thời gian t_rel từ 780 đến 2550",
+   "Theo dõi sát các chỉ số flush_latency_ms và queue_depth qua vòng điều khiển MAPE-K"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-795-206\n\n## 1. Tóm tắt\nIncident `INC-795-206` bắt đầu vào thời điểm tương đối `t_rel = 795` (với khởi phát tín hiệu từ `t_rel = 780`) và kéo dài đến khi hồi phục hoàn toàn vào `t_rel = 2775` (tổng thời gian ~1980 giây). Hệ thống ghi nhận trạng thái cao nhất là `CRITICAL` do hàng đợi store-and-forward (`queue_depth`) tăng cao. Nguyên nhân gốc được xác định là **WAN suy thoái (`wan_degradation`)**.\n\n## 2. Dòng thời gian sự cố\n- **t_rel = 780**: Các tín hiệu `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi nền (`onsets`).\n- **t_rel = 795**: Vòng điều khiển phát hiện bất thường, chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 2205**: Controller leo thang lên `CRITICAL` khi `queue_depth` vượt ngưỡng nghiêm trọng (`280.1 batch`).\n- **t_rel = 2520**: Đỉnh `queue_depth` đạt `344.25 batch` và `flush_latency_ms` đạt đỉnh `3536.13 ms`.\n- **t_rel = 2550 - 2580**: `queue_depth` giảm nhanh về `0.0` (hàng đợi được xả thành công) và các chỉ số trở lại bình thường.\n- **t_rel = 2655 - 2775**: Controller hạ bậc dần qua `DEGRADED` và chính thức trở về `NORMAL` tại `t_rel = 2775`.\n\n## 3. Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- Phân biệt với WAN đứt hẳn (`wan_outage`): WAN đứt hẳn sẽ khiến `queue_depth` tăng tuyến tính nhanh (~0.8 batch/s) và `flush_latency_ms` kẹt ở mức timeout ~10,000 ms. Trong incident này, `queue_depth` tăng chậm hơn và `flush_latency_ms` dao động trong khoảng `1,405 ms` đến `3,536 ms` (cao hơn nền bình thường ~783 ms nhưng không chạm timeout).\n- Phân biệt với Cloud suy thoái (`cloud_degradation`): Cloud suy thoái làm `flush_latency_ms` tăng dần trong khi `queue_depth = 0`. Ở đây hàng đợi tích lũy lên tới ~344 batch, chứng tỏ dữ liệu không thể đẩy lên cloud kịp thời do đường truyền WAN bị nghẽn/chậm.\n- `cloud_capacity` và `cloud_fail_rate` hoàn toàn không có bất thường (fail rate = 0), loại trừ nguyên nhân từ phía cloud.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Tăng từ `0.0 batch` lên đỉnh `344.25 batch` tại `t_rel = 2520`, sau đó xả về `0.0 batch` lúc `t_rel = 2580`.\n- **Flush Latency**: Nền bình thường là `783.5 ms`. Trong sự cố, độ trễ dao động từ `1,405.23 ms` đến `3,536.13 ms`.\n- **Controller Decisions**: Chuyển `DEGRADED` lúc `t_rel = 795` (với `queue_depth = 5.83`, `z = 6.33`), leo thang `CRITICAL` lúc `t_rel = 2205` (`queue_depth = 280.07`), và phục hồi về `NORMAL` lúc `t_rel = 2775`.\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (tình trạng packet loss, băng thông khả dụng) giữa fog gateway và cloud trong khoảng thời gian xảy ra sự cố.\n2. Kiểm tra các tác vụ mạng nền hoặc thiết bị định tuyến (router/switch biên) có thể gây nghẽn cổ chai tạm thời.\n3. Giữ nguyên cơ chế store-and-forward hiện tại vì đã hoạt động chính xác (bảo toàn 100% dữ liệu, không mất mát, tự động xả hàng đợi thành công sau khi WAN hồi phục)."
+ },
+ "base_case": "wan_degradation_v1",
+ "repeat": 0
+}

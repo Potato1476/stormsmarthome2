@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v2_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261727,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-840-284",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24200,
+  "output_tokens": 1567,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~797.8 ms tại t=705s lên đỉnh 20998.74 ms tại t=4125s (vượt ngưỡng cảnh báo 5000 ms và mức nghiêm trọng 15000 ms).",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 batch trong toàn bộ thời gian diễn ra sự cố (từ t=705s đến t=4365s).",
+   "cloud_capacity ổn định ở mức nền thấp (~0.05 đến 0.08) và cloud_fail_rate bằng 0, loại trừ khả năng quá tải ở phía cloud.",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t=840s do drift flush_latency_ms, và lên CRITICAL tại t=3060s khi flush_latency_ms đạt 14050.34 ms."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh gần 21 giây), làm chậm trễ quá trình đồng bộ dữ liệu thời gian thực mà không gây mất dữ liệu (do queue_depth vẫn duy trì ở 0, chứng tỏ WAN vẫn kết nối được nhưng bị suy thoái nặng).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và độ trễ mạng giữa các gateway biên và Cloud (sử dụng công cụ tc/netem nếu cần giả lập hoặc chẩn đoán mạng).",
+   "Kiểm tra cấu hình GZIP và các núm phân bố (flush multiplier, cửa sổ tổng hợp) của gateway để tối ưu hóa lưu lượng truyền tải qua WAN đang suy thoái.",
+   "Theo dõi hiệu năng mạng và các thiết bị định tuyến trung gian tại biên (fog gateway)."
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-840-284\n\n## 1. Tóm tắt\nIncident **INC-840-284** được kích hoạt do hiện tượng trôi (drift) tăng dần của độ trễ flush (`flush_latency_ms`). Sự cố kéo dài từ thời điểm mở `t = 840s` đến khi phiên đo kết thúc và đóng cưỡng bức ở `t = 4380s`, đạt đỉnh mức nghiêm trọng (`CRITICAL`). \n\n## 2. Dòng thời gian sự cố\n- **t = 705s – 825s:** Độ trễ flush bắt đầu dịch chuyển nhẹ khỏi mức nền (~797.8 ms), ghi nhận ở mức 851.91 ms đến 1020.66 ms.\n- **t = 840s:** Vòng điều khiển phát hiện drift tích lũy của `flush_latency_ms` vượt ngưỡng 8.0σ (`value = 1068.06 ms`), chính thức chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 990s:** Hệ thống ghi nhận điểm khởi phát chính thức (`onset`) của `flush_latency_ms` vượt ngưỡng phân tích.\n- **t = 1245s – 2925s:** `flush_latency_ms` tiếp tục leo thang từ 1755.93 ms lên 11482.64 ms.\n- **t = 3060s:** `flush_latency_ms` đạt 14050.34 ms, vượt ngưỡng cảnh báo nghiêm trọng (>= 5000 ms / 15000 ms), khiến controller leo thang từ `DEGRADED` lên `CRITICAL`.\n- **t = 4125s:** Đạt đỉnh `flush_latency_ms` ở mức **20998.74 ms**.\n\n## 3. Nguyên nhân gốc\n- **WAN Degradation (WAN suy thoái):** `flush_latency_ms` tăng trôi dạt liên tục trong khi `queue_depth` giữ nguyên tuyệt đối ở mức `0.0 batch` và các chỉ số cloud (`cloud_capacity` ~0.05, `cloud_fail_rate` = 0) hoàn toàn bình thường. \n- Theo phân định kiến trúc Fog-Cloud, hiện tượng queue bằng 0 kết hợp với flush latency tăng cao dần (không bị kẹt ở mức timeout cố định 10.000 ms của đứt WAN hẳn, mà tăng trôi đến ~21s) chứng minh đường truyền WAN bị **suy thoái nặng** (đường truyền vẫn thông nhưng băng thông/độ trễ cực kỳ kém), khiến các gói tin flush mất rất nhiều thời gian để hoàn thành nhưng chưa đến mức đứt kết nối hoàn toàn.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms:** Tăng từ nền trung bình ~797.86 ms (với độ lệch chuẩn 103.6 ms) lên đỉnh **20998.74 ms** tại t = 4125s.\n- **queue_depth:** Duy trì ổn định hoàn toàn ở mức **0.0 batch** trong toàn bộ thời gian diễn ra sự cố (từ t = 705s đến t = 4365s).\n- **Cloud metrics:** `cloud_capacity` dao động ổn định trong khoảng 0.03 – 0.08 (gần mức nền 0.055) và `cloud_fail_rate` luôn bằng 0, xác nhận hạ tầng Cloud hoàn toàn khỏe mạnh.\n- **Controller Decision:** Chuyển mode `DEGRADED` tại t = 840s và `CRITICAL` tại t = 3060s dựa trên tín hiệu `flush_latency_ms`.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra chất lượng đường truyền WAN, băng thông thực tế và độ trễ mạng giữa các gateway biên và hệ thống Cloud.\n2. Kiểm tra các thiết bị định tuyến, switch mạng hoặc đường cáp kết nối tại các trạm fog gateway.\n3. Cân nhắc điều chỉnh tạm thời các núm phân bố (ví dụ: tăng mức nén GZIP lên mức 9 hoặc điều chỉnh hệ số flush) để giảm áp lực dữ liệu lên đường truyền WAN đang bị suy thoái."
+ },
+ "base_case": "cloud_degradation_v2",
+ "repeat": 1
+}

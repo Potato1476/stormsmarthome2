@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v8_r1",
+ "scenario": "benign_blip",
+ "seed": 20261733,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1650-382",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25402,
+  "output_tokens": 1455,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.955,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1650-382 kéo dài từ t_rel=1650 đến t_rel=2325 (675 giây).",
+   "CUSUM ghi nhận drift tích lũy vượt 8.0σ kích hoạt cảnh báo WARNING trên queue_depth với giá trị thỉnh thoảng xuất hiện 14.68 batch (tại các mốc t_rel = 1635, 1950, 2040), trong khi nền bình thường mean = 4.52e-05 batch và variance = 0.00066.",
+   "flush_latency_ms dao động ổn định quanh mức nền mean = 787.63 ms (biên độ từ 601.36 ms đến 1016.35 ms), hoàn toàn không có hiện tượng timeout hay tăng vọt.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 đến 0.07, mean = 0.049) và cloud_fail_rate = 0.0 tuyệt đối.",
+   "Hệ thống tự động phục hồi và chuyển trạng thái về NORMAL lúc t_rel=2325 sau khi hoàn thành 8 phiếu hạ thang."
+  ],
+  "impact": "Incident đạt đỉnh mức DEGRADED trong hệ thống MAPE-K, gây ra các cảnh báo giả do CUSUM phát hiện drift tích lũy trên queue_depth nhưng không ảnh hưởng đến khả năng xử lý hay thông lượng thực tế của hệ thống.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm và độ trễ của bộ phát hiện CUSUM trên tín hiệu queue_depth để giảm thiểu cảnh báo giả (false positive).",
+   "Theo dõi thêm log của bộ tổng hợp gia tăng tại các gateway biên xem có sự biến động tức thời nhỏ nào của gói tin MQTT hay không.",
+   "Không cần can thiệp hạ tầng phần cứng WAN hay Cloud vì các chỉ số flush_latency và cloud_capacity hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố (INC-1650-382)\n\n## 1. Tóm tắt\nIncident **INC-1650-382** bắt đầu từ giây thứ **1650** và được tự động giải quyết lúc giây thứ **2325** (tổng thời gian 675 giây), đạt đỉnh ở mức **DEGRADED**. Tuy nhiên, sau khi phân tích chi tiết dữ liệu thời gian thực và baseline, sự cố này thực chất là một cảnh báo giả (false positive) do bộ phát hiện CUSUM gây ra bởi nhiễu tích lũy nhỏ trên hàng đợi.\n\n## 2. Dòng thời gian\n- **t_rel = 1650**: Vòng điều khiển chuyển trạng thái từ `NORMAL` sang `DEGRADED` do CUSUM phát hiện drift tích lũy trên `queue_depth` vượt ngưỡng 8.0σ.\n- **t_rel = 1650 đến 2325**: Hệ thống duy trì trạng thái DEGRADED, ghi nhận một số giá trị đỉnh `queue_depth` đạt **14.68** tại các thời điểm t_rel = 1635, 1950, 2040.\n- **t_rel = 2325**: Sau khi tích lũy đủ 8 phiếu hạ thang, hệ thống tự động chuyển trạng thái trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\nXác định đây là trường hợp **no_incident** (không có sự cố hạ tầng thực sự). WAN không hề đứt (flush latency ổn định ở mức ~787ms, không có hiện tượng timeout 10.000ms), Cloud hoàn toàn khỏe mạnh (`cloud_capacity` ~0.05 và `cloud_fail_rate` = 0). Hiện tượng nhích lên tạm thời của `queue_depth` (14.68 batch) chỉ là biến động nhỏ thoáng qua, nhưng do thuật toán CUSUM tích lũy drift theo thời gian nên đã kích hoạt cảnh báo WARNING nhầm lẫn.\n\n## 4. Bằng chứng cụ thể\n- **queue_depth**: Nền bình thường có `mean = 4.52e-05` và `variance = 0.00066`. Trong incident xuất hiện các điểm ghi nhận giá trị `14.68` batch.\n- **flush_latency_ms**: Duy trì ổn định quanh mức baseline `mean = 787.63 ms` (dao động từ 601.36 ms đến 1016.35 ms), không vượt quá ngưỡng cảnh báo (5000 ms).\n- **cloud_capacity**: Ổn định ở mức thấp (`mean = 0.049`, dao động từ 0.03 đến 0.07, xa ngưỡng cảnh báo 0.60).\n- **cloud_fail_rate**: Bằng `0.0` tuyệt đối trong suốt thời gian diễn ra incident.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh độ nhạy hoặc trọng số tích lũy drift của bộ phát hiện CUSUM trên tín hiệu `queue_depth` để tránh các cảnh báo giả khi có dao động nhỏ.\n2. **Giám sát biên**: Kiểm tra chu kỳ flush dữ liệu tại các gateway biên xem có hiện tượng gom batch trễ nhịp nhẹ hay không.\n3. **Không cần xử lý hạ tầng**: Không yêu cầu restart hay thay đổi cấu hình mạng WAN/Cloud vì các tài nguyên này hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v8",
+ "repeat": 1
+}

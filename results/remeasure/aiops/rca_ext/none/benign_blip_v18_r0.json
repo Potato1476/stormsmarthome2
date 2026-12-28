@@ -1,0 +1,44 @@
+{
+ "case": "benign_blip_v18_r0",
+ "scenario": "benign_blip",
+ "seed": 20261743,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1170-429",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 13911,
+  "output_tokens": 995,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.0067
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 10,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth có các điểm spike đơn lẻ rất ngắn (13.98 batch tại t=1155 và t=1485) nhưng phần lớn thời gian bằng 0.0",
+   "flush_latency_ms dao động bình thường quanh nền 700-900 ms (đỉnh cao nhất chỉ đạt 1062.01 ms tại t=1665, nằm hoàn toàn dưới ngưỡng cảnh báo WARN >= 5000 ms)",
+   "CUSUM trigger cảnh báo WARNING do drift tích luỹ vượt 8.0σ nhưng không có sự cố thực tế về hạ tầng WAN hay Cloud"
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống; các giá trị queue_depth và flush_latency_ms nhanh chóng trở về bình thường và ổn định.",
+  "recommended_actions": [
+   "Không cần hành động can thiệp khẩn cấp vì đây là thông báo giả (false positive) do CUSUM nhạy cảm với dao động nhỏ.",
+   "Theo dõi thêm bộ lọc CUSUM và tinh chỉnh độ nhạy nếu hiện tượng này lặp lại thường xuyên."
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-1170-429\n\n### Tóm tắt\nIncident `INC-1170-429` ghi nhận trạng thái `DEGRADED` từ giây thứ `1170` đến `1800` do bộ phát hiện CUSUM kích hoạt cảnh báo `WARNING` trên tín hiệu `queue_depth`. Tuy nhiên, việc kiểm tra chi tiết chuỗi thời gian cho thấy đây là một hiện tượng báo động giả (false positive) do CUSUM tích luỹ drift.\n\n### Dòng thời gian\n- **t = 1155s**: `queue_depth` xuất hiện spike nhỏ (13.98 batch), trong khi `flush_latency_ms` ổn định ở mức 776.11 ms.\n- **t = 1170s**: Controller nhận phiếu `DEGRADED` từ CUSUM (`drift tích luỹ vượt 8.0σ`) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1485s**: `queue_depth` ghi nhận spike ngắn 13.98 batch lần thứ hai.\n- **t = 1665s**: `flush_latency_ms` đạt đỉnh 1062.01 ms (vẫn nằm trong biên độ bình thường, rất xa ngưỡng WARN 5000 ms).\n- **t = 1800s**: Incident được đóng và hệ thống chuyển lại mode `NORMAL`.\n\n### Nguyên nhân gốc\n**No incident / False positive**: Không có sự cố hạ tầng WAN, Cloud hay Edge. Hệ thống hoạt động hoàn toàn bình thường; các spike ngắn của `queue_depth` và dao động nhỏ của `flush_latency_ms` nằm hoàn toàn trong giới hạn vận hành an toàn.\n\n### Bằng chứng\n- `queue_depth` luôn duy trì ở mức `0.0` ở hầu hết các mốc thời gian, ngoại trừ hai điểm spike `13.98` batch tại t=1155 và t=1485.\n- `flush_latency_ms` dao động bình thường quanh nền ~789 ms (đỉnh cao nhất là `1062.01` ms, thấp hơn rất nhiều so với ngưỡng WARN `5000` ms).\n- Nhật ký quyết định ghi nhận chuyển mode `DEGRADED` chỉ dựa trên CUSUM drift của `queue_depth` mà không có suy giảm thực tế về hiệu năng hay mất mát dữ liệu.\n\n### Khuyến nghị\n1. Không cần thực hiện thao tác can thiệp hạ tầng hay khởi động lại dịch vụ.\n2. Theo dõi độ nhạy của bộ phát hiện CUSUM để giảm thiểu các cảnh báo giả tương tự trong tương lai."
+ },
+ "base_case": "benign_blip_v18",
+ "repeat": 0
+}

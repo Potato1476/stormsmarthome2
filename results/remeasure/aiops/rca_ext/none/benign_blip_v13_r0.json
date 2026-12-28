@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v13_r0",
+ "scenario": "benign_blip",
+ "seed": 20261738,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1830-408",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 22954,
+  "output_tokens": 1444,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0105
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.913,
+ "grounded_numbers_checked": 23,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1830-408 kéo dài từ t_rel=1830 đến t_rel=2370 (540 giây)",
+   "CUSUM ghi nhận queue_depth có drift tích lũy vượt 8.0σ tại t_rel=1815-1830 với đỉnh ngắn hạn queue_depth đạt 29.08 batch (t_rel=1815 và t_rel=2010), đúng ngưỡng cảnh báo WARN >= 30",
+   "flush_latency_ms trong suốt incident hoàn toàn bình thường, dao động ổn định quanh nền 700 - 900 ms (ví dụ tại t_rel=1815 là 710.18 ms, t_rel=1830 là 796.31 ms)",
+   "cloud_capacity duy trì ổn định ở mức thấp 0.03 - 0.07 và cloud_fail_rate = 0.0 xuyên suốt sự cố",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t_rel=1830 và tự động hạ về NORMAL tại t_rel=2370 khi drift biến mất"
+  ],
+  "impact": "Hệ thống chuyển sang mode DEGRADED trong 540 giây do spike queue_depth ngắn hạn, không ảnh hưởng đến khả năng xử lý dữ liệu tổng thể và không có dữ liệu nào bị mất (Store-and-forward hoạt động bình thường)",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình độ nhạy của thuật toán CUSUM để tránh báo giả (false positive) đối với các biến động biên độ nhỏ, ngắn hạn",
+   "Theo dõi log kết nối mạng fog-cloud nếu hiện tượng spike lặp lại"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1830-408\n\n### Tóm tắt\nIncident **INC-1830-408** diễn ra từ `t_rel = 1830` đến `t_rel = 2370` (tổng thời gian 540 giây). Vòng điều khiển MAPE-K đã kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do thuật toán CUSUM phát hiện drift tích lũy trên tín hiệu `queue_depth`. Tuy nhiên, sau khi kiểm tra chi tiết các tín hiệu vận hành, đây là một cảnh báo giả (false positive) do dao động biên độ nhỏ trong ngưỡng cho phép của hàng đợi.\n\n### Dòng thời gian\n- **t_rel = 1710 - 1800**: Hệ thống vận hành bình thường ở mode `NORMAL`, `queue_depth` = 0.0, `flush_latency_ms` dao động ổn định quanh nền ~750-840 ms.\n- **t_rel = 1815 - 1830**: Xuất hiện biến động nhẹ với `queue_depth` ghi nhận giá trị đỉnh ngắn hạn **29.08 batch** tại `t_rel = 1815`. CUSUM báo cáo drift tích lũy vượt **8.0σ**.\n- **t_rel = 1830**: Controller chính thức chuyển mode sang `DEGRADED`.\n- **t_rel = 2010**: Ghi nhận một điểm spike `queue_depth` đạt **29.08 batch** lần thứ hai trước khi trở về 0.0 tuyệt đối.\n- **t_rel = 2370**: Incident được đóng tự động, hệ thống quay về mode `NORMAL`.\n\n### Nguyên nhân gốc\nXác định đây là **no_incident** (không có sự cố hạ tầng thực sự). Hiện tượng tăng `queue_depth` lên mức ~29.08 batch chỉ là các spike chớp nhoáng (blip) trong thời gian rất ngắn, không phải WAN đứt (vì không duy trì độ trễ timeout ~10.000 ms) và không phải cloud suy thoái (vì `flush_latency_ms` và `cloud_capacity` hoàn toàn bình thường). Do đó, sự cố xuất phát từ độ nhạy tích lũy của detector CUSUM đối với các biến động nhỏ.\n\n### Bằng chứng\n1. **Queue Depth**: Đỉnh đạt **29.08 batch** (rưỡi ngưỡng WARN >= 30) tại `t_rel = 1815` và `2010`, phần lớn thời gian còn lại giữ mức `0.0`.\n2. **Flush Latency**: Duy trì hoàn toàn ổn định trong khoảng **700.18 ms đến 898.07 ms** (xung quanh baseline trung bình ~806 ms), không có hiện tượng kẹt tiến trình flush.\n3. **Cloud Metrics**: `cloud_capacity` dao động thấp từ **0.03 đến 0.07** (dưới ngưỡng cảnh báo 0.60) và `cloud_fail_rate` giữ nguyên ở mức **0.0**.\n4. **Controller Decisions**: Controller chuyển `NORMAL -> DEGRADED` tại `t_rel = 1830` dựa trên tín hiệu CUSUM và tự động phục hồi về `NORMAL` tại `t_rel = 2370`.\n\n### Khuyến nghị\n1. Tinh chỉnh (tuning) độ nhạy của bộ phát hiện CUSUM trên tín hiệu `queue_depth` để bỏ qua các biến động spike nhỏ, ngắn hạn dưới 1 phút.\n2. Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ báo này hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v13",
+ "repeat": 0
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v18_r1",
+ "scenario": "wan_outage",
+ "seed": 20261743,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-172",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27000,
+  "output_tokens": 1500,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0118
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0.0 batch tại t=750s lên đỉnh 1307.51 batch tại t=2640s (tốc độ tăng ~0.7-0.8 batch/s)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8677-9432 ms (vượt ngưỡng cảnh báo 5000 ms) ngay tại t=795s và duy trì suốt sự cố",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.08) và cloud_fail_rate giữ ở mức 0.0 suốt sự cố",
+   "hàng đợi được xả hoàn toàn về 0.0 batch từ t=2775s sau khi kết nối WAN hồi phục"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong 1980 giây (từ t=795s đến t=2775s). Dữ liệu tổng hợp từ 8 gateway biên được store-and-forward an toàn trên đĩa (đạt đỉnh 1307.51 batch) mà không làm mất mát dữ liệu, sau đó được xả thành công về 0 khi WAN khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cáp mạng giữa gateway biên và cloud",
+   "Kiểm tra trạng thái dịch vụ MQTT broker trên cloud hoặc tường lửa (firewall) chặn cổng MQTT",
+   "Không cần can thiệp núm phân bố phía cloud vì cloud_capacity và cloud_fail_rate hoàn toàn bình thường"
+  ],
+  "report_vi": "### Báo cáo Điều tra Sự cố INC-795-172\n\n#### 1. Tóm tắt\nSự cố `INC-795-172` bắt đầu lúc `t = 795s` và kéo dài đến `t = 2775s` (tổng thời gian ~33 phút). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, khiến các gateway biên không thể flush dữ liệu lên cloud và phải kích hoạt cơ chế store-and-forward (lưu trữ và chuyển tiếp trên đĩa).\n\n#### 2. Dòng thời gian sự cố\n- **`t = 705s - 750s`**: Hệ thống hoạt động bình thường, `queue_depth = 0.0`, `flush_latency_ms ~ 930 - 953 ms`.\n- **`t = 795s`**: Sự cố khởi phát. `flush_latency_ms` nhảy vọt lên `8677.93 ms` (vượt ngưỡng cảnh báo 5000 ms) do timeout kết nối, `queue_depth` ghi nhận `20.92 batch`. Vòng điều khiển chuyển mode sang `CRITICAL`.\n- **`t = 795s - 2640s`**: `queue_depth` tăng tuyến tính đều đặn từ `20.92 batch` lên đỉnh `1307.51 batch` (tốc độ tích lũy ~0.7-0.8 batch/s), trong khi `flush_latency_ms` kẹt ổn định ở mức ~8200 - 9400 ms. Cloud hoàn toàn bình thường (`cloud_capacity ~ 0.04 - 0.08`, `cloud_fail_rate = 0.0`).\n- **`t = 2685s`**: WAN hồi phục, hàng đợi bắt đầu được xả (`queue_depth` giảm còn `835.01 batch`).\n- **`t = 2775s`**: `queue_depth` về lại `0.0 batch`, `flush_latency_ms` trở về nền bình thường (~877 ms).\n- **`t = 2970s`**: Vòng điều khiển hạ thang hoàn toàn về mode `NORMAL`, đóng incident.\n\n#### 3. Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**: Được khẳng định qua đặc trưng kinh điển: `flush_latency_ms` kẹt ở ngưỡng timeout (~9s) kết hợp với tốc độ tăng trưởng tuyến tính của `queue_depth` (~0.8 batch/s). Phía cloud hoàn toàn khỏe mạnh (`cloud_fail_rate = 0.0`).\n\n#### 4. Bằng chứng định lượng\n- **Độ sâu hàng đợi (`queue_depth`)**: Đạt đỉnh `1307.51 batch` tại `t = 2640s` (tăng từ mức nền `2.48 batch`).\n- **Độ trễ flush (`flush_latency_ms`)**: Nhảy lên `8677.93 ms` tại `t = 795s` và duy trì quanh mức ~8500–9400 ms trong suốt thời gian đứt WAN (vượt xa baseline trung bình `822.13 ms`).\n- **Tình trạng Cloud**: `cloud_fail_rate` giữ nguyên ở `0.0` tuple fail/s; `cloud_capacity` dao động bình thường ở mức `0.04 - 0.08` (baseline trung bình `0.05`).\n\n#### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và tình trạng kết nối mạng tại khu vực biên.\n2. Kiểm tra cấu hình tường lửa (firewall) hoặc security group có chặn cổng MQTT của cloud trong khoảng thời gian sự cố.\n3. Không cần thao tác trên cloud hay thay đổi núm phân bố vì cơ chế store-and-forward đã hoạt động chính xác, đảm bảo 0% mất dữ liệu."
+ },
+ "base_case": "wan_outage_v18",
+ "repeat": 1
+}

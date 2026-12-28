@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v15_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261740,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-322",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 33616,
+  "output_tokens": 1310,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0134
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu drift từ t = 1350s với giá trị nền 828.9ms (sd 80.4ms) và leo thang liên tục đạt đỉnh 20916.6ms lúc t = 5580s",
+   "queue_depth duy trì hoàn toàn ở mức 0.0 trong toàn bộ phiên đo từ t = 1005s đến t = 5565s",
+   "cloud_capacity ổn định ở mức nền thấp (~0.05) và cloud_fail_rate duy trì bằng 0.0 tuyệt đối",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t = 1140s và lên CRITICAL tại t = 4980s khi flush_latency_ms vượt ngưỡng cảnh báo"
+  ],
+  "impact": "Độ trễ truyền dữ liệu (flush latency) tăng cao nghiêm trọng (đạt đỉnh trên 20 giây), kích hoạt mode CRITICAL nhưng không làm mất dữ liệu hay gây nghẽn hàng đợi (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối WAN, băng thông và độ trễ đường truyền giữa gateway biên và Cloud",
+   "Kiểm tra cấu hình QoS và các rule định tuyến mạng (tc/netem) trên gateway",
+   "Giám sát hiệu năng mạng giữa các gateway biên và điểm cuối Cloud"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1140-322\n\n## Tóm tắt\nIncident **INC-1140-322** kéo dài từ $t = 1140\\text{s}$ đến $t = 5580\\text{s}$ với mức độ cao nhất đạt **CRITICAL**. Nguyên nhân gốc rễ được xác định là **wan_degradation** (suy thoái mạng WAN), trong đó đường truyền WAN gặp vấn đề suy giảm nghiêm trọng làm độ trễ tăng vọt nhưng vẫn duy trì kết nối (không đứt hẳn).\n\n## Dòng thời gian\n- **$t = 1140\\text{s}$**: Controller ghi nhận cảnh báo CUSUM trên tín hiệu `flush_latency_ms` và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t = 1350\\text{s}$**: Tín hiệu `flush_latency_ms` bắt đầu lệch chính thức khỏi nền ($828.9\\text{ ms}$, sd $80.5\\text{ ms}$).\n- **$t = 4980\\text{s}$**: `flush_latency_ms` vượt ngưỡng cảnh báo nghiêm trọng ($13743.1\\text{ ms} \\ge 5000\\text{ ms}$), kích hoạt chuyển mode lên `CRITICAL`.\n- **$t = 5580\\text{s}$**: Phiên đo kết thúc, incident đóng cưỡng bức ở đỉnh `flush_latency_ms` bằng $20916.6\\text{ ms}$.\n\n## Nguyên nhân gốc\n**wan_degradation** (Mạng WAN suy thoái): Độ trễ flush tăng cao liên tục từ mức nền ~800 ms lên đến hơn 20 giây do chất lượng đường truyền WAN kém. Tuy nhiên, do mạng chưa đứt hoàn toàn và các gói tin vẫn được truyền đi thành công nên hàng đợi Store-and-Forward không bị ứ đọng (`queue_depth = 0.0`). Các chỉ số Cloud (`cloud_capacity` ~0.05, `cloud_fail_rate` = 0.0) hoàn toàn bình thường, loại trừ nguyên nhân từ phía Cloud.\n\n## Bằng chứng\n1. `flush_latency_ms` tăng drift liên tục từ $921.0\\text{ ms}$ ($t = 1005\\text{s}$) lên đến đỉnh $19853.3\\text{ ms}$ ($t = 5565\\text{s}$), vượt xa mức trung bình nền $828.9\\text{ ms}$.\n2. `queue_depth` giữ nguyên ở giá trị **0.0** trong suốt toàn bộ sự kiện.\n3. `cloud_capacity` duy trì ổn định ở mức thấp (~0.05) và `cloud_fail_rate` = **0.0**.\n4. Nhật ký controller ghi nhận sự chuyển mode từ `NORMAL` $\\rightarrow$ `DEGRADED` ($t = 1140\\text{s}$) $\\rightarrow$ `CRITICAL` ($t = 4980\\text{s}$) dựa trên `flush_latency_ms`.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, băng thông và tình trạng nghẽn mạng giữa các gateway biên và Cloud.\n2. Kiểm tra các thiết lập QoS, cấu hình định tuyến hoặc bộ lọc mạng (`tc/netem`) trên gateway.\n3. Theo dõi sát sao các chỉ số độ trễ WAN sau khi khôi phục hệ thống."
+ },
+ "base_case": "cloud_degradation_v15",
+ "repeat": 0
+}

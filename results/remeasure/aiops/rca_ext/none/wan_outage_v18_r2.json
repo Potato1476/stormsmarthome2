@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v18_r2",
+ "scenario": "wan_outage",
+ "seed": 20261743,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-173",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 6724,
+  "output_tokens": 1220,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.2,
+  "cost_usd": 0.0051
+ },
+ "n_messages": 2,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.786,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch lên đỉnh 1307.5 batch tại t_rel = 2610 s (tốc độ tích lũy ~0.7-0.8 batch/s trong suốt thời gian gián đoạn)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout xấp xỉ ~9939.9 ms (và duy trì ổn định quanh 8000-9500 ms) trong suốt sự cố từ t_rel = 795 s đến t_rel = 2610 s",
+   "Sau khi hồi phục tại t_rel = 2790 s, queue_depth xả sạch về 0.0 batch với tốc độ xả cao (~10.5 batch/s), flush_latency_ms trở về mức nền bình thường ~800 ms"
+  ],
+  "impact": "Hệ thống Store-and-Forward hoạt động đúng thiết kế: toàn bộ dữ liệu trong thời gian WAN đứt được đưa vào hàng đợi đĩa local, không bị mất dữ liệu và được xả tự động hoàn toàn sau khi WAN kết nối lại.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router), hoặc cấu hình tường lửa giữa các gateway biên (fog) và Cloud",
+   "Kiểm tra các rule netem hoặc tc nếu đây là môi trường thử nghiệm giả lập sự cố mạng",
+   "Theo dõi sự ổn định của kết nối MQTT qua WAN để tránh tái diễn hiện tượng đứt kết nối đột ngột"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-795-173)\n\n### 1. Tóm tắt\nIncident `INC-795-173` bắt đầu lúc `t_rel = 795 s` và được giải quyết tự động vào lúc `t_rel = 2970 s`. Hệ thống chuyển lên trạng thái **CRITICAL** do mất kết nối mạng WAN hoàn toàn giữa fog gateway và cloud, kích hoạt cơ chế `store-and-forward`.\n\n### 2. Dòng thời gian\n- **t_rel = 795 s**: Sự cố khởi phát. `queue_depth` vượt ngưỡng cảnh báo (z = 6.3, giá trị 20.9 batch) và `flush_latency_ms` chạm mức publish timeout `8677.9 ms` (>= 5000 ms). Controller chuyển mode lên **CRITICAL**.\n- **t_rel = 795 s đến 2610 s**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ 0 lên đỉnh điểm **1307.5 batch** (tốc độ tích lũy ~0.8 batch/s). `flush_latency_ms` kẹt ở mức timeout (~8000–9939 ms).\n- **t_rel = 2610 s - 2790 s**: Kết nối WAN hồi phục. Hàng đợi đĩa bắt đầu xả dữ liệu lên cloud với tốc độ cao (~10.5 batch/s), đưa `queue_depth` về 0.0 batch. `flush_latency_ms` quay lại mức nền bình thường (~800 ms).\n- **t_rel = 2970 s**: Controller chuyển mode từ DEGRADED về **NORMAL**, đóng hoàn toàn incident.\n\n### 3. Nguyên nhân gốc\n- **wan_outage**: Mất kết nối WAN hoàn toàn (đứt mạng). Bằng chứng rõ ràng qua việc `flush_latency_ms` nhảy vọt lên mức publish timeout (~10s) đồng thời `queue_depth` tăng tuyến tính ổn định (~0.8 batch/s) đúng với mô hình store-and-forward khi WAN đứt và không bị mất dữ liệu.\n\n### 4. Bằng chứng cụ thể\n- `queue_depth` tăng liên tục từ `0.0` lên đỉnh `1307.51` batch tại thời điểm `t_rel = 2610 s`.\n- `flush_latency_ms` tăng vọt từ mức nền ~800 ms lên `9939.94 ms` tại `t_rel = 810 s` và duy trì dao động quanh mức timeout cho đến khi mạng hồi phục.\n- Sau khi khôi phục (`t_rel = 2790 s`), `queue_depth` giảm nhanh chóng về `0.0` batch và `flush_latency_ms` trở về baseline (`835.24 ms`).\n\n### 5. Khuyến nghị\n- Kiểm tra lại hạ tầng mạng WAN, đường truyền Internet hoặc thiết bị định tuyến gateway biên.\n- Kiểm tra cấu hình mạng (như `tc`/`netem` nếu chạy trong môi trường giả lập lỗi mạng).\n- Theo dõi log MQTT client trên các fog gateway để đảm bảo không có hiện tượng rớt kết nối lặp lại."
+ },
+ "base_case": "wan_outage_v18",
+ "repeat": 2
+}

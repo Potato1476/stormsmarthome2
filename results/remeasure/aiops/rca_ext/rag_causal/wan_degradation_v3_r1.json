@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v3_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261728,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1110-213",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 30949,
+  "output_tokens": 1802,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.0138
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 24,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đồng thời với flush_latency_ms lúc t_rel = 1095, vượt mức baseline (mean queue_depth = 0.69, flush_latency baseline mean = 794.27 ms).",
+   "queue_depth tăng dần từ mức 0 batch lên đỉnh 373.25 batch (đỉnh thô 375.72 batch) tại t_rel = 3345, thể hiện trạng thái WAN suy thoái (queue tăng chậm, dao động flush latency từ 1.5s đến 4.3s, không phải đứt hẳn timeout 10s).",
+   "flush_latency_ms dao động cao bất thường từ 1,567 ms đến 4,324 ms (đỉnh 4,347 ms) trong suốt thời gian diễn ra sự cố từ t_rel = 1095 đến t_rel = 3345, trong khi cloud_capacity giữ ổn định ở mức ~0.04-0.08 và cloud_fail_rate luôn bằng 0.",
+   "Controller chuyển mode từ NORMAL sang DEGRADED lúc t_rel = 1110, leo thang lên CRITICAL lúc t_rel = 2805 khi queue_depth đạt 284.26 batch (>= ngưỡng warn 30), và hạ thang về NORMAL lúc t_rel = 3600 khi sự cố chấm dứt và queue_depth xả về 0."
+  ],
+  "impact": "Hàng đợi store-and-forward tại gateway biên tăng tối đa lên 373.25 batch (vượt ngưỡng cảnh báo CRITICAL >= 300), làm tăng độ trễ flush lên mức 4,347 ms. Tuy nhiên không có dữ liệu bị mất do cơ chế store-and-forward hoạt động bình thường, và hệ thống tự hồi phục hoàn toàn khi kết nối WAN phục hồi lúc t_rel = 3435.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông, packet loss và độ trễ giữa gateway biên và đám mây (sử dụng công cụ tc/netem hoặc ping/traceroute).",
+   "Theo dõi cấu hình 4 núm phân bố của controller (flush multiplier, GZIP, window size, drain policy) để tối ưu hóa việc xả hàng đợi khi WAN suy thoái.",
+   "Kiểm tra trạng thái router/switch biên fog và các thiết bị mạng trung gian kết nối WAN."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1110-213\n\n## 1. Tóm tắt\nIncident `INC-1110-213` bắt đầu từ `t_rel = 1110` (với khởi phát tín hiệu từ `t_rel = 1095`) và kéo dài đến `t_rel = 3600`. Hệ thống ghi nhận trạng thái từ `NORMAL` chuyển lên `DEGRADED`, leo thang lên `CRITICAL` lúc `t_rel = 2805` do độ sâu hàng đợi (`queue_depth`) vượt ngưỡng cảnh báo, trước khi tự hồi phục và kết thúc lúc `t_rel = 3600`. Nguyên nhân gốc được xác định là **WAN suy thoái (wan_degredation)**.\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 1095**: Tín hiệu `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi nền đồng thời (onsets).\n- **t_rel = 1110**: Controller phát hiện bất thường, chuyển mode từ `NORMAL` sang `DEGRADED` (với `queue_depth` = 4.94 batch, z = 6.33 và `flush_latency_ms` = 2,508.53 ms).\n- **t_rel = 1140 - 2760**: `queue_depth` tăng đều đặn tuyến tính từ ~9.89 batch lên 276.85 batch; `flush_latency_ms` dao động liên tục trong khoảng 1,567 ms đến 4,252 ms.\n- **t_rel = 2805**: `queue_depth` đạt 284.26 batch (vượt ngưỡng cảnh báo), Controller leo thang từ `DEGRADED` lên `CRITICAL`.\n- **t_rel = 3345**: `queue_depth` đạt đỉnh 373.25 batch (đỉnh thô ghi nhận 375.72 batch).\n- **t_rel = 3435**: `queue_depth` xả về 0.0 batch, `flush_latency_ms` hạ về mức nền ~762.95 ms do kết nối WAN hồi phục.\n- **t_rel = 3600**: Controller hạ thang trạng thái từ `DEGRADED` về `NORMAL`, đóng incident hoàn toàn.\n\n## 3. Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- Hàng đợi store-and-forward (`queue_depth`) tăng chậm và liên tục từ 0 lên đỉnh ~373 batch (không tăng dốc đứng ~0.8 batch/s như WAN đứt hẳn).\n- Độ trễ flush (`flush_latency_ms`) tăng cao dao động trong khoảng 1,500 ms đến 4,347 ms (không kẹt cứng ở mức timeout 10,000 ms như khi đứt WAN hoàn toàn).\n- Các chỉ số phía Cloud (`cloud_capacity` ở mức ~0.04 - 0.08 và `cloud_fail_rate` bằng 0 tuyệt đối) chứng minh rằng hạ tầng Cloud hoàn toàn khỏe mạnh, loại trừ khả năng Cloud suy thoái.\n\n## 4. Bằng chứng (Evidence)\n- **Khởi phát đồng thời**: `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi baseline tại `t_rel = 1095`.\n- **Số liệu queue**: Tăng từ baseline mean `0.69` batch lên đỉnh `373.25` batch (`peak_mode: CRITICAL`).\n- **Số liệu flush latency**: Dao động từ mức nền `794.27 ms` lên các giá trị cao bất thường từ `1,567.24 ms` đến `4,347.45 ms`.\n- **Trạng thái Cloud ổn định**: `cloud_capacity` duy trì ở mức thấp (~0.04 - 0.08) và `cloud_fail_rate` = 0 trong suốt sự cố.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra chất lượng đường truyền WAN, băng thông, hiện tượng rớt gói tin (packet loss) giữa gateway biên fog và đám mây.\n2. Kiểm tra các thiết bị mạng trung gian, router/switch biên fog.\n3. Xem xét điều chỉnh cấu hình 4 núm phân bố của controller để tối ưu hóa việc xả hàng đợi khi gặp tình trạng WAN suy thoái nhẹ."
+ },
+ "base_case": "wan_degradation_v3",
+ "repeat": 1
+}

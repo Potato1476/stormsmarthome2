@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v14_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261739,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-675-236",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 26803,
+  "output_tokens": 1513,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.6,
+  "cost_usd": 0.0118
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0 batch lúc t=600s lên đỉnh 539.85 batch tại t=2190s (tốc độ tăng ~0.33 batch/s), sau đó xả nhanh về 0 tại t=2250s",
+   "flush_latency_ms dao động trong khoảng 1800ms - 3658ms (trung bình ~2700ms), không đạt mức timeout 10000ms của WAN đứt hẳn",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.05) và cloud_fail_rate = 0.0 xuyên suốt sự cố",
+   "Incident bắt đầu tại t=675s và tự động hồi phục, đóng sự cố hoàn toàn tại t=2445s"
+  ],
+  "impact": "Hàng đợi store-and-forward tại gateway biên tăng cao đến 539.85 batch do nghẽn đường truyền WAN, tuy nhiên không làm mất dữ liệu nhờ cơ chế lưu trữ đệm và đã tự xả thành công khi kết nối hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN (băng thông, độ suy hao tín hiệu) tại các gateway biên.",
+   "Kiểm tra cấu hình QoS và thiết bị định tuyến mạng giữa Fog và Cloud.",
+   "Theo dõi log định kỳ của các núm phân bố GZIP và flush batch để tối ưu hóa hiệu năng xả hàng đợi khi mạng suy thoái."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-675-236\n\n## Tóm tắt\nIncident **INC-675-236** xảy ra trong khoảng thời gian từ $t = 675\\text{s}$ đến $t = 2445\\text{s}$ (tổng thời gian kéo dài 1770 giây). Hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` tại $t = 675\\text{s}$, leo thang lên `CRITICAL` tại $t = 1410\\text{s}$, và tự động hạ thang dần về `NORMAL` vào lúc $t = 2445\\text{s}$. Nguyên nhân gốc rễ của sự cố là **WAN suy thoái (wan_degradation)**.\n\n## Dòng thời gian\n- **$t = 600\\text{s} - 660\\text{s}$**: Hệ thống ở trạng thái bình thường (`queue_depth = 0`, `flush_latency` nền ~813ms).\n- **$t = 675\\text{s}$**: Controller phát hiện bất thường (`queue_depth` = 10.48 batch, `flush_latency` = 2369ms), chuyển mode sang `DEGRADED`.\n- **$t = 1410\\text{s}$**: `queue_depth` vượt ngưỡng cảnh báo nặng lên 267.3 batch, controller chuyển mode lên `CRITICAL`.\n- **$t = 2190\\text{s}$**: `queue_depth` đạt đỉnh tối đa **539.85 batch**, `flush_latency` ở mức 3606ms.\n- **$t = 2220\\text{s} - 2250\\text{s}$**: Đường truyền WAN hồi phục, hàng đợi xả toàn bộ về **0 batch**, latency hạ về mức nền (~700ms - 748ms).\n- **$t = 2445\\text{s}$**: Đủ phiếu hạ thang, incident được đóng và hệ thống trở về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN suy thoái (wan_degradation)**: Đường truyền WAN giữa Fog và Cloud bị suy giảm hiệu năng (băng thông/độ trễ), khiến thời gian flush tăng cao dao động từ 1800ms đến 3658ms (trung bình ~2700ms). Tuy nhiên, độ trễ này chưa đạt ngưỡng timeout 10000ms của sự cố đứt hẳn WAN (`wan_outage`), và các chỉ số phía cloud (`cloud_capacity` ~0.05, `cloud_fail_rate` = 0.0) hoàn toàn bình thường chứng tỏ Cloud không bị quá tải hay suy thoái.\n\n## Bằng chứng\n- **queue_depth**: Tăng đều đặn từ 0 batch ($t=630\\text{s}$) lên đỉnh **539.85 batch** ($t=2190\\text{s}$) với tốc độ tăng tiệm cận ~0.33 batch/s, sau đó xả nhanh về 0 batch ($t=2250\\text{s}$).\n- **flush_latency_ms**: Dao động trong khoảng **1811ms đến 3658.74ms** (đỉnh điểm tại $t=900\\text{s}$ với 3658.74ms), cao hơn đáng kể so với mức nền EWMA (~804ms) nhưng chưa chạm ngưỡng timeout của WAN đứt hẳn.\n- **Cloud metrics**: `cloud_capacity` ổn định ở mức thấp ~0.05 và `cloud_fail_rate` giữ mức tuyệt đối **0.0** xuyên suốt sự cố.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, các tuyến cáp quang hoặc thiết bị router/switch biên tại khu vực gateway.\n2. Kiểm tra các quy tắc QoS hoặc cấu hình giới hạn băng thông (traffic shaping) có thể đang gây nghẽn đường truyền định kỳ.\n3. Xem xét điều chỉnh cấu hình núm phân bố flush (ví dụ: tăng tần suất flush hoặc tối ưu nén GZIP) để giảm thiểu tốc độ tích lũy hàng đợi khi mạng gặp hiện tượng suy thoái nhẹ."
+ },
+ "base_case": "wan_degradation_v14",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v0_r0",
+ "scenario": "benign_blip",
+ "seed": 20261725,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2235-342",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25016,
+  "output_tokens": 1182,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.0105
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth luôn ở mức 0.0 hoặc gần 0 (chỉ có duy nhất một điểm đo đạt 23.61 tại t=2220 nhưng ngay lập tức về 0.0, không có tích lũy hàng đợi bền vững)",
+   "flush_latency_ms dao động ổn định quanh nền bình thường từ 537.29 ms đến 980.17 ms (mean ~825.02 ms), hoàn toàn không có hiện tượng timeout WAN hay trôi tăng dần của cloud",
+   "cloud_capacity duy trì ổn định ở mức nền rất thấp từ 0.02 đến 0.08 (mean ~0.05)",
+   "CUSUM detector kích hoạt cảnh báo WARNING do drift tích lũy vượt 8.0σ tại t=2235 mặc dù giá trị thực tế của queue_depth là 0.0 (z = -0.33)",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t=2235 và tự động hồi phục về NORMAL tại t=2685"
+  ],
+  "impact": "Incident giả định (false positive) do thuật toán CUSUM nhạy cảm với sai số nhỏ tích lũy, hệ thống hoàn toàn bình thường, không gây mất dữ liệu hay ảnh hưởng đến hiệu năng thực tế.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy cảm và tham số drift của thuật toán CUSUM detector đối với tín hiệu queue_depth",
+   "Không cần can thiệp phần cứng hoặc thay đổi 4 núm phân bố vì đây là hiện tượng false positive lành tính"
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-2235-342\n\n## 1. Tóm tắt\nIncident `INC-2235-342` được ghi nhận từ thời điểm $t = 2235$ s đến $t = 2685$ s với peak mode là `DEGRADED`. Sau khi kiểm tra toàn bộ các chuỗi thời gian tín hiệu và nhật ký quyết định của controller, đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM detector kích hoạt nhầm dựa trên drift tích lũy. Hệ thống hoạt động hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t = 2220$ s**: Ghi nhận một điểm dao động nhỏ thoáng qua của `queue_depth` ở mức 23.61 trước khi lập tức trở về 0.0.\n- **$t = 2235$ s**: Detector CUSUM báo cáo drift tích lũy vượt 8.0σ (`queue_depth` = 0.0, $z = -0.33$). Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t = 2685$ s**: Controller hạ thang tự động và đưa hệ thống trở lại mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **Root cause**: `no_incident` (Không có sự cố thực sự). \n- Thuật toán CUSUM phát hiện drift tích lũy đạt ngưỡng 8.0σ dẫn đến việc kích hoạt cảnh báo WARNING và ép controller chuyển mode, trong khi các chỉ số vận hành thực tế không hề suy giảm.\n\n## 4. Bằng chứng\n- `queue_depth` duy trì hoàn toàn ở mức 0.0 (ngoại trừ một điểm nhiễu nhẹ 23.61 tại $t = 2220$ s), không có hiện tượng tăng tuyến tính của hàng đợi store-and-forward.\n- `flush_latency_ms` dao động ổn định quanh mức nền trung bình ~825.02 ms (min: 537.29 ms, max: 980.17 ms), không vượt rào cảnh báo WAN/Cloud.\n- `cloud_capacity` duy trì ở mức rất thấp từ 0.02 đến 0.08 (mean ~0.05), hoàn toàn an toàn so với ngưỡng 0.60/0.85.\n\n## 5. Khuyến nghị\n- Giữ nguyên trạng thái vận hành, không cần thực hiện hành động can thiệp núm phân bố hay khởi động lại dịch vụ.\n- Tinh chỉnh tham số độ nhạy của CUSUM detector trên tín hiệu `queue_depth` để hạn chế các cảnh báo giả do nhiễu thống kê nhỏ."
+ },
+ "base_case": "benign_blip_v0",
+ "repeat": 0
+}

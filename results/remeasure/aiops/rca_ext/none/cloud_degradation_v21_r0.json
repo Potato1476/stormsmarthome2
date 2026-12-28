@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v21_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261746,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1230-330",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 23615,
+  "output_tokens": 1540,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi dần từ nền ~873 ms (tại t=1005s) lên mức đỉnh ~20956.1 ms (tại t_rel = 6075s), vượt ngưỡng cảnh báo (>= 5000ms) và nghiêm trọng (>= 15000ms).",
+   "queue_depth duy trì ở mức 0.0 tuyệt đối trong toàn bộ phiên đo từ t=1005s đến t=6075s.",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.05 và cloud_fail_rate = 0.0 xuyên suốt sự cố.",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED lúc t=1230s do CUSUM phát hiện drift flush_latency_ms vượt 8.0σ, và leo thang lên CRITICAL lúc t=4155s khi flush_latency_ms đạt 13977.1ms."
+  ],
+  "impact": "Độ trễ truyền dữ liệu (flush latency) tăng cao nghiêm trọng (đỉnh 20956.1 ms), kích hoạt các mức cảnh báo DEGRADED rồi CRITICAL, tuy nhiên không gây mất mát dữ liệu do hàng đợi duy trì an toàn (queue_depth = 0.0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối WAN, băng thông, định tuyến và hiện tượng nghẽn mạng giữa Fog gateway và Cloud.",
+   "Kiểm tra tài nguyên mạng và cấu hình QoS/tc/netem trên đường truyền WAN.",
+   "Kiểm tra hiệu năng tài nguyên phía Cloud (CPU/Memory/Network interface của EC2 instance hoặc các dịch vụ tiếp nhận flush).",
+   "Theo dõi sát các núm phân bố của controller (như tăng mức nén GZIP lên 9 hoặc điều chỉnh chu kỳ flush) nếu độ trễ WAN vẫn tiếp tục duy trì cao."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-1230-330)\n\n## 1. Tóm tắt\nSự cố **INC-1230-330** bắt đầu lúc $t = 1230\\text{ s}$ và kéo dài cho đến khi phiên đo kết thúc tại $t = 6075\\text{ s}$ (được đóng cưỡng bức để phân tích). Đỉnh điểm của sự cố đạt mức **CRITICAL** với độ trễ flush (`flush_latency_ms`) lên tới **20,956.1 ms**. Hệ thống vòng điều khiển MAPE-K đã thực hiện leo thang trạng thái chính xác từ `NORMAL` lên `DEGRADED` rồi `CRITICAL`.\n\n## 2. Dòng thời gian\n- **$t = 1230\\text{ s}$**: Controller ghi nhận tín hiệu `flush_latency_ms` có hiện tượng drift tích lũy vượt $8.0\\sigma$ ($z = 2.04$, giá trị $1,058.8\\text{ ms}$). Mode chuyển từ `NORMAL` $\\rightarrow$ `DEGRADED`.\n- **$t = 4155\\text{ s}$**: `flush_latency_ms` đạt $13,977.1\\text{ ms}$, vượt ngưỡng cảnh báo $\\ge 5000\\text{ ms}$. Controller leo thang từ `DEGRADED` $\\rightarrow$ `CRITICAL`.\n- **$t = 6075\\text{ s}$**: Phiên đo kết thúc, `flush_latency_ms` chạm đỉnh $20,956.1\\text{ ms}$.\n\n## 3. Nguyên nhân gốc\nDựa trên phân tích các tín hiệu:\n- `flush_latency_ms` tăng trôi liên tục từ dưới $1000\\text{ ms}$ lên trên $20,000\\text{ ms}$.\n- `queue_depth` duy trì ổn định tuyệt đối ở mức **$0.0$** trong toàn bộ sự cố.\n- `cloud_capacity` ổn định ở mức thấp ($\\sim 0.05$) và `cloud_fail_rate` bằng $0.0$.\n\nTheo quy tắc phân biệt trong kiến trúc Fog-Cloud: **Queue bằng 0 trong khi flush latency tăng trôi dần lên mức cao** cho thấy đây là hiện tượng **Cloud degradation** (Cloud suy thoái, WAN vẫn sống, gateway vẫn gửi được dữ liệu liên tục nhưng phía cloud xử lý/tiếp nhận chậm dần theo thời gian).\n\n## 4. Bằng chứng cụ thể\n- **Flush Latency**: Tăng từ $873.0\\text{ ms}$ ($t=1005\\text{ s}$) $\\rightarrow$ $1,058.8\\text{ ms}$ ($t=1230\\text{ s}$) $\\rightarrow$ $13,977.1\\text{ ms}$ ($t=4155\\text{ s}$) $\\rightarrow$ đỉnh $20,956.1\\text{ ms}$ ($t=6075\\text{ s}$).\n- **Queue Depth**: Giữ nguyên ở $0.0$ xuyên suốt thời gian đo (không có hiện tượng rớt mạng hay tích tụ batch).\n- **Cloud Metrics**: `cloud_capacity` dao động quanh mức $0.03 - 0.07$ (trung bình $\\sim 0.05$), `cloud_fail_rate` $= 0.0$.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tải tài nguyên (CPU, I/O, Network) của các dịch vụ nhận dữ liệu phía Cloud (Cloud EC2/Bolt merge).\n2. Kiểm tra khả năng mở rộng hoặc tắc nghẽn ở tầng tiếp nhận request trên Cloud.\n3. Cân nhắc điều chỉnh tạm thời các núm phân bố (ví dụ: tăng mức nén GZIP từ 6 lên 9) để giảm kích thước payload gửi lên cloud nếu cloud đang bị quá tải xử lý."
+ },
+ "base_case": "cloud_degradation_v21",
+ "repeat": 0
+}

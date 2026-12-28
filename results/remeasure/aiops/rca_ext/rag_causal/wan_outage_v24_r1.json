@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v24_r1",
+ "scenario": "wan_outage",
+ "seed": 20261749,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-825-202",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19876,
+  "output_tokens": 1493,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.846,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở t_rel=795 lên đỉnh 1635.87 batch (t_rel=3000), tốc độ tăng xấp xỉ 0.75-0.8 batch/s trong suốt thời gian outage",
+   "flush_latency_ms nhảy vọt lên mức publish timeout xấp xỉ ~9000-10000 ms (đỉnh 10194.48 ms, nền 811.57 ms) ngay tại t_rel=810 và duy trì trong suốt sự cố",
+   "queue_depth giảm nhanh chóng về 0 sau t_rel=3000, xác nhận quá trình xả hàng đợi store-and-forward thành công sau khi WAN hồi phục"
+  ],
+  "impact": "Sự cố đứt hoàn toàn kết nối WAN (wan_outage) kéo dài từ t_rel=810 đến khoảng t_rel=3135 (tổng thời gian ~2325 giây), khiến hàng đợi store-and-forward tích lũy tối đa 1635.87 batch dữ liệu biên nhưng không làm mất dữ liệu (0% mất mát nhờ cơ chế store-and-forward)",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến biên (router/gateway) và trạng thái kết nối mạng giữa fog gateway và cloud",
+   "Kiểm tra cấu hình netem / tc hoặc tường lửa (firewall) có thể đã vô tình cắt đứt traffic MQTT lên cloud",
+   "Theo dõi giám sát metric queue_depth và flush_latency_ms sau khi khôi phục để đảm bảo tốc độ xả hàng đợi ổn định (~10.5 batch/s)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-825-202\n\n## 1. Tóm tắt\nIncident **INC-825-202** xảy ra khi hệ thống ghi nhận hiện tượng đứt hoàn toàn kết nối WAN giữa fog gateway và cloud. Sự cố bắt đầu vào thời điểm tương đối $t_{rel} = 810\\text{ s}$ và kết thúc hồi phục hoàn toàn vào khoảng $t_{rel} = 3135\\text{ s}$ (controller chính thức đóng incident ở $t_{rel} = 3375\\text{ s}$). Nhờ cơ chế store-and-forward của kiến trúc Fog-Cloud, toàn bộ dữ liệu biên được lưu vào hàng đợi đĩa và xả thành công về cloud sau khi WAN hồi phục, đảm bảo **0% mất dữ liệu**.\n\n## 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 795\\text{ s}$**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` = 727.81 ms.\n- **$t_{rel} = 810\\text{ s}$**: Khởi phát sự cố đồng thời trên cả hai tín hiệu (`queue_depth` và `flush_latency_ms` vượt ngưỡng bất thường).\n- **$t_{rel} = 825\\text{ s}$**: Controller phát hiện và chuyển trạng thái hệ thống lên mức **CRITICAL** (`queue_depth` = 22.11 batch, `flush_latency_ms` = 9513.19 ms).\n- **$t_{rel} = 840\\text{ s} \\to 3000\\text{ s}$**: `queue_depth` tăng tuyến tính đều đặn từ 33.16 batch lên đỉnh **1635.87 batch** (với tốc độ tăng ~0.75–0.8 batch/s), trong khi `flush_latency_ms` duy trì ở mức timeout ~9000–10194 ms.\n- **$t_{rel} = 3045\\text{ s} \\to 3135\\text{ s}$**: WAN hồi phục, hàng đợi `queue_depth` giảm nhanh chóng (1320.87 $\\to$ 848.37 $\\to$ 375.87 $\\to$ 0.0 batch), thể hiện quá trình xả batch thành công.\n- **$t_{rel} = 3375\\text{ s}$**: Controller xác nhận hệ thống ổn định và đóng incident về trạng thái **NORMAL**.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt hoàn toàn kết nối WAN): Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính ổn định (~0.8 batch/s đúng với mô hình đứt WAN) kết hợp với `flush_latency_ms` chạm ngưỡng timeout cố định (~10 giây) và `cloud_fail_rate` / `cloud_capacity` không có bất thường.\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng tuyến tính từ 0.0 batch ($t_{rel}=795$) lên đỉnh **1635.87 batch** tại $t_{rel}=3000$.\n- `flush_latency_ms` nhảy vọt từ nền ~811.57 ms lên mức publish timeout **10194.48 ms** ngay khi sự cố khởi phát và duy trì suốt thời gian gián đoạn.\n- Quá trình xả hàng đợi diễn ra nhanh chóng sau $t_{rel}=3000$ và đưa `queue_depth` về 0.0 batch tại $t_{rel}=3180$.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra đường truyền WAN, thiết bị định tuyến biên (router/gateway) tại các trạm fog.\n2. Kiểm tra các quy tắc tường lửa (firewall), cấu hình `tc`/`netem` có thể gây gián đoạn gói tin MQTT lên cloud.\n3. Giám sát biểu đồ `queue_depth` và tốc độ xả batch sau sự cố để đảm bảo không còn nghẽn tắc ngầm."
+ },
+ "base_case": "wan_outage_v24",
+ "repeat": 1
+}

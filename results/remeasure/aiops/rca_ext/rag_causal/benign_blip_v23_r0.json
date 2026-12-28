@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v23_r0",
+ "scenario": "benign_blip",
+ "seed": 20261748,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-3075-461",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26106,
+  "output_tokens": 1478,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-3075-461 xảy ra từ t_rel=3075 đến t_rel=3585 với peak_mode là DEGRADED.",
+   "queue_depth có các điểm spike ngắt quãng đạt 22.77 (tại t_rel = 3060, 3165, 3285), trong khi các thời điểm khác hoàn toàn bằng 0.0, và mean baseline là 0.45.",
+   "flush_latency_ms dao động bình thường quanh nền mean = 770.58 ms (dao động từ 606.92 ms đến 960.71 ms), không có hiện tượng timeout hay trôi tăng dần.",
+   "cloud_capacity duy trì ổn định quanh mức 0.02 - 0.07 (mean baseline = 0.048) và cloud_fail_rate luôn bằng 0.0.",
+   "Controller ghi nhận chuyển từ NORMAL sang DEGRADED tại t_rel = 3075 do CUSUM phát hiện drift tích lũy vượt 8.0σ trên queue_depth (dù giá trị tức thời tại thời điểm mở là 0.0, các spike 22.77 xuất hiện định kỳ)."
+  ],
+  "impact": "Hệ thống ghi nhận trạng thái DEGRADED ngắn hạn do CUSUM phát hiện drift tích lũy của queue_depth (spike định kỳ 22.77), tuy nhiên không có sự cố WAN hay Cloud thực tế (flush latency, capacity và fail rate hoàn toàn bình thường). Không có gián đoạn dịch vụ thực sự.",
+  "recommended_actions": [
+   "Kiểm tra cấu hình ngưỡng CUSUM và độ nhạy drift của vòng điều khiển MAPE-K đối với queue_depth để tránh chuyển trạng thái nhầm lẫn (false positive) do các biến động nhỏ định kỳ.",
+   "Theo dõi các tiến trình flush batch tại fog gateways để xác định nguyên nhân gây ra các spike queue_depth nhỏ (22.77)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-3075-461\n\n## 1. Tóm tắt\nIncident **INC-3075-461** được ghi nhận mở từ `t_rel = 3075` đến `t_rel = 3585` với đỉnh mode là **DEGRADED**. Tuy nhiên, qua phân tích chi tiết dữ liệu thời gian thực và baseline, đây là một trường hợp **không có sự cố hạ tầng thực sự (no_incident / false positive)** do CUSUM kích hoạt nhầm trạng thái dựa trên drift tích lũy của `queue_depth`.\n\n## 2. Dòng thời gian\n- **t_rel = 3000 - 3045**: Các tín hiệu hoạt động hoàn toàn bình thường (`queue_depth = 0.0`, `flush_latency_ms ~ 777-876 ms`).\n- **t_rel = 3060**: Xuất hiện spike `queue_depth = 22.77`.\n- **t_rel = 3075**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo drift tích lũy vượt `8.0σ` trên `queue_depth`.\n- **t_rel = 3165, 3285**: Tiếp tục xuất hiện các spike `queue_depth = 22.77` đơn lẻ, trong khi các thời điểm còn lại queue về `0.0`.\n- **t_rel = 3585**: Incident bị đóng cưỡng bức khi kết thúc phiên đo.\n\n## 3. Nguyên nhân gốc\n**no_incident** (Cảnh báo giả / False Positive do CUSUM). Vòng điều khiển MAPE-K phát hiện drift tích lũy của `queue_depth` vượt ngưỡng CUSUM và chuyển mode thành công sang `DEGRADED`. Tuy nhiên, các tín hiệu mạng và cloud hoàn toàn ổn định, không có hiện tượng nghẽn WAN hay suy thoái cloud.\n\n## 4. Bằng chứng\n- **Queue Depth**: Có các spike nhỏ đạt **22.77** tại các mốc `3060`, `3165`, và `3285`, trong khi baseline mean là **0.45**. Các thời điểm khác queue_depth hoàn toàn bằng **0.0**.\n- **Flush Latency**: Duy trì ổn định quanh nền (mean = **770.58 ms**, dao động trong khoảng `606.92 ms` đến `960.71 ms`), không có hiện tượng tăng vọt hay timeout (rào WARN >= 5000 ms).\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động bình thường từ **0.02** đến **0.07** (baseline mean = **0.048**, rào WARN = 0.60), và `cloud_fail_rate` giữ nguyên ở mức tuyệt đối **0.0**.\n- **Quyết định Controller**: Nhật ký quyết định ghi nhận chuyển trạng thái tại `t_rel = 3075` với bằng chứng CUSUM `drift tích luỹ vượt 8.0σ` trên `queue_depth`.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh ngưỡng CUSUM và độ nhạy drift đối với `queue_depth` để giảm thiểu các cảnh báo giả (false positive) khi xuất hiện các biến động nhỏ định kỳ.\n2. Kiểm tra log của các gateway biên tại thời điểm xuất hiện spike queue (`3060`, `3165`, `3285`) để tối ưu hóa tần suất flush batch."
+ },
+ "base_case": "benign_blip_v23",
+ "repeat": 0
+}

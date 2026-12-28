@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v24_r2",
+ "scenario": "benign_blip",
+ "seed": 20261749,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-930-462",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 20171,
+  "output_tokens": 1279,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth ghi nhận đúng MỘT điểm tăng nhẹ lên 17.93 batch tại t_rel = 915 giây (sau đó lập tức về 0.0 batch từ t_rel = 930 giây trở đi), hoàn toàn không duy trì trạng thái tắc nghẽn hay sự cố WAN/Cloud thực sự.",
+   "flush_latency_ms trong suốt thời gian diễn ra incident dao động ổn định trong khoảng [628.62, 1000.58] ms (bám sát baseline mean ~790.33 ms), không có dấu hiệu tăng cao hay timeout.",
+   "cloud_capacity dao động rất thấp trong khoảng [0.03, 0.07] (bám sát baseline mean ~0.05), và cloud_fail_rate luôn giữ nguyên ở mức 0.0 tuyệt đối.",
+   "Cơ chế CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ tại t_rel = 930 giây, chuyển controller lên DEGRADED trong 450 giây (từ t_rel = 930 đến t_rel = 1380) rồi tự động hồi phục về NORMAL khi không còn phát hiện bất thường."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống. Đây chỉ là một biến động thống kê nhỏ (blip lành) làm kích hoạt nhầm bộ phát hiện CUSUM.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm của CUSUM hoặc độ trễ lấy mẫu tín hiệu queue_depth để tránh các cảnh báo giả tương tự trong tương lai.",
+   "Không cần can thiệp vận hành phần cứng hay khởi động lại dịch vụ WAN/Cloud vì các chỉ số đều nằm trong giới hạn bình thường."
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident: INC-930-462\n\n#### Tóm tắt\nIncident `INC-930-462` ghi nhận việc vòng điều khiển chuyển từ `NORMAL` sang `DEGRADED` tại thời điểm $t_{rel} = 930$ giây và tự phục hồi về `NORMAL` tại $t_{rel} = 1380$ giây. Sau khi kiểm tra toàn bộ chuỗi thời gian, đây là một **incident giả (no_incident)** do biến động thống kê ngắn hạn kích hoạt nhầm bộ phát hiện CUSUM.\n\n#### Dòng thời gian\n- **$t_{rel} = 915\\text{ s}$**: `queue_depth` xuất hiện một điểm tăng nhẹ lên **17.93 batch**.\n- **$t_{rel} = 930\\text{ s}$**: Bộ phát hiện CUSUM ghi nhận drift tích luỹ vượt $8.0\\sigma$, controller chuyển trạng thái từ `NORMAL` sang `DEGRADED`. Ngay tại thời điểm này, `queue_depth` đã trở về **0.0 batch**.\n- **$t_{rel} từ 930\\text{ đến }1380\\text{ s}$**: Hệ thống duy trì trạng thái `DEGRADED` mặc dù tất cả các tín hiệu vận hành đều hoàn toàn bình thường.\n- **$t_{rel} = 1380\\text{ s}$**: Controller hạ thang và trở về trạng thái `NORMAL`.\n\n#### Nguyên nhân gốc\n- **no_incident**: Không có sự cố thực tế về WAN, Cloud hay thiết bị biên. Biến động cực kỳ ngắn (một điểm dữ liệu `queue_depth` đạt 17.93 batch tại $t_{rel} = 915\\text{ s}$) đã kích hoạt độ nhạy tích lũy của CUSUM, tạo ra cảnh báo giả.\n\n#### Bằng chứng\n1. `queue_depth` chỉ ghi nhận đúng 1 giá trị **17.93 batch** tại $t_{rel} = 915\\text{ s}$, và duy trì bằng **0.0 batch** trong toàn bộ thời gian còn lại (trước, trong và sau incident).\n2. `flush_latency_ms` dao động ổn định trong khoảng **[628.62, 1000.58] ms**, bám rất sát baseline trung bình ($\\approx 790.33\\text{ ms}$).\n3. `cloud_capacity` duy trì ở mức rất thấp **[0.03, 0.07]** (baseline trung bình $\\approx 0.05$) và `cloud_fail_rate` luôn bằng **0.0**.\n\n#### Khuyến nghị\n1. Xem xét điều chỉnh hoặc tăng độ trễ ngưỡng tích lũy của CUSUM đối với tín hiệu `queue_depth` để giảm thiểu các cảnh báo giả do biến động nhiễu ngắn hạn.\n2. Không cần thực hiện thêm hành động khắc phục nào trên hạ tầng WAN hoặc Cloud."
+ },
+ "base_case": "benign_blip_v24",
+ "repeat": 2
+}

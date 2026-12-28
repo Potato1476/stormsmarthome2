@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v9_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261734,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1395-304",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13862,
+  "output_tokens": 1426,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.2,
+  "cost_usd": 0.0077
+ },
+ "n_messages": 4,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~812 ms (baseline mean = 812.47 ms, sd = 80.51 ms) bắt đầu từ giây t=1485 và tăng dần đều lên đến đỉnh 20,986.58 ms tại giây t=6030.",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 xuyên suốt toàn bộ thời gian diễn ra sự cố (từ t=1005 đến t=6405).",
+   "cloud_capacity (mean ~0.044) và cloud_fail_rate (mean = 0.0) hoàn toàn không có bất kỳ sự bất thường hay lệch khỏi nền nào."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh gần 21 giây), làm chậm trễ quá trình truyền tải dữ liệu thời gian thực nhưng không gây mất mát dữ liệu do WAN vẫn hoạt động (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên của hệ thống Cloud (EC2 instances, dịch vụ merge/bolt, CPU/Memory load) vì cloud_capacity và flush_latency trôi tăng dần.",
+   "Theo dõi đường truyền WAN và cấu hình mạng (tc/netem) để loại trừ khả năng suy thoái băng thông trung gian.",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc chiến lược batching nếu cloud tiếp tục chịu tải cao."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1395-304\n\n## 1. Tóm tắt\nIncident **INC-1395-304** được hệ thống phát hiện vào thời điểm $t = 1395\\text{ s}$ (đạt đỉnh mode **CRITICAL** với giá trị `flush_latency_ms` cao nhất là **20,986.58 ms**) và bị đóng cưỡng bức tại $t = 6465\\text{ s}$. Phân tích dữ liệu chuỗi thời gian cho thấy đây là một trường hợp **cloud degradation** (suy thoái cloud) điển hình: độ trễ flush tăng trôi dần theo thời gian trong khi hàng đợi store-and-forward (`queue_depth`) hoàn toàn không tăng ($0.0$).\n\n## 2. Dòng thời gian sự cố\n- **$t = 1395\\text{ s}$**: Incident chính thức mở (phát hiện qua CUSUM drift tích lũy vượt ngưỡng trên tín hiệu `flush_latency_ms`).\n- **$t = 1485\\text{ s}$**: Tín hiệu `flush_latency_ms` chính thức bắt đầu lệch khỏi nền ($\\text{mean} = 812.47\\text{ ms}, \\text{sd} = 80.51\\text{ ms}$), tăng từ $\\sim 1,100\\text{ ms}$ lên dần.\n- **$t = 2805\\text{ s}$**: Độ trễ vượt mốc cảnh báo WARN ($\\ge 5,000\\text{ ms}$ ở mức $5,393.42\\text{ ms}$).\n- **$t = 3705\\text{ s}$**: Độ trễ vượt mốc CRIT ($\\ge 15,000\\text{ ms}$ ở mức $15,146.64\\text{ ms}$).\n- **$t = 6030\\text{ s}$**: Đạt đỉnh `flush_latency_ms` ở mức **$20,986.58\\text{ ms}$**.\n- **$t = 6465\\text{ s}$**: Phiên đo kết thúc, incident bị đóng cưỡng bức.\n\n## 3. Nguyên nhân gốc\n- **Nguyên nhân gốc**: **cloud degradation** (Suy thoái Cloud).\n- **Lập luận**: \n  1. `flush_latency_ms` trôi tăng dần liên tục từ mức nền $\\sim 812\\text{ ms}$ lên tới $\\sim 21\\text{ giây}$.\n  2. `queue_depth` duy trì ở mức tuyệt đối **0.0** trong suốt toàn bộ sự cố, chứng tỏ đường truyền WAN vẫn hoàn toàn sống và đẩy được dữ liệu lên mà không bị đứt kết nối (nếu đứt WAN, queue đã tăng tuyến tính ~0.8 batch/s).\n  3. Không có lỗi tăng ở `cloud_fail_rate`, xác nhận rằng cloud vẫn nhận và xử lý request nhưng bị quá tải/chậm trễ trong việc xử lý (merge/bolt), làm thời gian phản hồi kéo dài.\n\n## 4. Bằng chứng định lượng\n- `flush_latency_ms`: Nền trung bình là $812.47\\text{ ms}$ ($\\text{sd} = 80.51\\text{ ms}$), bắt đầu lệch ngưỡng từ $t=1485\\text{ s}$ và đạt đỉnh tối đa **$20,986.58\\text{ ms}$** tại $t=6030\\text{ s}$.\n- `queue_depth`: Giữ nguyên ở mức **$0.0$** qua tất cả các mốc thời gian ($1005\\text{ s}$ đến $6405\\text{ s}$).\n- `cloud_fail_rate`: Duy trì ổn định ở mức **$0.0$**.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tài nguyên phần cứng hạ tầng Cloud (EC2, cụm xử lý stream/bolt, CPU/Memory bottleneck).\n2. Theo dõi các metrics tài nguyên chi tiết phía cloud để tối ưu hóa thời gian xử lý merge dữ liệu.\n3. Cân nhắc tinh chỉnh thông số nén hoặc phân bổ nếu hiện tượng suy thoái cloud tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v9",
+ "repeat": 0
+}

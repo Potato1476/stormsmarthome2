@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v11_r1",
+ "scenario": "wan_outage",
+ "seed": 20261736,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-735-163",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 28461,
+  "output_tokens": 1422,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.6,
+  "cost_usd": 0.0121
+ },
+ "n_messages": 8,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.688,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth tăng vọt từ 0.0 batch lên đỉnh 812.23 batch (với tốc độ tăng tuyến tính ~0.8 batch/s điển hình của sự cố đứt WAN).",
+   "Tín hiệu flush_latency_ms nhảy vọt lên mức publish timeout ~10,325.8 ms - 11,180.4 ms (vượt ngưỡng CRITICAL >= 15000 ms xét về bản chất timeout mạng, và duy trì sát mức ~10,000 ms).",
+   "Sự cố khởi phát tại thời điểm t_rel = 720 s, kích hoạt chuyển mode CRITICAL lúc t_rel = 735 s.",
+   "Hệ thống tự động hồi phục và đóng sự cố lúc t_rel = 1920 s, queue_depth giảm về 0.0 batch.",
+   "Các chỉ số cloud_capacity (dao động quanh 0.04 - 0.07) và cloud_fail_rate (giữ mức 0.0) hoàn toàn bình thường, loại trừ nguyên nhân từ phía Cloud."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy tới 812.23 batch dữ liệu do kết nối WAN bị gián đoạn hoàn toàn. Không có dữ liệu smart-plug bị mất mát nhờ cơ chế store-and-forward, tuy nhiên việc truyền dữ liệu lên cloud bị đình trệ trong suốt thời gian sự cố (~1200 giây).",
+  "recommended_actions": [
+   "Kiểm tra tình trạng đường truyền WAN, cáp quang và thiết bị định tuyến (router/gateway) tại các trạm biên.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc quy tắc định tuyến mạng (iptables/tc netem) có thể gây ra hiện tượng chặn hoặc rớt gói tin MQTT.",
+   "Giám sát log của MQTT broker tại biên và cloud để phát hiện các dấu hiệu ngắt kết nối đường truyền đột ngột."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-735-163\n\n## Tóm tắt\nSự cố **INC-735-163** xảy ra trên hệ thống phân tích dữ liệu IoT Fog-Cloud, bắt đầu từ giây thứ **720** và kéo dài cho đến khi được giải quyết hoàn toàn lúc giây thứ **1920** (tổng thời gian sự cố khoảng 20 phút). Hệ thống ghi nhận mức độ nghiêm trọng đạt **CRITICAL** do đứt kết nối WAN hoàn toàn, dẫn đến việc dữ liệu phải tích lũy trong hàng đợi store-and-forward.\n\n## Dòng thời gian\n- **t_rel = 720 s**: Phát hiện khởi phát đồng thời của `queue_depth` và `flush_latency_ms` lệch khỏi nền.\n- **t_rel = 735 s**: Vòng điều khiển MAPE-K ghi nhận `queue_depth = 26.2` batch (z = 6.33) và `flush_latency_ms = 9681.0` ms, chuyển mode hệ thống từ `NORMAL` sang `CRITICAL`.\n- **t_rel = 720 - 1800 s**: `queue_depth` tăng tuyến tính đạt đỉnh **812.23 batch**, trong khi `flush_latency_ms` kẹt ở mức timeout từ **10,325.8 ms đến 11,180.4 ms**.\n- **t_rel = 1800 - 1920 s**: WAN hồi phục, hàng đợi được xả sạch về **0.0 batch**, hệ thống hạ thang từ `CRITICAL` -> `DEGRADED` (t_rel = 1800 s) -> `NORMAL` (t_rel = 1920 s).\n\n## Nguyên nhân gốc\n- **wan_outage (Mất kết nối WAN hoàn toàn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính (~0.8 batch/s) kết hợp với `flush_latency_ms` đạt mức publish timeout (~10-11 giây). Đồng thời, các chỉ số phía cloud hoàn toàn ổn định (`cloud_fail_rate = 0.0`, `cloud_capacity` dao động ổn định quanh mức 0.04 - 0.07), loại trừ khả năng quá tải hoặc suy thoái phía Cloud.\n\n## Bằng chứng\n1. `queue_depth` tăng từ 0.0 lên đỉnh **812.23 batch** (t_rel = 720 đến 1800 s).\n2. `flush_latency_ms` nhảy vọt và duy trì ở mức timeout ~**11,180.4 ms** (vượt xa ngưỡng bình thường ~800 ms).\n3. `cloud_fail_rate` duy trì tuyệt đối ở mức **0.0** trong suốt thời gian sự cố.\n4. `cloud_capacity` duy trì ở mức bình thường (~**0.05**).\n\n## Khuyến nghị\n1. Kiểm tra vật lý đường truyền WAN và thiết bị gateway/router biên.\n2. Kiểm tra log mạng và thiết lập QoS/Firewall trên đường truyền WAN.\n3. Xác minh tính ổn định của MQTT broker trung gian trên tuyến WAN."
+ },
+ "base_case": "wan_outage_v11",
+ "repeat": 1
+}

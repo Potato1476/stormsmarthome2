@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v19_r1",
+ "scenario": "benign_blip",
+ "seed": 20261744,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1110-444",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 16660,
+  "output_tokens": 1264,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.3,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1110-444 kéo dài từ t_rel=1110 đến t_rel=1710 (600 giây).",
+   "Đỉnh queue_depth ghi nhận là 17.39 (và xuất hiện các điểm spike thoáng qua đúng 17.4 tại t=1095, 1260, 1410), trong khi nền queue_depth bình thường là ~0 (mean = 5.88e-07).",
+   "flush_latency_ms dao động ổn định quanh mức bình thường (mean ~812.35 ms, dao động trong khoảng 630 - 960 ms), không có hiện tượng timeout hay tăng cao.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định ở mức nền.",
+   "CUSUM phát hiện drift tích lũy vượt 8.0σ ở tín hiệu queue_depth kích hoạt chuyển mode sang DEGRADED tại t=1110 và tự hồi phục về NORMAL tại t=1710."
+  ],
+  "impact": "Hệ thống chuyển sang mode DEGRADED trong 600 giây do CUSUM phát hiện drift tích lũy trên queue_depth (đỉnh 17.39), nhưng không có sự cố hạ tầng thực tế nào xảy ra (WAN và Cloud hoạt động hoàn toàn bình thường).",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy cảm của thuật toán CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả do các biến động nhỏ thoáng qua.",
+   "Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ số flush_latency_ms và cloud capacity hoàn toàn khỏe mạnh."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1110-444\n\n## 1. Tóm tắt\nIncident **INC-1110-444** được ghi nhận bắt đầu từ thời điểm `t_rel = 1110` và kết thúc vào `t_rel = 1710` (tổng thời gian kéo dài 600 giây). Hệ thống tự động chuyển từ trạng thái `NORMAL` sang `DEGRADED` do thuật toán CUSUM kích hoạt cảnh báo trên tín hiệu `queue_depth`. Tuy nhiên, việc kiểm tra chi tiết các chuỗi thời gian cho thấy đây là một trường hợp **không có sự cố thực tế (no_incident)** do các biến động nhỏ thoáng qua kích hoạt nhầm bộ phát hiện CUSUM.\n\n## 2. Dòng thời gian\n- **t_rel = 1095 - 1410**: Xuất hiện các điểm spike nhỏ thoáng qua trên `queue_depth` đạt giá trị chính xác **17.39** (trong khi các thời điểm khác hoàn전히 bằng 0).\n- **t_rel = 1110**: Controller ghi nhận phiếu `DEGRADED` với bằng chứng CUSUM báo cáo drift tích lũy vượt `8.0σ` trên `queue_depth`, chính thức mở incident.\n- **t_rel = 1710**: Incident được đóng tự động, hệ thống chuyển về trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **Root Cause**: `no_incident` (Cảnh báo giả / Biến động nhỏ thoáng qua).\n- **Giải thích**: Các chỉ số hạ tầng cốt lõi như `flush_latency_ms` (dao động ổn định quanh nền ~812.35 ms, không hề có hiện tượng tăng vọt hay timeout lên 10.000 ms), `cloud_capacity` và `cloud_fail_rate` đều hoàn toàn bình thường. Sự gia tăng nhỏ của `queue_depth` lên mức 17.39 chỉ là một nhiễu nhỏ hoặc biến động định hình trong ngắn hạn, không phản ánh tình trạng đứt WAN hay nghẽn hệ thống.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Đạt đỉnh `17.396` (so với giá trị nền bình thường là `0.0`, mean EWMA = `5.88e-07`).\n- **Flush Latency**: Duy trì ổn định trong khoảng `632.05 ms` đến `959.0 ms` (bám sát nền mean = `812.35 ms`, variance = `5050.1`).\n- **Controller Decision**: Ghi nhận lúc `t_rel = 1110` chuyển từ `NORMAL` sang `DEGRADED` với chi tiết detector CUSUM: *\"drift tích luỹ vượt 8.0σ\"*.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh thuật toán**: Xem xét điều chỉnh độ nhạy của bộ phát hiện CUSUM trên tín hiệu `queue_depth` để tránh kích hoạt các trạng thái `DEGRADED` không cần thiết khi biên độ biến động quá nhỏ.\n2. **Vận hành**: Không yêu cầu hành động can thiệp phần cứng WAN, thiết bị biên hay hạ tầng Cloud EC2 do mọi chỉ số hiệu năng thực tế đều hoàn hảo."
+ },
+ "base_case": "benign_blip_v19",
+ "repeat": 1
+}

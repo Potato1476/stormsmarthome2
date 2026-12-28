@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v1_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261726,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1350-280",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 32945,
+  "output_tokens": 1548,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.0138
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~808.14 ms lúc t_rel=1200 lên đỉnh 20993.49 ms lúc t_rel=5340 (vượt xa ngưỡng CRIT 15000 ms).",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 từ t_rel=1200 đến t_rel=5520.",
+   "cloud_capacity dao động ổn định trong khoảng bình thường [0.02, 0.08] (nền ~0.05).",
+   "cloud_fail_rate duy trì bằng 0.0 xuyên suốt toàn bộ thời gian đo.",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t_rel=1350 (CUSUM drift vượt 8.0σ) và leo thang lên CRITICAL tại t_rel=4410 (flush_latency_ms đạt 13494.41 ms >= 5000 ms)."
+  ],
+  "impact": "Độ trễ flush lên cloud tăng dần liên tục làm suy thoái hiệu năng hệ thống, kích hoạt chế độ CRITICAL của vòng điều khiển MAPE-K, tuy nhiên hệ thống vẫn truyền dữ liệu thành công mà không phải xếp hàng (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra tải và hiệu năng xử lý của Cloud EC2 / dịch vụ nhận dữ liệu phía cloud.",
+   "Kiểm tra các núm phân bố GZIP và flush (thử tăng nén GZIP từ 6 lên 9 hoặc điều chỉnh chu kỳ flush).",
+   "Theo dõi xu hướng trôi của flush_latency_ms và các tài nguyên CPU/Memory trên cloud bolt merge."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1350-280\n\n## 1. Tóm tắt\nIncident **INC-1350-280** được kích hoạt lúc `t_rel = 1350` do tín hiệu `flush_latency_ms` có hiện tượng drift tích lũy vượt ngưỡng CUSUM (z = 1.38, giá trị 967.91 ms). Incident kéo dài và đạt đỉnh mode **CRITICAL** trước khi bị đóng cưỡng bức lúc `t_rel = 5520`.\n\n## 2. Dòng thời gian\n- **`t_rel = 1200 - 1350`**: `flush_latency_ms` bắt đầu trôi nhẹ từ ~808.14 ms lên 967.91 ms. `queue_depth` duy trì ở mức 0.0.\n- **`t_rel = 1350`**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM của `flush_latency_ms`.\n- **`t_rel = 1545`**: Phát hiện chính thức khởi phát (`onset`) của `flush_latency_ms` tăng lên trên nền chuẩn (mean 789.5 ms, sd 73.1 ms).\n- **`t_rel = 4410`**: Controller leo thang lên `CRITICAL` khi `flush_latency_ms` đạt 13494.41 ms (vượt ngưỡng cảnh báo 5000 ms).\n- **`t_rel = 5340`**: `flush_latency_ms` đạt đỉnh cao nhất là 20993.49 ms.\n- **`t_rel = 5520`**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## 3. Nguyên nhân gốc\nDựa trên các tín hiệu thu thập qua công cụ:\n- `flush_latency_ms` trôi tăng dần liên tục từ ~800 ms lên tới gần 21 000 ms.\n- `queue_depth` giữ nguyên tuyệt đối ở mức **0.0** trong toàn bộ thời gian sự cố.\n- `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường (capacity dao động quanh nền ~0.05, fail rate = 0).\n\nTheo quy tắc phân biệt sự cố: *Flush trôi tăng dần và liên tục trong khi queue_depth vẫn giữ nguyên ở mức 0* chứng tỏ kết nối WAN hoàn toàn bình thường (không bị đứt hay suy thoái gói tin), nhưng phía Cloud đang gặp hiện tượng suy thoái hiệu năng (xử lý chậm dần).\n\n**Kết luận nguyên nhân gốc:** `cloud_degradation` (Cloud suy thoái).\n\n## 4. Bằng chứng cụ thể\n- **Flush Latency**: Tăng từ 808.14 ms (`t_rel=1200`) lên đỉnh 20993.49 ms (`t_rel=5340`), vượt xa ngưỡng CRIT 15000 ms.\n- **Queue Depth**: 0.0 xuyên suốt từ `t_rel=1200` đến `t_rel=5520`.\n- **Cloud Capacity**: Dao động ổn định trong khoảng [0.02, 0.08], hoàn toàn dưới ngưỡng cảnh báo 0.60.\n- **Cloud Fail Rate**: 0.0 trên toàn bộ chuỗi thời gian.\n- **Controller Decisions**: Chuyển `DEGRADED` tại `t_rel=1350` và `CRITICAL` tại `t_rel=4410`.\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên và hiệu năng xử lý của Cloud EC2 / dịch vụ nhận dữ liệu phía cloud (bolt merge).\n2. Xem xét điều chỉnh các núm phân bố (ví dụ: tăng mức nén GZIP từ 6 lên 9) để giảm tải dữ liệu truyền tải nếu cần thiết trong lúc cloud xử lý chậm.\n3. Giám sát chặt chẽ các chỉ số CPU/Memory phía Cloud để ngăn chặn tình trạng suy thoái tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v1",
+ "repeat": 0
+}

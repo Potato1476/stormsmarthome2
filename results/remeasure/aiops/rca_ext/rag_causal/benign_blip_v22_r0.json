@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v22_r0",
+ "scenario": "benign_blip",
+ "seed": 20261747,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1290-452",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26146,
+  "output_tokens": 1359,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.2,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tại mốc t = 1275s, queue_depth ghi nhận một điểm nhọn nhỏ ở mức 15.57 batch, nhưng ngay tại mốc mở incident t = 1290s và toàn bộ thời gian còn lại (từ t = 1200s đến t = 1800s), queue_depth duy trì ở mức 0.0 tuyệt đối.",
+   "flush_latency_ms dao động ổn định quanh mức bình thường (nền ~833.5 ms), không có hiện tượng tăng vọt hay kẹt timeout (dao động trong khoảng 671.77 ms đến 1072.27 ms).",
+   "cloud_capacity duy trì ổn định ở mức rất thấp (~0.04 - 0.07, nền 0.048) và cloud_fail_rate hoàn toàn bằng 0.0 trong suốt thời gian điều tra.",
+   "Công cụ phân tích onsets trả về danh sách trống (no_onset cho mọi tín hiệu), cho thấy không có tín hiệu nào lệch thực sự khỏi baseline. Incident này xuất hiện do CUSUM phát hiện nhiễu tích luỹ nhỏ (drift vượt 8.0σ) dẫn đến chuyển mode giả (False Positive) tạm thời sang DEGRADED từ t = 1290s đến t = 1740s."
+  ],
+  "impact": "Incident giả (False Positive), hệ thống hoàn toàn bình thường, không có tác động xấu đến dữ liệu hoặc dịch vụ (queue_depth = 0, 0% mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại độ nhạy của bộ phát hiện CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả do dao động nhỏ hoặc nhiễu thống kê.",
+   "Không cần can thiệp hạ tầng phần cứng hoặc mạng do các chỉ số WAN và Cloud đều hoạt động hoàn hảo."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1290-452\n\n## Tóm tắt\nIncident **INC-1290-452** được ghi nhận chuyển sang trạng thái `DEGRADED` từ thời điểm $t = 1290\\text{ s}$ đến $t = 1740\\text{ s}$ (tổng thời gian 450 giây). Tuy nhiên, qua kiểm tra chi tiết các chuỗi thời gian, đây là một **cảnh báo giả (False Positive)** do bộ phát hiện CUSUM kích hoạt nhầm dựa trên nhiễu tích luỹ, trong khi toàn bộ hệ thống vận hành hoàn toàn bình thường.\n\n## Dòng thời gian\n- **$t = 1275\\text{ s}$**: Ghi nhận một điểm nhọn duy nhất trên `queue_depth` đạt $15.57\\text{ batch}$ trước khi lập tức trở về $0.0$.\n- **$t = 1290\\text{ s}$**: Vòng điều khiển chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ trên `queue_depth`.\n- **$t = 1740\\text{ s}$**: Incident được đóng tự động, hệ thống chuyển về mode `NORMAL`.\n\n## Nguyên nhân gốc\n- **Không có sự cố thực tế (`no_incident`)**: Các tín hiệu vận hành cốt lõi đều nằm hoàn toàn trong vùng ổn định. Việc kích hoạt mode `DEGRADED` chỉ xuất phát từ độ nhạy thống kê của thuật toán CUSUM trước các dao động nhỏ không đáng kể.\n\n## Bằng chứng\n- **`queue_depth`**: Xuyên suốt toàn bộ khoảng thời gian từ $t = 1200\\text{ s}$ đến $1800\\text{ s}$, giá trị `queue_depth` giữ mức $0.0$ tuyệt đối (ngoại trừ một điểm nhọn $15.57\\text{ batch}$ đơn lẻ tại $t = 1275\\text{ s}$).\n- **`flush_latency_ms`**: Dao động ổn định quanh nền trung bình $\\sim 833.5\\text{ ms}$ (thực tế đo được từ $671.77\\text{ ms}$ đến $1072.27\\text{ ms}$), không xuất hiện hiện tượng trôi latency hay timeout ($10\\,000\\text{ ms}$).\n- **`cloud_capacity` & `cloud_fail_rate`**: `cloud_capacity` duy trì ở mức thấp ổn định ($0.03 - 0.07$), và `cloud_fail_rate` bằng $0.0$ hoàn toàn.\n- **Onsets**: Công cụ phát hiện onsets trả về `no_onset` cho tất cả các tín hiệu.\n\n## Khuyến nghị\n1. **Tinh chỉnh ngưỡng CUSUM**: Xem xét điều chỉnh độ nhạy hoặc thêm ngưỡng lọc biên độ cho thuật toán CUSUM trên `queue_depth` để hạn chế các cảnh báo giả (False Positive) do nhiễu thống kê nhỏ.\n2. **Vận hành**: Không cần thực hiện hành động khắc phục hạ tầng nào do hệ thống hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v22",
+ "repeat": 0
+}

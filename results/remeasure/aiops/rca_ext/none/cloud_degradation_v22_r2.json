@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v22_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261747,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-335",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 15524,
+  "output_tokens": 1879,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 8,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~830 ms (tại t=1005s) lên đỉnh 20981.95 ms (tại t=5325s) mà không có sự ngắt quãng WAN",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 xuyên suốt toàn bộ sự cố từ t=1005s đến t=5325s",
+   "Không ghi nhận timeout publish 10000 ms đột ngột hay mất kết nối mạng WAN hoàn toàn"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh ~20.98 s), làm chậm trễ quá trình đồng bộ dữ liệu thời gian thực nhưng không gây mất dữ liệu nhờ hệ thống store-and-forward duy trì tốt",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên (CPU, memory, network bandwidth) của các EC2 instance hoặc service phía Cloud (bolt merge)",
+   "Kiểm tra các thay đổi gần đây về cấu hình hoặc tải xử lý ở phía Cloud",
+   "Tăng nhẹ hệ số GZIP hoặc điều chỉnh núm phân bố cửa sổ nếu cần giảm tải tạm thời cho đường truyền và cloud"
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-1215-335\n\n## Tóm tắt\nSự cố INC-1215-335 diễn ra từ giây thứ 1215 đến giây thứ 5340 của phiên đo. Hệ thống ghi nhận độ trễ flush (`flush_latency_ms`) tăng dần liên tục và đạt đỉnh nghiêm trọng ở mức ~20.98 giây, kích hoạt trạng thái `CRITICAL`.\n\n## Dòng thời gian\n- **t = 1005s - 1215s:** `flush_latency_ms` bắt đầu trôi nhẹ từ ~830 ms lên ~1052 ms (vượt ngưỡng CUSUM 8.0σ, mở incident lúc t=1215s).\n- **t = 1500s - 3500s:** Độ trễ tiếp tục tăng đều đặn từ ~1.4 s lên ~10 s.\n- **t = 4000s - 5340s:** Độ trễ dao động ở mức cao trong khoảng 16 s - 20.98 s trước khi phiên kết thúc và đóng cưỡng bức lúc t=5340s.\n\n## Nguyên nhân gốc\n**Cloud degradation (Suy thoái Cloud):** Phân tích các tín hiệu cho thấy WAN vẫn hoạt động bình thường (không có hiện tượng đứt mạng hay timeout đột ngột), đồng thời `queue_depth` luôn giữ mức `0.0` tuyệt đối xuyên suốt sự cố. Việc `flush_latency_ms` tăng trôi dần đều phản ánh năng lực xử lý/gộp dữ liệu phía cloud (bolt merge) bị suy giảm hoặc quá tải.\n\n## Bằng chứng\n- `flush_latency_ms` tăng tuyến tính từ ~830.35 ms (t=1005s) lên đỉnh 20,981.95 ms.\n- `queue_depth` duy trì ổn định ở mức `0.0` trong suốt toàn bộ sự cố (từ t=1005s đến t=5325s), chứng tỏ kết nối WAN không bị đứt và không có gói tin nào bị dồn vào hàng đợi đĩa.\n\n## Khuyến nghị\n1. Kiểm tra tải CPU, memory và hiệu năng của các service/EC2 instance phía Cloud (đặc biệt là tầng xử lý bolt merge).\n2. Kiểm tra log phía Cloud để phát hiện các điểm nghẽn cổ chai (bottleneck) hoặc tranh chấp tài nguyên.\n3. Cân nhắc điều chỉnh tạm thời các núm phân bố GZIP hoặc cửa sổ tổng hợp nếu cần giảm tải xử lý phía Cloud."
+ },
+ "base_case": "cloud_degradation_v22",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v5_r2",
+ "scenario": "benign_blip",
+ "seed": 20261730,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1650-372",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 17018,
+  "output_tokens": 1154,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.008
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.9,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1650-372 xảy ra từ t_rel = 1650 đến t_rel = 2100 (và một nhịp ngắn tương tự lúc t_rel = 2145-2505)",
+   "Bộ phát hiện CUSUM kích hoạt cảnh báo do drift tích lũy vượt 8.0σ (z = -0.33) trên queue_depth",
+   "Số đo thực tế của queue_depth duy trì hoàn toàn ở mức 0.0 (chỉ có duy nhất 1 điểm nhỏ 22.79 tại t_rel = 1635 và 2145), hoàn toàn không có sự cố tăng queue hay kẹt WAN/Cloud",
+   "flush_latency_ms dao động ổn định quanh mức nền ~700-900 ms (mean baseline ~777.77 ms)",
+   "cloud_capacity dao động bình thường quanh 0.04 - 0.08 (mean baseline ~0.05) và cloud_fail_rate = 0.0"
+  ],
+  "impact": "Không có tác động tiêu cực nào tới hệ thống; các tín hiệu vận hành hoàn toàn bình thường, không có gián đoạn dữ liệu hay nghẽn hệ thống.",
+  "recommended_actions": [
+   "Kiểm tra cấu hình ngưỡng nhạy cảm và tham số CUSUM của vòng điều khiển MAPE-K để tránh hiện tượng báo giả (false positive) do dao động thống kê nhỏ.",
+   "Không cần thực hiện thay đổi hạ tầng hay cấu hình núm phân bố vì hệ thống đang hoạt động hoàn hảo."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1650-372\n\n## Tóm tắt\nIncident **INC-1650-372** được ghi nhận chuyển sang trạng thái `DEGRADED` từ giây `t_rel = 1650` đến `2100` do thuật toán CUSUM kích hoạt cảnh báo drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth`. Tuy nhiên, qua kiểm tra chi tiết các chỉ số vận hành, đây là một **cảnh báo giả (false positive)** do độ nhạy của bộ phát hiện thống kê, hệ thống hoàn toàn bình thường.\n\n## Dòng thời gian\n- **t_rel = 1650**: Controller nhận diện cảnh báo từ CUSUM (`z = -0.33`, drift > 8.0σ) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 2100**: Controller hạ thang, chuyển mode từ `DEGRADED` về `NORMAL` khi hết chu kỳ đánh giá.\n- **t_rel = 2145 - 2505**: Xuất hiện một nhịp lặp lại tương tự (chuyển DEGRADED tại t=2160 và về NORMAL tại t=2505).\n\n## Nguyên nhân gốc\n**No Incident (Không có sự cố thực tế)**. Cảnh báo xuất phát từ độ nhạy tích lũy của CUSUM trên biến thiên nhỏ ngẫu nhiên của tín hiệu, trong khi toàn bộ các luồng dữ liệu, hàng đợi và kết nối Cloud/WAN vẫn hoạt động hoàn hảo.\n\n## Bằng chứng số liệu\n- **queue_depth**: Duy trì ở mức tuyệt đối `0.0` trong suốt khoảng thời gian (chỉ có duy nhất một điểm `22.79` thoáng qua tại t=1635 và t=2145, dưới ngưỡng cảnh báo WARN=30).\n- **flush_latency_ms**: Dao động ổn định trong khoảng `662.72 ms` đến `945.32 ms`, bám sát mức baseline trung bình (`~777.77 ms`).\n- **cloud_capacity**: Duy trì ổn định từ `0.02` đến `0.08` (baseline trung bình `~0.05`).\n- **cloud_fail_rate**: Giữ nguyên ở mức `0.0`.\n\n## Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh ngưỡng drift hoặc độ nhạy của thuật toán CUSUM trong vòng điều khiển MAPE-K để giảm thiểu các cảnh báo giả do dao động ngẫu nhiên biên độ thấp.\n2. **Vận hành**: Không cần thực hiện bất kỳ hành động can thiệp hạ tầng hay thay đổi núm phân bố nào."
+ },
+ "base_case": "benign_blip_v5",
+ "repeat": 2
+}

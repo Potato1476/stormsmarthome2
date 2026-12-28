@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v17_r1",
+ "scenario": "wan_outage",
+ "seed": 20261742,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-645-181",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 22347,
+  "output_tokens": 1355,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0101
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.846,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng từ t_rel = 630 s và đạt đỉnh 1225.89 batch tại t_rel = 2190 s (tốc độ tăng ~0.76 batch/s), sau đó xả về 0 tuyệt đối tại t_rel = 2340 s.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8667-9587 ms (vượt ngưỡng cảnh báo 5000 ms và 15000 ms) ngay từ t_rel = 630 s và duy trì phẳng ở mức này suốt thời gian sự cố trước khi hồi phục về nền ~800 ms lúc t_rel = 2220 s.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường hoặc onset nào ghi nhận trong suốt incident."
+  ],
+  "impact": "Hàng đợi store-and-forward trên các gateway biên tích lũy liên tục lên tới 1225.89 batch do không thể gửi dữ liệu lên cloud, nhưng cơ chế store-and-forward đã bảo vệ dữ liệu thành công (không mất mát) và tự động xả toàn bộ khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, thiết bị định tuyến (router) hoặc cấu hình tường lửa/policy mạng giữa Fog gateways và Cloud.",
+   "Kiểm tra công cụ mô phỏng mạng (như tc/netem) nếu môi trường chạy thử nghiệm/lab.",
+   "Giám sát log kết nối MQTT client trên gateway biên trong khoảng thời gian t_rel 630 - 2220 s."
+  ],
+  "report_vi": "# Báo cáo Sự cố (Incident Report): INC-645-181\n\n## 1. Tóm tắt\nIncident `INC-645-181` ghi nhận trạng thái **CRITICAL** kéo dài từ `t_rel = 645 s` đến `t_rel = 2520 s` (tổng thời gian ~1875 giây). Nguyên nhân gốc của sự cố được xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## 2. Dòng thời gian sự cố (Timeline)\n- **t_rel = 630 s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **t_rel = 645 s**: Controller phát hiện bất thường, leo thang lên mức **CRITICAL** (mở incident).\n- **t_rel = 630 s – 2190 s**: `queue_depth` tăng tuyến tính từ 0 lên đỉnh **1225.89 batch** (tốc độ tăng ~0.76 batch/s), trong khi `flush_latency_ms` kẹt ở mức publish timeout cao (~8667 – 9587 ms).\n- **t_rel = 2220 s – 2340 s**: WAN hồi phục, hàng đợi bắt đầu xả mạnh với tốc độ cao và về `0.0` tuyệt đối tại `t_rel = 2340 s`, `flush_latency_ms` trở lại mức nền ~800 ms.\n- **t_rel = 2520 s**: Controller hạ thang thành công về trạng thái **NORMAL** và đóng incident.\n\n## 3. Nguyên nhân gốc\n**WAN Outage (Mất kết nối WAN hoàn toàn)**: \n- Bằng chứng rõ ràng nhất cho việc WAN đứt hẳn là sự kết hợp giữa việc `flush_latency_ms` nhảy vọt ngay lập tức lên mức timeout giao thức (~8.6s – 9.5s, vượt xa ngưỡng cảnh báo 5000 ms) và `queue_depth` tăng đều đặn theo thời gian (~0.76 batch/s). \n- Đồng thời, các tín hiệu phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường, chứng tỏ hệ thống Cloud vẫn hoạt động tốt, vấn đề nằm hoàn toàn ở đường truyền kết nối từ biên lên cloud.\n\n## 4. Bằng chứng (Evidence)\n- **queue_depth**: Khởi phát tại `t_rel = 630 s`, đạt đỉnh `1225.89 batch` lúc `t_rel = 2190 s` (khớp với mô hình đứt WAN tuyến tính ~0.8 batch/s).\n- **flush_latency_ms**: Khởi phát tại `t_rel = 630 s` với giá trị `8867.26 ms` (vượt rào WARN >= 5000 ms), duy trì suốt thời gian sự cố và đạt đỉnh `9587.02 ms`.\n- **Cloud signals**: `no_onset` cho cả `cloud_capacity` và `cloud_fail_rate`, loại trừ nguyên nhân suy thoái cloud (`cloud_degradation`).\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tình trạng vật lý và cấu hình của đường truyền WAN, thiết bị định tuyến (router) tại các gateway biên.\n2. Kiểm tra log mạng/tường lửa (firewall) hoặc các quy tắc `tc/netem` nếu đây là môi trường thử nghiệm giả lập lỗi mạng.\n3. Xác nhận cơ chế store-and-forward hoạt động ổn định (đã bảo vệ toàn bộ dữ liệu thành công trong sự cố này)."
+ },
+ "base_case": "wan_outage_v17",
+ "repeat": 1
+}

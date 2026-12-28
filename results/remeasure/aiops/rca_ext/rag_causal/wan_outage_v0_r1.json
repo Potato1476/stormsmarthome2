@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v0_r1",
+ "scenario": "wan_outage",
+ "seed": 20261725,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-130",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19439,
+  "output_tokens": 1494,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 12.9,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=1110s lên đỉnh 814.42 batch tại t=2400s (tốc độ tích lũy ~0.81 batch/s), sau đó xả hết về 0 tại t=2490s.",
+   "flush_latency_ms nhảy vọt từ mức nền ~700-900 ms lên ~9000-10000 ms (đỉnh 10527.65 ms) ngay tại t=1140s và duy trì ở mức publish timeout suốt thời gian sự cố, trước khi hồi phục về ~788 ms lúc t=2430s.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (không có onset).",
+   "Incident bắt đầu tại t=1140s và được hệ thống đóng hoàn toàn (về NORMAL) tại t=2685s (tổng thời gian sự cố kéo dài ~1545s)."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy lên tới 814.42 batch do mất kết nối WAN hoàn toàn (publish timeout ~10s). Toàn bộ dữ liệu được lưu trữ an toàn trên đĩa và được xả thành công về cloud sau khi WAN hồi phục (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra kết nối vật lý và đường truyền WAN giữa các gateway biên (fog) và cloud.",
+   "Kiểm tra cấu hình bộ định tuyến, switch hoặc rule firewall/iptables gây gián đoạn đường truyền MQTT.",
+   "Kiểm tra log của MQTT broker và dịch vụ mạng trên phía gateway biên."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (Incident INC-1155-130)\n\n## 1. Tóm tắt\nIncident `INC-1155-130` được phát hiện lúc `t = 1155s` và tự động đóng hoàn toàn về trạng thái `NORMAL` lúc `t = 2685s` (tổng thời gian kéo dài ~1545 giây). Nguyên nhân gốc rễ là **sự cố đứt đường truyền WAN hoàn toàn (wan_outage)**, dẫn đến việc các gói dữ liệu không thể gửi lên cloud và phải lưu trữ tạm thời trong hàng đợi (store-and-forward). Sau khi đường truyền hồi phục tại `t = 2400s`, hàng đợi đã xả toàn bộ dữ liệu thành công mà không gây mất mát dữ liệu.\n\n## 2. Dòng thời gian sự cố\n- **t = 1110s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms = 700.45 ms`).\n- **t = 1140s**: Khởi phát sự cố đồng thời trên `queue_depth` (tăng lên `9.58` batch) và `flush_latency_ms` (nhảy vọt lên `9059.05 ms`).\n- **t = 1155s**: Controller ghi nhận cảnh báo và chuyển mode sang `CRITICAL` (queue = `19.16` batch, latency = `9226.0 ms`).\n- **t = 1140s – 2400s**: `queue_depth` tăng tuyến tính đều đặn từ `9.58` batch lên đỉnh `814.42` batch (tốc độ tích lũy trung bình ~0.81 batch/s). Trong khi đó, `flush_latency_ms` kẹt ổn định ở mức timeout ~9000–10000 ms.\n- **t = 2400s – 2490s**: Đường truyền WAN hồi phục. Hàng đợi xả dữ liệu với tốc độ cao và giảm về `0.0` batch lúc `t = 2490s`, latency đồng thời hạ về mức nền `788.54 ms`.\n- **t = 2685s**: Controller hạ thang toàn bộ và đóng incident, đưa hệ thống về trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**: Được khẳng định qua dấu hiệu đặc trưng là `queue_depth` tăng tuyến tính (~0.81 batch/s) đi kèm với `flush_latency_ms` chạm mức publish timeout (~10,000 ms). Đồng thời, các chỉ số của Cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn không ghi nhận bất kỳ sự bất thường hay onset nào, loại trừ khả năng nghẽn từ phía Cloud.\n\n## 4. Bằng chứng định lượng\n- `queue_depth`: Tăng từ mức nền `0.23` batch lên đỉnh `814.42` batch tại `t = 2400s` trước khi xả sạch về `0.0` batch.\n- `flush_latency_ms`: Tăng vọt từ nền `794.83 ms` lên mức đỉnh `10527.65` ms (và dao động quanh 9,000–10,000 ms trong suốt sự cố) do timeout WAN.\n- `cloud_capacity` và `cloud_fail_rate`: Không có onset (`no_onset`), baseline ổn định lần lượt ở mức ~0.05 và 0.0.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra trạng thái kết nối cáp, thiết bị định tuyến (router) và đường truyền mạng WAN giữa các gateway biên và hạ tầng cloud.\n2. Kiểm tra log của mạng/firewall xem có hiện tượng rớt gói (packet drop) hoặc chặn cổng MQTT trong khoảng thời gian từ `t = 1140s` đến `t = 2400s`.\n3. Xác nhận cơ chế store-and-forward hoạt động tốt (đã chứng minh bằng việc xả queue thành công 100% dữ liệu)."
+ },
+ "base_case": "wan_outage_v0",
+ "repeat": 1
+}

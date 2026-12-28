@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v6_r0",
+ "scenario": "wan_outage",
+ "seed": 20261731,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1230-147",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19529,
+  "output_tokens": 1538,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch tại t_rel=1200 lên đỉnh 1112.68 batch tại t_rel=3225 (tốc độ tăng ~0.54 batch/s), sau đó giảm về 0.0 batch lúc t_rel=3405 với tốc độ xả ~10.5 batch/s",
+   "flush_latency_ms nhảy vọt từ nền ~786.86 ms lên mức publish timeout liên tục dao động trong khoảng 10,000–11,663 ms (ví dụ 10,806.9 ms lúc t_rel=1245 và 11,663.2 ms lúc t_rel=2595) trong suốt thời gian xảy ra sự cố",
+   "controller ghi nhận mở incident INC-1230-147 ở chế độ CRITICAL tại t_rel=1230 và đóngincident hoàn toàn về NORMAL tại t_rel=3570"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 1112.68 batch do kết nối WAN bị đứt hoàn toàn (gây timeout flush ~11s), dữ liệu được lưu trữ cục bộ không bị mất mát và được xả thành công về cloud sau khi WAN hồi phục vào khoảng t_rel=3270 đến 3405.",
+  "recommended_actions": [
+   "Kiểm tra kết nối mạng WAN, cáp quang, hoặc thiết bị định tuyến gateway biên (fog) giữa fog và cloud.",
+   "Kiểm tra luật firewall hoặc cấu hình tc/netem (traffic control) có thể đang chặn hoặc drop gói tin MQTT lên cloud.",
+   "Theo dõi log của MQTT broker và service store-and-forward để đảm bảo quá trình xả hàng đợi diễn ra ổn định sau khi mạng phục hồi."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1230-147\n\n## 1. Tóm tắt\nIncident **INC-1230-147** được hệ thống MAPE-K phát hiện và mở lúc **t_rel = 1230 s** ở mức độ **CRITICAL** và kéo dài cho đến khi đóng hoàn toàn về trạng thái **NORMAL** lúc **t_rel = 3570 s** (tổng thời gian 2340 giây). Nguyên nhân gốc rễ là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## 2. Dòng thời gian\n- **t_rel = 1200 s**: Các tín hiệu hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms = 669.04 ms`).\n- **t_rel = 1215 s**: Phát hiện khởi phát đồng thời (`onset`) trên cả hai tín hiệu `queue_depth` và `flush_latency_ms`.\n- **t_rel = 1230 s**: Controller chuyển mode lên **CRITICAL** do `queue_depth` = 16.24 batch và `flush_latency_ms` = 11340.88 ms (vượt ngưỡng WARN/GUARD).\n- **t_rel = 1245 – 3225 s**: `queue_depth` tăng tuyến tính từ 24.37 batch lên đỉnh **1112.68 batch** (tốc độ tích lũy ~0.54 batch/s), trong khi `flush_latency_ms` duy trì ở mức timeout từ **10,000 ms đến 11,663.2 ms**.\n- **t_rel = 3270 – 3405 s**: WAN phục hồi, hàng đợi được xả nhanh về **0.0 batch** với tốc độ xả ~10.5 batch/s, đồng thời `flush_latency_ms` trở lại nền bình thường (~729–815 ms).\n- **t_rel = 3570 s**: Controller hạ thang qua các bước DEGRADED và chính thức đóng incident về **NORMAL**.\n\n## 3. Nguyên nhân gốc\n**wan_outage** (Đứt kết nối WAN hoàn toàn). \n- Bằng chứng rõ ràng: Hàng đợi `queue_depth` tăng tuyến tính liên tục từ 0 lên hơn 1112 batch, kết hợp với `flush_latency_ms` bị kẹt cứng ở mức timeout ~11 giây trong suốt thời gian sự cố. Kiến trúc store-and-forward hoạt động chính xác: giữ toàn bộ dữ liệu trên đĩa local không để mất mát, và tự động xả toàn bộ khi đường truyền WAN thông suốt trở lại.\n\n## 4. Bằng chứng cụ thể\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ 0.0 batch (`t_rel = 1200`) lên đỉnh **1112.68 batch** (`t_rel = 3225`), sau đó xả sạch về 0.0 batch (`t_rel = 3405`).\n- **Độ trễ flush (`flush_latency_ms`)**: Nhảy vọt từ nền ~786.86 ms lên mức timeout **11,340.88 ms** lúc mở incident và duy trì dao động cao ở mức ~10,000 – 11,663.2 ms trong suốt thời gian sự cố.\n- **Hành vi Controller**: Chuyển sang `CRITICAL` tại `t_rel = 1230` với bằng chứng Z-score queue = 6.33 và latency vượt ngưỡng Guard (11340.9 ms >= 5000 ms), sau đó hạ thang và đóng incident tại `t_rel = 3570`.\n\n## 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang và thiết bị định tuyến tại các gateway biên.\n2. Kiểm tra cấu hình tường lửa (firewall) hoặc các quy tắc `tc/netem` có thể gây chặn kết nối MQTT tới Cloud.\n3. Giám sát log của tiến trình store-and-forward để đảm bảo không có lỗi ghi đĩa cục bộ trong các sự cố mất mạng kéo dài."
+ },
+ "base_case": "wan_outage_v6",
+ "repeat": 0
+}

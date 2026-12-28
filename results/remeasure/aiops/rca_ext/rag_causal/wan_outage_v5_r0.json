@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v5_r0",
+ "scenario": "wan_outage",
+ "seed": 20261730,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-144",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19704,
+  "output_tokens": 1393,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0.0 batch ở t=1125s lên đỉnh 1313.35 batch tại t=2655s (tốc độ tích lũy ~0.85 batch/s).",
+   "flush_latency_ms kẹt ở mức cao dao động quanh 7800-9538 ms (đỉnh 9538.95 ms tại t=2415s), tiệm cận mức publish timeout ~10000 ms.",
+   "Incident kéo dài từ t=1155s đến t=2985s (tổng cộng 1830 giây), sau đó xả hàng đợi hoàn toàn về 0.0 batch từ t=2805s trở đi khi WAN hồi phục.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có dấu hiệu bất thường (không onset)."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tăng liên tục đến 1313.35 batch do mất kết nối WAN hoàn toàn trong 1830 giây, tuy nhiên không có dữ liệu bị mất nhờ cơ chế store-and-forward và được xả thành công sau khi khôi phục mạng.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang và các thiết bị định tuyến/gateway biên tại thời điểm t=1155s đến t=2985s.",
+   "Kiểm tra trạng thái cấu hình firewall hoặc các quy tắc QoS/traffic shaping trên mạng WAN.",
+   "Giám sát tốc độ xả hàng đợi (drain rate) sau khi kết nối phục hồi để đảm bảo cloud không bị nghẽn (capacity bolt)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1155-144\n\n## 1. Tóm tắt\nIncident `INC-1155-144` được phát hiện lúc `t = 1155s` với đỉnh trạng thái `CRITICAL` và tự động đóng lúc `t = 2985s`. Tổng thời gian diễn ra sự cố là 1830 giây. Nguyên nhân gốc rễ được xác định là **mất kết nối WAN hoàn toàn (wan_outage)**.\n\n## 2. Dòng thời gian\n- **t = 1005s - 1125s:** Hệ thống hoạt động bình thường, `queue_depth = 0.0 batch`, `flush_latency_ms` ổn định quanh nền ~830 ms.\n- **t = 1140s:** Phát hiện onset đồng thời trên cả `queue_depth` và `flush_latency_ms`.\n- **t = 1155s:** Incident chính thức mở ở mức `CRITICAL` (`queue_depth = 25.75 batch`, `flush_latency_ms = 8672.14 ms`).\n- **t = 1155s - 2655s:** Hàng đợi store-and-forward tăng tuyến tính đều đặn từ `25.75 batch` lên đỉnh `1313.35 batch` (tốc độ tích lũy trung bình ~0.85 batch/s), trong khi `flush_latency_ms` kẹt ở mức cao (~7800 – 9538 ms), sát ngưỡng timeout 10.000 ms.\n- **t = 2685s - 2805s:** WAN hồi phục, hàng đợi giảm nhanh chóng và về mức `0.0 batch` từ `t = 2805s`. `flush_latency_ms` trở về mức nền bình thường (~790 ms).\n- **t = 2985s:** Controller hạ thang hoàn toàn về `NORMAL` và đóng incident.\n\n## 3. Nguyên nhân gốc rễ\n- **Root Cause:** `wan_outage` (Đứt/mất kết nối WAN hoàn toàn).\n- **Lập luận:** Tín hiệu `queue_depth` tăng tuyến tính với tốc độ đặc trưng của việc đứt WAN hoàn toàn (~0,8-0,9 batch/s) và `flush_latency_ms` chạm trần publish timeout (~10s). Trong khi đó, `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường, chứng tỏ phía Cloud không gặp sự cố.\n\n## 4. Bằng chứng định lượng\n- `queue_depth` tăng từ `0.0 batch` (t=1125s) lên đỉnh `1313.35 batch` (t=2655s).\n- `flush_latency_ms` duy trì mức cao liên tục, đạt đỉnh `9538.95 ms` tại `t = 2415s`.\n- Thời gian sự cố kéo dài từ `t = 1155s` đến `t = 2985s` (1830s).\n- `cloud_capacity` và `cloud_fail_rate` không có onset (giữ nguyên nền lần lượt ~0.048 và 0.0).\n\n## 5. Khuyến nghị\n- Kiểm tra hạ tầng WAN, đường truyền cáp quang và các thiết bị router/gateway trong khoảng thời gian từ `t = 1155s` đến `t = 2985s`.\n- Kiểm tra các chính sách firewall, NAT timeout hoặc thiết bị trung gian gây rớt gói tin hoàn toàn.\n- Đảm bảo cơ chế store-and-forward tiếp tục hoạt động ổn định để phòng ngừa các sự cố WAN tương tự trong tương lai."
+ },
+ "base_case": "wan_outage_v5",
+ "repeat": 0
+}

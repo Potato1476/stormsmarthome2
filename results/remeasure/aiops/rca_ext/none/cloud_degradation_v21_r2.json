@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v21_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261746,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1230-332",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18114,
+  "output_tokens": 1683,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ nền ~800-870 ms ở t_rel = 1005 s lên 1058.76 ms lúc mở incident (t_rel = 1230 s) và tiếp tục trôi dần liên tục đến đỉnh 20956.09 ms (t_rel = 5880 s).",
+   "queue_depth luôn duy trì ở mức 0.0 tuyệt đối trong suốt toàn bộ phiên đo từ t_rel = 1005 s đến 6030 s.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.03 - 0.08, mean ~0.05).",
+   "read_decisions ghi nhận chuyển từ NORMAL sang DEGRADED lúc t_rel = 1230 s do flush_latency_ms vượt ngưỡng CUSUM (z = 2.04), và leo thang lên CRITICAL lúc t_rel = 4155 s khi flush_latency_ms đạt 13977.06 ms vượt rào WARN 5000 ms."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục (từ ~1 giây lên ~20 giây), làm chậm trễ quá trình đồng bộ dữ liệu thời gian thực nhưng không làm mất dữ liệu (nhờ hàng đợi store-and-forward giữ queue_depth = 0 do WAN vẫn hoạt động).",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và hiệu năng của các service nhận phía Cloud (EC2 instances, container load, mạng Cloud).",
+   "Kiểm tra độ suy hao hoặc nghẽn băng thông của đường truyền WAN (mặc dù WAN chưa đứt hẳn vì queue vẫn bằng 0).",
+   "Theo dõi xu hướng trôi của flush_latency_ms và cấu hình lại cảnh báo nếu phía Cloud mở rộng quy mô."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-1230-332\n\n## Tóm tắt\nIncident **INC-1230-332** bắt đầu từ thời điểm $t_{rel} = 1230\\text{ s}$ và kéo dài qua đỉnh CRITICAL trước khi bị đóng cưỡng bức ở $t_{rel} = 6075\\text{ s}$. Nguyên nhân gốc rễ được xác định là **Cloud Degradation** (Cloud suy thoái), đặc trưng bởi hiện tượng độ trễ flush tăng trôi dần đều trong khi WAN vẫn hoạt động hoàn toàn bình thường (queue depth = 0).\n\n## Dòng thời gian sự cố\n- **$t_{rel} = 1005 - 1155\\text{ s}$**: Hệ thống ở trạng thái bình thường, `flush_latency_ms` dao động quanh mức $873\\text{ ms}$, `queue_depth` = $0.0$.\n- **$t_{rel} = 1230\\text{ s}$**: Controller phát hiện CUSUM drift tích lũy vượt $8.0\\sigma$ (`flush_latency_ms` = $1058.76\\text{ ms}$, $z = 2.04$), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 3030\\text{ s}$**: `flush_latency_ms` vượt mốc $5258.87\\text{ ms}$ (vượt ngưỡng WARN $5000\\text{ ms}$).\n- **$t_{rel} = 4155\\text{ s}$**: Controller leo thang lên `CRITICAL` khi `flush_latency_ms` đạt $13977.06\\text{ ms}$.\n- **$t_{rel} = 5880\\text{ s}$**: `flush_latency_ms` đạt đỉnh cao nhất $20719.46\\text{ ms}$ (đỉnh sự cố ghi nhận $20956.09\\text{ ms}$).\n- **$t_{rel} = 6075\\text{ s}$**: Kết thúc phiên đo, incident bị đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái):** \n- Phân biệt với WAN outage: Hàng đợi `queue_depth` luôn duy trì ở mức **$0.0$ tuyệt đối** trong suốt toàn bộ sự cố, chứng tỏ đường truyền WAN vẫn sống và đẩy dữ liệu đi được mà không bị kẹt lại biên.\n- Phân biệt với WAN degradation: Độ trễ flush không dao động hỗn loạn mà **tăng trôi dần đều (drift)** từ dưới $1\\text{ giây}$ lên đến hơn $20\\text{ giây}$, phản ánh phía tiếp nhận trên Cloud đang gặp vấn đề xử lý chậm (bottleneck/suy thoái tài nguyên bolt merge).\n\n## Bằng chứng số liệu\n1. **`flush_latency_ms`**: Tăng liên tục từ $873.04\\text{ ms}$ ($t=1005\\text{ s}$) $\\rightarrow 1058.76\\text{ ms}$ ($t=1230\\text{ s}$) $\\rightarrow 13977.06\\text{ ms}$ ($t=4155\\text{ s}$) $\\rightarrow$ đạt đỉnh $20719.46\\text{ ms}$ ($t=5880\\text{ s}$).\n2. **`queue_depth`**: Duy trì ổn định ở mức **$0.0$** xuyên suốt từ đầu đến cuối sự cố.\n3. **`cloud_capacity`**: Dao động ở mức nền thấp trung bình ~0.05 ($0.03 - 0.08$), cho thấy capacity đo lường chưa bão hòa nhưng tiến trình xử lý phía cloud bị chậm trễ thời gian thực.\n4. **`read_decisions`**: Ghi nhận 2 bước chuyển đổi: \n   - $t=1230\\text{ s}$: `NORMAL` $\\rightarrow$ `DEGRADED` (CUSUM z = 2.04).\n   - $t=4155\\text{ s}$: `DEGRADED` $\\rightarrow$ `CRITICAL` (Guard flush latency 13977.1 ms >= 5000 ms).\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra tải CPU/Memory và các tiến trình Worker/Bolt merge phía Cloud (EC2 instances).\n2. Kiểm tra log của service tiếp nhận dữ liệu MQTT/Ingest ở phía Cloud để tìm nghẽn cổ chai I/O hoặc database.\n3. Theo dõi sát các chỉ số thời gian phản hồi API của Cloud để tối ưu hóa tốc độ xử lý batch dữ liệu đến."
+ },
+ "base_case": "cloud_degradation_v21",
+ "repeat": 2
+}

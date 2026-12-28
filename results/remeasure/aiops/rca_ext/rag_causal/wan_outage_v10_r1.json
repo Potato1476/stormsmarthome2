@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v10_r1",
+ "scenario": "wan_outage",
+ "seed": 20261735,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-160",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 30719,
+  "output_tokens": 1887,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.8,
+  "cost_usd": 0.0139
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.905,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch ở t_rel = 765 lên đỉnh 1436.51 batch tại t_rel = 2115 (với tốc độ xấp xỉ ~1.05 batch/s), rồi xả hoàn toàn về 0.0 batch vào t_rel = 2295.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,000 - 11,074 ms (đỉnh 11244.63 ms) từ t_rel = 795 đến t_rel = 2115, cho thấy WAN bị đứt hoàn toàn.",
+   "cloud_capacity duy trì ở mức nền thấp ổn định (0.04 - 0.08) và cloud_fail_rate = 0, loại trừ nguyên nhân từ phía Cloud.",
+   "Controller chuyển từ NORMAL sang CRITICAL tại t_rel = 795 do queue_depth = 31.57 batch (>= 30) và flush_latency = 10234.96 ms (>= 5000), sau đó hạ dần qua DEGRADED và trở về NORMAL tại t_rel = 2475."
+  ],
+  "impact": "Hàng đợi Store-and-Forward tại gateway biên bị tích lũy liên tục trong suốt sự cố (đạt đỉnh ~1436.5 batch) do WAN mất kết nối hoàn toàn, nhưng không làm mất dữ liệu nhờ cơ chế lưu trữ cục bộ. Hệ thống tự động phục hồi và xả hết hàng đợi sau khi đường truyền WAN khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa Fog gateway và Cloud.",
+   "Kiểm tra log mạng và công cụ giả lập mạng (như tc/netem) nếu môi trường đang chạy kiểm thử thực nghiệm.",
+   "Giám sát tính ổn định của kết nối MQTT qua WAN để phòng ngừa tái diễn hiện tượng mất kết nối gián đoạn."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-795-160\n\n## 1. Tóm tắt\nIncident `INC-795-160` bắt đầu từ thời điểm tương đối `t_rel = 795` và kéo dài đến `t_rel = 2475` (tổng thời gian ~1680 giây). Hệ thống ghi nhận trạng thái cao nhất là `CRITICAL`. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, khiến dữ liệu không thể flush lên cloud và phải tích lũy tại hàng đợi Store-and-Forward ở biên, sau đó tự động xả hết và phục hồi hoàn toàn khi đường truyền thông suốt trở lại.\n\n## 2. Dòng thời gian\n- **t_rel = 765**: Các tín hiệu vận hành vẫn ở trạng thái bình thường (`queue_depth = 0.0`, `flush_latency_ms = 780.85`).\n- **t_rel = 795**: Khởi phát sự cố. `queue_depth` đạt `31.57 batch` (vượt ngưỡng cảnh báo 30) và `flush_latency_ms` nhảy vọt lên `10234.96 ms` (vượt ngưỡng 5000 ms). Controller chuyển trạng thái từ `NORMAL` sang `CRITICAL`.\n- **t_rel = 795 - 2115**: `queue_depth` tăng tuyến tính đều đặn từ ~31.57 batch lên đỉnh `1436.51 batch` (tốc độ tích lũy ~1.05 batch/s). `flush_latency_ms` duy trì ở mức kịch trần timeout (`~10,000 - 11,074 ms`).\n- **t_rel = 2145**: Kết nối WAN phục hồi. `flush_latency_ms` giảm mạnh về mức bình thường (`893.37 ms`). Hàng đợi bắt đầu quá trình xả (`drain`).\n- **t_rel = 2295**: Hàng đợi `queue_depth` được xả hoàn toàn về `0.0 batch`.\n- **t_rel = 2355 - 2475**: Controller hạ dần trạng thái từ `CRITICAL` xuống `DEGRADED` rồi chính thức về `NORMAL` tại `t_rel = 2475`.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (Đứt WAN hoàn toàn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính với tốc độ cao và `flush_latency_ms` đứng ở mức timeout (~10-11 giây). Trạng thái của Cloud hoàn toàn bình thường (`cloud_capacity` thấp ổn định, `cloud_fail_rate = 0`), loại trừ các nguyên nhân liên quan đến Cloud degradation hay edge overload.\n\n## 4. Bằng chứng cụ thể\n- `queue_depth` tăng từ `0.0 batch` (`t_rel = 765`) lên đỉnh `1436.51 batch` (`t_rel = 2115`) và xả về `0.0 batch` lúc `t_rel = 2295`.\n- `flush_latency_ms` tăng vọt từ nền `~780.85 ms` lên `10234.96 ms` lúc mở incident và duy trì ở mức timeout cho đến khi kết nối hồi phục tại `t_rel = 2145`.\n- `cloud_capacity` duy trì ở mức thấp (`0.04 - 0.08`) và `cloud_fail_rate = 0` trong toàn bộ sự cố.\n\n## 5. Khuyến nghị\n1. Kiểm tra phần cứng mạng, cáp quang hoặc thiết bị định tuyến WAN kết nối từ các gateway biên lên cloud.\n2. Kiểm tra log của service mạng/MQTT client trên gateway để tìm nguyên nhân mất kết nối đột ngột.\n3. Đảm bảo cấu hình Store-and-Forward tiếp tục hoạt động tốt để tránh mất mát dữ liệu trong các sự cố mạng tương tự."
+ },
+ "base_case": "wan_outage_v10",
+ "repeat": 1
+}

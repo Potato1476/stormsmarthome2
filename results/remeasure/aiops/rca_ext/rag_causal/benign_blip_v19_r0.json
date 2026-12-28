@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v19_r0",
+ "scenario": "benign_blip",
+ "seed": 20261744,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1110-443",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 28347,
+  "output_tokens": 1336,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0118
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1110-443 được ghi nhận từ t_rel = 1110 đến t_rel = 1710 với peak_mode là DEGRADED.",
+   "queue_depth xuất hiện các điểm spike đơn lẻ đạt 17.39 (cụ thể tại các mốc t_rel = 1095, 1260, 1410 với giá trị 17.4), trong khi toàn bộ thời gian còn lại queue_depth = 0.0, đúng bằng giá trị mean baseline (~5.88e-07).",
+   "flush_latency_ms dao động ổn định quanh nền bình thường (mean baseline ~812.35 ms), không có hiện tượng tăng trôi hay vượt ngưỡng cảnh báo (dao động từ 632 ms đến 959 ms).",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.05, không vượt ngưỡng 0.60/0.85) và cloud_fail_rate giữ nguyên ở mức 0.0 tuyệt đối.",
+   "Cơ chế CUSUM kích hoạt cảnh báo WARNING do drift tích lũy vượt 8.0σ dựa trên một vài biến động nhỏ thoáng qua, nhưng không có sự cố thực sự về hạ tầng WAN hay Cloud."
+  ],
+  "impact": "Hệ thống hoàn toàn ổn định, không có gián đoạn dịch vụ, không mất dữ liệu. Cảnh báo và việc chuyển mode DEGRADED xuất phát từ độ nhạy của thuật toán CUSUM đối với các biến động thống kê nhỏ lẻ (false positive).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại ngưỡng độ nhạy của thuật toán CUSUM để giảm thiểu cảnh báo giả (false positive) do các biến động thống kê nhỏ.",
+   "Giữ nguyên cấu hình phân bố hiện tại vì không có sự cố hạ tầng WAN hoặc Cloud xảy ra."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1110-443\n\n## 1. Tóm tắt\nIncident **INC-1110-443** được ghi nhận mở lúc $t_{rel} = 1110$ và đóng lúc $t_{rel} = 1710$ (tổng thời gian 600 giây) với trạng thái đỉnh là `DEGRADED`. Tuy nhiên, qua phân tích chi tiết dữ liệu vận hành qua các tool, đây là một trường hợp **không có sự cố thực sự (no_incident)** do cảnh báo giả (false positive) từ thuật toán CUSUM.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1095 - 1410$**: Xuất hiện các điểm spike đơn lẻ của `queue_depth` đạt giá trị $17.4$ (cụ thể tại $t_{rel} = 1095, 1260, 1410$).\n- **$t_{rel} = 1110$**: Vòng điều khiển chuyển trạng thái từ `NORMAL` sang `DEGRADED` do cảnh báo CUSUM (queue_depth drift tích lũy vượt $8.0\\sigma$).\n- **$t_{rel} = 1710$**: Incident kết thúc, hệ thống tự động hạ trạng thái về lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **Root Cause**: `no_incident` (Cảnh báo giả / False positive).\n- Các chỉ số hạ tầng (WAN, Cloud) hoàn toàn bình thường. Độ sâu hàng đợi `queue_depth` trong phần lớn thời gian giữ mức $0.0$, ngoại trừ vài điểm biến động rất nhỏ kích hoạt ngưỡng CUSUM.\n\n## 4. Bằng chứng cụ thể\n- **queue_depth**: Mean baseline là $5.88 \\times 10^{-7}$. Giá trị ghi nhận trong suốt incident chủ yếu là $0.0$, chỉ xuất hiện 3 điểm spike đạt $17.4$ (tại $t = 1095, 1260, 1410$), không duy trì liên tục và không đạt ngưỡng CRIT ($300$).\n- **flush_latency_ms**: Dao động ổn định quanh mức nền (`mean` ~ $812.35$ ms), dao động thấp nhất $632.05$ ms và cao nhất $959.0$ ms, cách rất xa ngưỡng cảnh báo WAN/Cloud ($5000$ ms).\n- **cloud_capacity**: Duy trì ổn định quanh mức nền $\\sim 0.05$, hoàn toàn không có dấu hiệu quá tải (ngưỡng cảnh báo $0.60$).\n- **cloud_fail_rate**: Giữ nguyên ở mức $0.0$ tuyệt đối trong toàn bộ phiên đo.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh độ nhạy của detector CUSUM đối với tín hiệu `queue_depth` để tránh trigger nhầm các biến động nhỏ lẻ.\n2. Không cần thực hiện can thiệp hạ tầng WAN hay Cloud vì hệ thống vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v19",
+ "repeat": 0
+}

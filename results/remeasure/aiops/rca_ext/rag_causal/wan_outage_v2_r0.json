@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v2_r0",
+ "scenario": "wan_outage",
+ "seed": 20261727,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-705-137",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 32594,
+  "output_tokens": 1572,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 11.3,
+  "cost_usd": 0.0137
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch tại t = 660s lên đỉnh 2441.78 batch tại t = 3060s, với tốc độ tăng tuyến tính xấp xỉ 0.8 batch/s trong suốt sự cố.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout xấp xỉ 10000 - 11350 ms từ t = 720s (so với nền ~833.25 ms) và duy trì ở mức cao này trong toàn bộ thời gian sự cố.",
+   "cloud_capacity giữ ổn định ở mức nền thấp (~0.02 - 0.08) và cloud_fail_rate hoàn toàn bằng 0.0 trong suốt toàn bộ phiên đo.",
+   "Incident mở tại t = 705s khi queue_depth đạt 30.33 batch và flush_latency_ms đạt 9494.17 ms, và tự động đóng hoàn toàn về mode NORMAL tại t = 3525s khi WAN hồi phục và hàng đợi được xả sạch về 0.0 batch."
+  ],
+  "impact": "Hàng đợi store-and-forward tại các fog gateway tích lũy tới 2441.78 batch do mất kết nối WAN hoàn toàn trong khoảng thời gian từ t = 690s đến t = 3120s, sau đó tự động xả sạch khi mạng hồi phục mà không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN kết nối giữa fog gateway và cloud (cáp quang, thiết bị định tuyến, tường lửa).",
+   "Kiểm tra luật netem/tc hoặc trạng thái giao diện mạng trên gateway biên nếu đây là môi trường thử nghiệm giả lập sự cố mất mạng hoàn toàn.",
+   "Giám sát chặt chẽ hệ thống hàng đợi store-and-forward để đảm bảo khả năng tự động xả batch không gây quá tải tạm thời cho cloud khi WAN hồi phục."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-705-137\n\n## Tóm tắt\nIncident **INC-705-137** xảy ra do **WAN đứt hẳn (wan_outage)** làm mất hoàn toàn kết nối từ các fog gateway lên cloud. Sự cố bắt đầu từ giây thứ **690**, kéo dài khoảng 2430 giây và tự động phục hồi hoàn toàn vào giây thứ **3525** sau khi kết nối WAN được khôi phục và xả sạch hàng đợi.\n\n## Dòng thời gian\n- **t = 0s đến 660s**: Hệ thống hoạt động ở trạng thái `NORMAL`, `queue_depth` = 0.0 batch, `flush_latency_ms` duy trì ổn định quanh nền (~833.25 ms).\n- **t = 690s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng loạt khởi phát lệch khỏi nền.\n- **t = 705s**: Controller mở incident ở mức `CRITICAL` do `queue_depth` đạt 30.33 batch (vượt ngưỡng warning 30) và `flush_latency_ms` đạt 9494.17 ms (vượt ngưỡng warning 5000 ms).\n- **t = 720s đến 3060s**: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh **2441.78 batch** tại t = 3060s. `flush_latency_ms` kẹt ở mức publish timeout dao động từ 10000 ms đến 11350 ms. Trong khi đó, `cloud_capacity` vẫn rất thấp (~0.02 - 0.08) và `cloud_fail_rate` = 0.0.\n- **t = 3120s**: Kết nối WAN phục hồi, hàng đợi bắt đầu được xả nhanh chóng về 0.0 batch, `flush_latency_ms` trở lại mức nền (~861.54 ms).\n- **t = 3405s**: Controller hạ thang từ `CRITICAL` xuống `DEGRADED`.\n- **t = 3525s**: Incident chính thức đóng (`DEGRADED` -> `NORMAL`) khi `queue_depth` hoàn toàn về 0.0 batch.\n\n## Nguyên nhân gốc\n**WAN đứt hẳn (`wan_outage`)**: Dấu hiệu đặc trưng là hàng đợi (`queue_depth`) tăng tuyến tính ~0.8 batch/s kết hợp với `flush_latency_ms` chạm trần timeout (~10-11 giây), trong khi các chỉ số phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường và không có lỗi xử lý.\n\n## Bằng chứng\n1. `queue_depth` tăng tuyến tính từ 0.0 batch lên đỉnh **2441.78 batch** (t = 3060s).\n2. `flush_latency_ms` tăng vọt và duy trì ở mức timeout **9494.17 ms đến 11350.03 ms** trong suốt thời gian sự cố.\n3. `cloud_capacity` duy trì ở mức thấp ổn định (`0.02` - `0.08`) và `cloud_fail_rate` = `0.0` trong toàn bộ phiên đo.\n4. Nhật ký quyết định ghi nhận mở incident lúc t = 705s với z-score của queue_depth đạt `6.33` và đóng hoàn toàn lúc t = 3525s khi xả sạch hàng đợi.\n\n## Khuyến nghị\n1. Kiểm tra vật lý và trạng thái kết nối WAN (cáp mạng, switch, router) tại các fog gateway.\n2. Kiểm tra các quy tắc cấu hình `tc/netem` nếu đây là kịch bản kiểm thử giả lập cắt đứt WAN.\n3. Theo dõi cơ chế store-and-forward để đảm bảo dung lượng lưu trữ đĩa của gateway đủ lớn cho các đợt gián đoạn kéo dài tương tự."
+ },
+ "base_case": "wan_outage_v2",
+ "repeat": 0
+}

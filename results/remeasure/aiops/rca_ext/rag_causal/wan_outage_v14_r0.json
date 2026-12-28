@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v14_r0",
+ "scenario": "wan_outage",
+ "seed": 20261739,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-900-171",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 15536,
+  "output_tokens": 1174,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0076
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.667,
+ "grounded_numbers_checked": 9,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Độ sâu hàng đợi queue_depth khởi phát tăng đồng thời với flush_latency_ms tại giây thứ 885, đạt đỉnh 1553.35 batch.",
+   "Độ trễ flush_latency_ms nhảy vọt lên mức ~8400-9400 ms (đỉnh 10414.36 ms), sát ngưỡng timeout 10000 ms của publish WAN.",
+   "Cloud capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường (no_onset), loại trừ nguyên nhân từ phía cloud.",
+   "Incident kéo dài từ giây thứ 900 đến giây thứ 3000 (tổng thời gian 2100 giây) trước khi hệ thống hồi phục về NORMAL."
+  ],
+  "impact": "Hàng đợi lưu trữ store-and-forward tăng cao đến 1553.35 batch do flush latency kẹt ở mức timeout ~10 giây, gây gián đoạn đường truyền WAN trong 2100 giây.",
+  "recommended_actions": [
+   "Kiểm tra kết nối mạng WAN, đường ống truyền dữ liệu và cấu hình băng thông giữa Fog gateway và Cloud.",
+   "Kiểm tra trạng thái bộ định tuyến (router) và các rule tc/netem (nếu có giả lập mạng).",
+   "Theo dõi khả năng xả hàng đợi (drain rate) khi hệ thống chuyển về trạng thái NORMAL."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-900-171\n\n## Tóm tắt\nIncident **INC-900-171** xảy ra trong khoảng thời gian từ giây thứ **900** đến giây thứ **3000** (tổng thời gian kéo dài 2100 giây), đạt mức cảnh báo tối đa là **CRITICAL**. Nguyên nhân gốc rễ được xác định là **wan_outage** (sự cố đứt/mất kết nối WAN nghiêm trọng), dẫn đến việc dữ liệu bị dồn ứ ở hàng đợi local và thời gian flush chạm ngưỡng timeout.\n\n## Dòng thời gian sự kiện\n- **Giây 885**: Cả hai tín hiệu `queue_depth` và `flush_latency_ms` đồng thời khởi phát tăng (onset). `queue_depth` nhích từ 0.0 lên 13.05 batch; `flush_latency_ms` nhảy vọt từ mức nền ~800 ms lên **9468.83 ms**.\n- **Giây 900**: Controller chính thức ghi nhận incident, chuyển mode từ `NORMAL` sang `CRITICAL` với `queue_depth` = 26.11 batch và `flush_latency_ms` = 8337.41 ms.\n- **Giây 900 - 2880**: Hàng đợi tiếp tục tích lũy do WAN bị gián đoạn, đạt đỉnh **1553.35 batch**, trong khi `flush_latency_ms` duy trì ở mức cao xấp xỉ timeout ~10.414 ms.\n- **Giây 2880 - 3000**: Hệ thống bắt đầu xả hàng đợi và hồi phục, controller hạ dần mode từ `CRITICAL` -> `DEGRADED` -> `NORMAL` vào giây thứ 3000.\n\n## Nguyên nhân gốc\n**wan_outage** (Mất kết nối WAN): \n- Bằng chứng rõ ràng cho thấy `flush_latency_ms` đạt đỉnh ~10.414 ms (vượt ngưỡng cảnh báo và chạm mức timeout publish WAN ~10 giây).\n- `queue_depth` tăng tuyến tính song song với thời điểm kẹt flush latency.\n- Các tín hiệu phía cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường (không có onset), qua đó khẳng định hoàn toàn không xảy ra sự cố suy thoái từ phía cloud.\n\n## Bằng chứng định lượng\n- **Queue Depth Peak**: `1553.35` batch (bắt đầu tăng từ giây 885).\n- **Flush Latency Peak**: `10414.36` ms (trong khi nền trung bình chỉ là `836.54` ms).\n- **Cloud Metrics**: `cloud_capacity` và `cloud_fail_rate` ghi nhận `no_onset`.\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra vật lý và đường truyền WAN giữa các Fog gateway và Cloud.\n2. Kiểm tra log của MQTT broker và các thiết bị mạng/router trung gian.\n3. Giám sát tốc độ xả hàng đợi (drain rate) để đảm bảo cơ chế store-and-forward hoạt động ổn định sau khi hồi phục."
+ },
+ "base_case": "wan_outage_v14",
+ "repeat": 0
+}

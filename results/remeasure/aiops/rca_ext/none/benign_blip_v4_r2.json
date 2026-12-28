@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v4_r2",
+ "scenario": "benign_blip",
+ "seed": 20261729,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-990-364",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 15804,
+  "output_tokens": 1359,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-990-364 được kích hoạt tại t_rel = 990 s do bộ phát hiện CUSUM ghi nhận drift tích luỹ vượt 8.0σ trên tín hiệu queue_depth (giá trị ghi nhận 0.0, z = -0.33).",
+   "Tại t_rel = 975 s (ngay trước khi mở incident), queue_depth có một điểm dao động nhỏ lên 14.74 batch nhưng lập tức về 0.0 ngay tại t_rel = 990 s và duy trì hoàn toàn bằng 0.0 trong toàn bộ thời gian diễn ra incident đến khi đóng tại t_rel = 1440 s.",
+   "flush_latency_ms dao động ổn định quanh mức bình thường (~700 - 980 ms, trung bình nền ~786 ms), không có hiện tượng tăng vọt hay timeout.",
+   "cloud_capacity duy trì ổn định ở mức nền rất thấp (~0.03 - 0.07, trung bình nền ~0.047).",
+   "Không có bất kỳ sự cố thực sự nào về WAN hay Cloud diễn ra; đây là hiện tượng báo động giả (false positive) do sai số thống kê của CUSUM trước một biến động cực ngắn, biên độ nhỏ."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; dịch vụ hoạt động bình thường toàn bộ thời gian, không có gián đoạn dữ liệu hay tích luỹ hàng đợi thực tế.",
+  "recommended_actions": [
+   "Theo dõi độ nhạy của bộ phát hiện CUSUM trên tín hiệu queue_depth để tránh kích hoạt các cảnh báo giả (false positive) do các biến động nhỏ thoáng qua.",
+   "Không cần thực hiện can thiệp cấu hình hoặc restart hệ thống vì đây là sự cố giả (no incident)."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-990-364\n\n## 1. Tóm tắt\nIncident **INC-990-364** được kích hoạt tự động vào lúc $t_{rel} = 990$ s dưới mức độ **DEGRADED** do bộ phát hiện CUSUM cảnh báo drift tích luỹ vượt $8.0\\sigma$ trên tín hiệu `queue_depth`. Tuy nhiên, qua kiểm tra toàn bộ các tín hiệu vận hành, hệ thống không ghi nhận bất kỳ sự cố thực tế nào. Đây là một cảnh báo giả (false positive) do dao động thoáng qua. Incident được đóng vào lúc $t_{rel} = 1440$ s.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 975$ s**: Tín hiệu `queue_depth` xuất hiện một điểm nhấp nhô nhẹ đạt **14.74** batch trước khi sụt về **0.0** batch.\n- **$t_{rel} = 990$ s**: Vòng điều khiển chuyển trạng thái từ `NORMAL` sang `DEGRADED` do CUSUM phát hiện drift tích luỹ vượt $8.0\\sigma$ (`queue_depth` = 0.0, $z = -0.33$).\n- **$t_{rel} = 990 - 1440$ s**: Toàn bộ các tín hiệu (`queue_depth`, `flush_latency_ms`, `cloud_capacity`) duy trì ổn định ở mức nền bình thường, không có hàng đợi tích luỹ hay độ trễ tăng cao.\n- **$t_{rel} = 1440$ s**: Vòng điều khiển hạ thang và đóng incident, chuyển trạng thái về `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**No Incident (Cảnh báo giả / False Positive)**: Hệ thống không gặp sự cố WAN, cloud hay quá tải biên. Nguyên nhân là do thuật toán CUSUM trên tín hiệu `queue_depth` nhạy cảm với một biến động nhỏ thoáng qua (đỉnh 14.74 batch tại $t_{rel} = 975$ s), dẫn đến tích luỹ drift vượt ngưỡng cảnh báo mặc dù trạng thái thực tế hoàn toàn bình thường.\n\n## 4. Bằng chứng\n- `queue_depth` duy trì ở mức tuyệt đối **0.0** trong toàn bộ thời gian sự cố (ngoại trừ điểm 14.74 batch duy nhất tại $t_{rel} = 975$ s).\n- `flush_latency_ms` dao động bình thường trong khoảng **621.97 ms đến 981.97 ms** (xoay quanh mức nền trung bình ~786.2 ms), không có dấu hiệu nghẽn hay timeout.\n- `cloud_capacity` ổn định ở mức rất thấp, dao động từ **0.03 đến 0.07** (nền ~0.047).\n- Nhật ký quyết định ghi nhận chuyển trạng thái dựa hoàn toàn vào tín hiệu CUSUM drift tích luỹ vượt $8.0\\sigma$ mà không có bằng chứng tắc nghẽn đi kèm.\n\n## 5. Khuyến nghị\n- Tinh chỉnh ngưỡng hoặc tham số nhạy cảm của bộ phát hiện CUSUM đối với tín hiệu `queue_depth` nhằm hạn chế các cảnh báo giả do dao động nhỏ thoáng qua.\n- Không cần thực hiện can thiệp hạ tầng hay thay đổi núm phân bố vì hệ thống vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v4",
+ "repeat": 2
+}

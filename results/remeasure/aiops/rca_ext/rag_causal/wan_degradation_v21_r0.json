@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v21_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261746,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-675-266",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 30420,
+  "output_tokens": 1369,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.0125
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Queue depth bắt đầu tăng từ t_rel=660 với tốc độ tuyến tính chậm (~0.23 batch/s), đạt đỉnh 171.57 batch tại t_rel=1740 (thay vì tăng nhanh ~0.8 batch/s và đạt timeout 10000ms như WAN đứt hoàn toàn).",
+   "Flush latency tăng lên mức dao động từ 1689ms đến 3434ms (đỉnh 3483.09ms) thay vì kẹt cứng ở timeout ~10000ms.",
+   "Cloud capacity ổn định ở mức thấp (~0.05) và cloud_fail_rate giữ nguyên ở mức 0, xác nhận phía cloud không gặp sự cố hay nghẽn cổ chai.",
+   "Hệ thống tự hồi phục hoàn toàn về queue_depth = 0 và latency bình thường (~800ms) tại t_rel=1770 - 1920."
+  ],
+  "impact": "Hệ thống chuyển sang mode DEGRADED từ t_rel=675 đến t_rel=1920 (tổng thời gian 1245 giây), queue store-and-forward tích lũy tối đa 171.57 batch, flush latency tăng cao nhưng không gây mất dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (packet loss, jitter, băng thông bị bóp nghẽn).",
+   "Kiểm tra cấu hình tc/netem hoặc thiết bị mạng trung chuyển tại các gateway biên.",
+   "Theo dõi các núm phân bố (flush frequency, GZIP compression) để tối ưu hóa lưu lượng khi WAN suy thoái."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-675-266\n\n## Tóm tắt\nIncident `INC-675-266` được ghi nhận từ giây thứ `675` đến `1920` (tổng thời gian 1245 giây) với peak mode là `DEGRADED`. Nguyên nhân gốc rễ được xác định là **WAN suy thoái (wan_degradation)**.\n\n## Dòng thời gian\n- **t_rel = 660s**: `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (khởi phát sự cố).\n- **t_rel = 675s**: Controller ghi nhận tín hiệu `queue_depth` (z=6.3, value=4.7) và `flush_latency_ms` (z=3.26, value=2426ms) vượt ngưỡng WARNING, chuyển mode hệ thống từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 660s - 1740s**: `queue_depth` tăng tuyến tính chậm từ 2.35 batch lên đỉnh `171.57 batch`. `flush_latency_ms` dao động trong khoảng từ `1689ms` đến `3434ms` (đỉnh `3483.09ms`).\n- **t_rel = 1770s**: Tình trạng nghẽn kết thúc, `queue_depth` giảm về `0` và flush latency trở về mức nền bình thường (~`700-850ms`).\n- **t_rel = 1920s**: Controller hạ thang thái, đưa hệ thống trở lại mode `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN suy thoái (wan_degradation)**: Đường truyền WAN bị suy giảm chất lượng (băng thông hẹp, độ trễ cao hoặc mất gói tin một phần), khiến dữ liệu vẫn flush được qua cloud nhưng với tốc độ chậm hơn tốc độ sinh dữ liệu, dẫn đến hàng đợi store-and-forward tích lũy từ từ. Hiện tượng này khác với WAN đứt hẳn (`wan_outage` với tốc độ tăng queue ~0.8/s và timeout flush ~10000ms) hoặc suy thoái cloud (`cloud_degradation` với queue = 0).\n\n## Bằng chứng\n- `queue_depth` tăng từ 0 lên đỉnh `171.57 batch` với tốc độ chậm (~0.23 batch/s), sau đó xả sạch về `0` tại `t_rel = 1770s`.\n- `flush_latency_ms` tăng cao bất thường nhưng dao động trong dải `1689ms - 3434ms` (đỉnh `3483.09ms`), không chạm ngưỡng timeout `10000ms`.\n- `cloud_capacity` ổn định ở mức thấp (~`0.05`) và `cloud_fail_rate` = `0.0`, loại trừ khả năng lỗi phía cloud.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (tình trạng rớt gói, độ trễ, nghẽn mạng tại các gateway biên).\n2. Kiểm tra cấu hình mạng (`tc/netem`) hoặc thiết bị định tuyến trung chuyển.\n3. Xem xét điều chỉnh núm phân bố tần suất flush hoặc mức nén GZIP nếu hiện tượng suy thoái WAN lặp lại."
+ },
+ "base_case": "wan_degradation_v21",
+ "repeat": 0
+}

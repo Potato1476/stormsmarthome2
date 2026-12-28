@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v14_r2",
+ "scenario": "wan_outage",
+ "seed": 20261739,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-900-161",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 17994,
+  "output_tokens": 1422,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.009
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều từ 0 lên đỉnh 1553.35 batch tại t=2655s với tốc độ ~0.86 batch/s",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8337.4 ms đến 10247.14 ms (vượt xa ngưỡng cảnh báo 5000 ms) trong suốt thời gian xảy ra sự cố",
+   "cloud_fail_rate giữ nguyên ở mức 0.0 xuyên suốt sự cố chứng tỏ cloud không gặp lỗi xử lý tuple",
+   "Sau t=2655s, queue_depth xả dốc về 0 tại t=2835s với tốc độ xả ~10.5 batch/s và flush_latency_ms hồi phục về mức nền ~800 ms"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn (WAN outage) trong khoảng thời gian từ t=900s đến t=2835s, khiến dữ liệu phải store-and-forward vào hàng đợi đĩa (đạt đỉnh 1553.35 batch). Tuy nhiên hệ thống store-and-forward hoạt động chính xác nên không có dữ liệu nào bị mất.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến tại các gateway biên.",
+   "Kiểm tra trạng thái cấu hình firewall hoặc quy tắc tc/netem (nếu đang chạy môi trường giả lập).",
+   "Theo dõi log kết nối MQTT client trên các fog gateway trong khoảng thời gian t=900s - t=2835s để xác định nguyên nhân mất kết nối mạng diện rộng."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-900-161\n\n## Tóm tắt\nIncident **INC-900-161** bắt đầu lúc $t=900\\text{s}$ và kết thúc lúc $t=3000\\text{s}$ (được đóng về trạng thái `NORMAL`), đạt đỉnh mức `CRITICAL`. Nguyên nhân gốc là **mất kết nối WAN hoàn toàn (wan_outage)**.\n\n## Dòng thời gian\n- **$t = 900\\text{s}$**: Hệ thống chuyển từ `NORMAL` sang `CRITICAL` do `queue_depth` đạt $26.11\\text{ batch}$ ($z = 6.33$) và `flush_latency_ms` chạm ngưỡng $8337.4\\text{ ms}$ ($\\ge 5000\\text{ ms}$).\n- **$t = 900\\text{s} \\to 2655\\text{s}$**: Đường truyền WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ $26.11\\text{ batch}$ lên đỉnh $1553.35\\text{ batch}$ với tốc độ xấp xỉ $0.86\\text{ batch/s}$. `flush_latency_ms` duy trì ở mức timeout từ $8337.4\\text{ ms}$ đến $10247.14\\text{ ms}$.\n- **$t = 2700\\text{s}$**: WAN hồi phục. `queue_depth` bắt đầu xả dốc về $0$ với tốc độ xả khoảng $10.5\\text{ batch/s}$, đồng thời `flush_latency_ms` trở về mức nền bình thường (~$861.82\\text{ ms}$).\n- **$t = 2835\\text{s}$**: `queue_depth` về mức tuyệt đối $0$, hệ thống xả hàng đợi thành công hoàn toàn.\n- **$t = 3000\\text{s}$**: Controller hạ thang trạng thái hoàn toàn về `NORMAL`.\n\n## Nguyên nhân gốc\n**wan_outage** (Đứt đường truyền WAN hoàn toàn). \n- Bằng chứng rõ ràng: `queue_depth` tăng tuyến tính ổn định với tốc độ ~0.8 a/s đặc trưng của store-and-forward khi đứt mạng, kết hợp với `flush_latency_ms` kẹt ở mức timeout (~10s) và `cloud_fail_rate` duy trì ở mức $0.0$.\n\n## Bằng chứng số liệu cụ thể\n1. `queue_depth`: Tăng từ $0$ lên đỉnh **$1553.35\\text{ batch}$** tại $t = 2655\\text{s}$, sau đó xả về $0$ lúc $t = 2835\\text{s}$.\n2. `flush_latency_ms`: Nhảy vọt lên **$8337.4\\text{ ms}$** ở thời điểm mở incident và dao động ở mức timeout cao (đỉnh **$10247.14\\text{ ms}$**) trước khi hồi phục về mức nền **$\\sim 800\\text{ ms}$**.\n3. `cloud_fail_rate`: Giữ nguyên tuyệt đối ở mức **$0.0$** trong suốt thời gian diễn ra sự cố.\n\n## Khuyến nghị\n1. Kiểm tra phần cứng mạng WAN, cáp quang và thiết bị định tuyến (router/gateway).\n2. Kiểm tra cấu hình tường lửa (firewall) hoặc các quy tắc `tc/netem` (nếu sự cố xảy ra trong môi trường thử nghiệm giả lập).\n3. Kiểm tra log MQTT client trên các fog gateway trong khoảng thời gian từ $t=900\\text{s}$ đến $t=2835\\text{s}$."
+ },
+ "base_case": "wan_outage_v14",
+ "repeat": 2
+}

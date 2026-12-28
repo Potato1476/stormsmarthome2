@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v15_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261740,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1260-237",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19783,
+  "output_tokens": 1418,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0095
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng từ 0.0 batch lên đỉnh 574.05 batch lúc t=3165s trước khi xả về 0 lúc t=3255s",
+   "flush_latency_ms tăng từ mức nền ~800 ms lên dao động trong khoảng 1800–3287 ms trong suốt thời gian sự cố (từ t=1275s đến t=3165s)",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.03–0.08 và cloud_fail_rate giữ nguyên ở mức 0.0 trong toàn bộ incident",
+   "Nhật ký quyết định ghi nhận controller chuyển từ NORMAL sang DEGRADED tại t=1260s và lên CRITICAL tại t=2145s khi queue_depth đạt 271.4 batch"
+  ],
+  "impact": "Hàng đợi store-and-forward trên fog gateway tăng dần đến 574 batch do WAN bị suy thoái (latency tăng cao 1.8s - 3.2s nhưng chưa cắt đứt hoàn toàn), khiến việc flush dữ liệu lên cloud bị chậm trễ. Không có dữ liệu bị mất (0% data loss).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và các thiết bị mạng trung gian giữa Fog gateway và Cloud",
+   "Kiểm tra cấu hình QoS và độ trễ mạng (network jitter/delay)",
+   "Theo dõi thêm các núm phân bố (flush frequency, GZIP compression) nếu hiện tượng suy thoái WAN lặp lại"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-1260-237\n\n### Tóm tắt\nIncident **INC-1260-237** diễn ra trong khoảng thời gian tương đối từ $t = 1260\\text{ s}$ đến $t = 3435\\text{ s}$. Hệ thống chuyển trạng thái từ `NORMAL` sang `DEGRADED` rồi lên `CRITICAL` do hàng đợi (`queue_depth`) tăng cao kết hợp với độ trễ flush (`flush_latency_ms`) vượt ngưỡng cảnh báo. Nguyên nhân gốc rễ được xác định là **WAN suy thoái (wan_degradation)**.\n\n### Dòng thời gian\n- **$t = 1260\\text{ s}$**: Controller phát hiện bất thường (`queue_depth` = 8.9 batch, `flush_latency_ms` = 2124.8 ms), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t = 1275\\text{ s} - 2100\\text{ s}$**: `queue_depth` tăng đều đặn từ 13.35 batch lên 267.0 batch; `flush_latency_ms` dao động trong khoảng 1800 ms đến 3287 ms.\n- **$t = 2145\\text{ s}$**: `queue_depth` đạt 271.4 batch (vượt ngưỡng cảnh báo), controller leo thang lên `CRITICAL`.\n- **$t = 3165\\text{ s}$**: `queue_depth` đạt đỉnh 574.05 batch trước khi quá trình xả dữ liệu (drain) diễn ra nhanh chóng.\n- **$t = 3255\\text{ s}$**: `queue_depth` giảm về 0.0 batch.\n- **$t = 3435\\text{ s}$**: Hệ thống hạ thang dần và trở về trạng thái `NORMAL`.\n\n### Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- `flush_latency_ms` tăng lên mức 1800–3280 ms (so với mức nền ~826 ms) nhưng không đạt mức timeout hoàn toàn (~10,000 ms của WAN outage), chứng tỏ đường truyền WAN vẫn hoạt động nhưng bị nghẽn/chậm.\n- `queue_depth` tăng liên tục (tích lũy batch do gửi chậm hơn tốc độ sinh dữ liệu) nhưng không tăng dốc đứng kiểu đứt WAN hoàn toàn.\n- Các chỉ số phía Cloud hoàn toàn khỏe mạnh (`cloud_capacity` ổn định ở mức 0.03–0.08, `cloud_fail_rate` = 0.0).\n\n### Bằng chứng\n- `queue_depth`: Tăng từ 0.0 batch (trước $t=1230\\text{ s}$) lên đỉnh 574.05 batch tại $t=3165\\text{ s}$, sau đó xả về 0.0 batch lúc $t=3255\\text{ s}$.\n- `flush_latency_ms`: Tăng từ nền ~740–830 ms lên dao động liên tục từ 1812.9 ms đến 3287.9 ms trong suốt sự cố.\n- `cloud_capacity`: Duy trì ổn định từ 0.03 đến 0.08 (dưới ngưỡng 0.60/0.85).\n- `cloud_fail_rate`: Giữ nguyên ở mức 0.0.\n\n### Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN giữa các fog gateway và cloud (băng thông, độ trễ, packet loss).\n2. Kiểm tra cấu hình mạng hoặc các thiết bị định tuyến trung gian có thể gây nghẽn cổ chai.\n3. Xem xét điều chỉnh núm phân bố tần suất flush hoặc nén GZIP nếu hiện tượng suy thoái mạng tái diễn."
+ },
+ "base_case": "wan_degradation_v15",
+ "repeat": 0
+}

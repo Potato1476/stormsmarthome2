@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v18_r0",
+ "scenario": "benign_blip",
+ "seed": 20261743,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1170-437",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23805,
+  "output_tokens": 1314,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0104
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1170-437 kéo dài từ t_rel=1170 đến t_rel=1800 (630 giây) với peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth xuất hiện 2 điểm nhọn nhỏ bất thường (13.98 batch tại t_rel=1155 và t_rel=1485), còn lại duy trì ở mức 0.0 tuyệt đối.",
+   "Flush latency duy trì ở mức bình thường (dao động quanh nền ~789 ms, chỉ có 1 điểm đạt 1062.01 ms tại t_rel=1665).",
+   "Cloud capacity hoàn toàn ổn định ở mức ~0.04-0.07 (dưới ngưỡng cảnh báo 0.60) và cloud_fail_rate = 0.0.",
+   "Công cụ phát hiện CUSUM kích hoạt cảnh báo do drift tích lũy vượt 8.0σ của queue_depth trong khi các chỉ số cốt lõi khác không có sự suy giảm thực sự về hạ tầng WAN hay Cloud."
+  ],
+  "impact": "Hệ thống chuyển sang mode DEGRADED trong 630 giây nhưng không gây mất dữ liệu hay ảnh hưởng thực tế đến năng lực xử lý luồng dữ liệu IoT.",
+  "recommended_actions": [
+   "Theo dõi thêm độ nhạy của bộ phát hiện CUSUM đối với queue_depth để tránh các cảnh báo giả do biến động nhỏ.",
+   "Kiểm tra lại cấu hình ngưỡng drift CUSUM nếu hiện tượng này lặp lại thường xuyên."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1170-437\n\n## 1. Tóm tắt\nIncident **INC-1170-437** được hệ thống MAPE-K ghi nhận và mở từ thời điểm `t_rel = 1170` và tự động đóng lại vào `t_rel = 1800` (tổng thời gian 630 giây). Trạng thái đỉnh của hệ thống đạt mức **DEGRADED**. Tuy nhiên, qua phân tích chi tiết dữ liệu vận hành, đây là một trường hợp kích hoạt cảnh báo nhầm (false positive) do thuật toán CUSUM bắt được một drift nhỏ, không có sự cố hạ tầng WAN hay Cloud thực tế nào xảy ra.\n\n## 2. Dòng thời gian\n- **t_rel = 1155**: `queue_depth` ghi nhận giá trị `13.98` batch (một điểm nhọn ngắn hạn).\n- **t_rel = 1170**: CUSUM phát hiện drift tích lũy vượt `8.0σ` của `queue_depth`, kích hoạt chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1485**: Xuất hiện thêm một điểm nhọn nhỏ `queue_depth = 13.98` batch.\n- **t_rel = 1665**: `flush_latency_ms` đạt đỉnh nhỏ `1062.01 ms` (vẫn nằm trong ngưỡng bình thường, rất xa ngưỡng cảnh báo 5000 ms).\n- **t_rel = 1800**: Hệ thống hạ thang và chuyển trạng thái về lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**Không có sự cố (no_incident / false positive)**: Bộ phát hiện CUSUM của vòng điều khiển đã nhạy cảm quá mức với một vài biến động rất nhỏ và ngắn hạn của `queue_depth`, trong khi các chỉ số cốt lõi của hệ thống (WAN flush latency, cloud capacity, cloud fail rate) hoàn toàn ổn định.\n\n## 4. Bằng chứng cụ thể\n- **Queue depth**: Duy trì ở mức `0.0` tuyệt đối trong toàn bộ phiên đo, ngoại trừ 2 điểm nhọn cô lập đạt `13.98` batch tại `t_rel = 1155` và `1485`.\n- **Flush latency**: Dao động quanh mức trung bình nền `~789 ms` (mean baseline: `789.27 ms`, variance: `5691.6`), đỉnh cao nhất chỉ là `1062.01 ms` (tại `t_rel = 1665`), hoàn toàn không có dấu hiệu đứt WAN (vốn gây timeout ~10,000 ms) hay suy thoái cloud.\n- **Cloud capacity**: Duy trì ổn định trong khoảng `0.03 - 0.07` (nền `0.048`, rất thấp so với ngưỡng cảnh báo `0.60`).\n- **Cloud fail rate**: Giữ nguyên ở mức `0.0` xuyên suốt sự cố.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét lại độ nhạy của bộ phát hiện CUSUM đối với `queue_depth` để giảm thiểu các cảnh báo giả (false positive) khi có biến động nhỏ không đáng kể.\n2. **Giám sát tiếp theo**: Không cần can thiệp hạ tầng WAN hay Cloud vì các hệ thống này hoạt động hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v18",
+ "repeat": 0
+}

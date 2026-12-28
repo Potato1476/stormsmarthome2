@@ -1,0 +1,49 @@
+{
+ "case": "wan_outage_v13_r1",
+ "scenario": "wan_outage",
+ "seed": 20261738,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-885-157",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 7907,
+  "output_tokens": 1629,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.3,
+  "cost_usd": 0.0064
+ },
+ "n_messages": 2,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.909,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-885-157 bắt đầu lúc t_rel = 885 s và kết thúc hồi phục lúc t_rel = 3240 s (tổng thời gian gián đoạn ~38 phút).",
+   "queue_depth tăng tuyến tính đều đặn từ 0.0 batch lên đỉnh 1266.18 batch lúc t_rel = 2880 s, với tốc độ tăng ~0.44 batch/s (khớp với mô hình WAN đứt hẳn và cơ chế store-and-forward).",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10400–11400 ms (vượt ngưỡng WARN 5000 ms và CRIT 15000 ms xét theo baseline mean 808.0 ms) ngay tại t_rel = 900 s và duy trì phẳng ở mức này trong suốt sự cố.",
+   "cloud_capacity dao động ổn định quanh nền thấp (~0.04 - 0.06) và cloud_fail_rate giữ nguyên tuyệt đối ở mức 0.0 tuple fail/s, loại trừ hoàn toàn khả năng nghẽn hoặc suy thoái phía Cloud.",
+   "Sau khi WAN hồi phục (sau t_rel = 2880 s), queue_depth giảm nhanh chóng về 0.0 batch vào thời điểm t_rel = 3060 s và hệ thống chuyển về trạng thái NORMAL lúc t_rel = 3240 s."
+  ],
+  "impact": "Mất kết nối truyền dữ liệu từ fog gateway lên cloud trong ~38 phút; toàn bộ dữ liệu 40 nhà được lưu an toàn trong hàng đợi đĩa (store-and-forward) đạt đỉnh 1266.18 batch và được xả thành công hoàn toàn sau khi WAN khôi phục mà không mất mát dữ liệu (0% loss).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router), và cấu hình mạng tại các gateway biên.",
+   "Kiểm tra trạng thái cáp quang, nhà mạng cung cấp dịch vụ mạng WAN giữa các trạm Fog và Cloud.",
+   "Theo dõi biểu đồ queue_depth và flush_latency_ms qua vòng điều khiển MAPE-K để đảm bảo không có sự cố tái diễn.",
+   "Không cần can thiệp Cloud EC2 hay container bolt merge vì phía Cloud hoàn toàn bình thường (fail_rate = 0.0)."
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-885-157\n\n## 1. Tóm tắt\nIncident **INC-885-157** là một sự cố **mất kết nối WAN hoàn toàn (WAN Outage)** giữa hệ thống gateway biên (Fog) và Cloud. Sự cố bắt đầu từ giây thứ **885** và kéo dài đến giây thứ **3240** (tổng thời gian ~38 phút). Cơ chế store-and-forward đã hoạt động chính xác tuyệt đối, gom toàn bộ dữ liệu vào hàng đợi đĩa local và tự động xả thành công ngay khi đường truyền WAN được khôi phục, đảm bảo **không mất mát dữ liệu (0% data loss)**.\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 885 s**: Vòng điều khiển phát hiện bất thường (`queue_depth` = 18.76 batch, z = 6.33; `flush_latency_ms` = 10715.68 ms), chuyển mode từ `NORMAL` lên `CRITICAL`.\n- **t_rel = 900 s - 2880 s**: `queue_depth` tăng tuyến tính liên tục từ 28.14 batch lên đỉnh **1266.18 batch** (tại t_rel = 2880 s) với tốc độ tăng đều ~0.44 batch/s. Trong khi đó, `flush_latency_ms` kẹt ổn định ở mức timeout khoảng **10400 – 11400 ms**.\n- **t_rel = 2925 s - 3060 s**: Đường truyền WAN hồi phục, hàng đợi (`queue_depth`) xả nhanh chóng về `0.0` batch vào t_rel = 3060 s.\n- **t_rel = 3240 s**: Hệ thống hạ thang trạng thái và chính thức trở về mode `NORMAL`.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt/Mất kết nối WAN hoàn toàn). \n- Bằng chứng phân biệt: `queue_depth` tăng tuyến tính đều đặn trong khi `flush_latency_ms` chạm mức publish timeout (~11 giây). Đồng thời, `cloud_capacity` duy trì bình thường (~0.04 - 0.06) và `cloud_fail_rate` bằng tuyệt đối `0.0` tuple fail/s, khẳng định hạ tầng Cloud hoàn toàn khỏe mạnh, sự cố nằm hoàn toàn ở đường truyền WAN.\n\n## 4. Bằng chứng định lượng (Evidence)\n- **Queue Depth**: Đạt đỉnh **1266.18 batch** (tại t_rel = 2880 s), tăng từ mức nền mean = 3.32 batch.\n- **Flush Latency**: Nhảy vọt lên mức timeout **11430.06 ms** (tại t_rel = 900 s) và duy trì trên ngưỡng cảnh báo (so với baseline mean = 808.0 ms).\n- **Cloud Metrics**: `cloud_fail_rate` = **0.0** xuyên suốt sự cố; `cloud_capacity` dao động ổn định quanh mức **0.05**.\n- **Hồi phục**: `queue_depth` giảm về **0.0** lúc t_rel = 3060 s và controller đóng incident ở t_rel = **3240 s**.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra thiết bị mạng WAN, router và kết nối vật lý tại khu vực gateway biên.\n2. Liên hệ nhà cung cấp dịch vụ viễn thông (ISP) kiểm tra đường truyền cáp quang trong khoảng thời gian sự cố.\n3. Giám sát các chỉ số `queue_depth` và `flush_latency_ms` qua bảng điều khiển SRE."
+ },
+ "base_case": "wan_outage_v13",
+ "repeat": 1
+}

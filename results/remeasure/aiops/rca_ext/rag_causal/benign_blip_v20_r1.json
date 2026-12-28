@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v20_r1",
+ "scenario": "benign_blip",
+ "seed": 20261745,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2235-447",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23487,
+  "output_tokens": 1286,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0103
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.824,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2235-447 được ghi nhận từ t_rel=2235 đến t_rel=2805 (thời lượng 570 giây) với đỉnh mode là DEGRADED.",
+   "Tín hiệu queue_depth chỉ xuất hiện đúng 2 điểm dữ liệu đạt 13.33 batch (tại t_rel=2220 và t_rel=2475), trong khi toàn bộ thời gian còn lại duy trì hoàn toàn bằng 0.0 (baseline mean là 0.000639).",
+   "flush_latency_ms dao động bình thường quanh nền 768.69 ms (tối đa trong khoảng sự cố là 1019.04 ms tại t_rel=2790), hoàn toàn không có hiện tượng nghẽn mạng hay timeout (<< ngưỡng WARN 5000 ms).",
+   "cloud_fail_rate luôn giữ nguyên mức 0.0 trong toàn bộ khoảng thời gian truy vấn.",
+   "Bảng phân tích onsets xác nhận KHÔNG có tín hiệu nào lệch khỏi nền thực sự (no_onset cho tất cả các tín hiệu), sự kiện mở incident do CUSUM kích hoạt nhầm (false positive) do dao động thống kê nhỏ, và hệ thống tự động hồi phục về NORMAL tại t_rel=2805."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu (store-and-forward an toàn, không mất dữ liệu, đây chỉ là cảnh báo giả do nhiễu thống kê).",
+  "recommended_actions": [
+   "Không cần thực hiện hành động khắc phục nào do đây là sự cố giả (no_incident).",
+   "Có thể xem xét tinh chỉnh ngưỡng nhạy cảm của CUSUM hoặc bộ lọc hysteresis nếu các cảnh báo giả tương tự xuất hiện thường xuyên."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2235-447\n\n## Tóm tắt\nIncident **INC-2235-447** ghi nhận trạng thái `DEGRADED` trong khoảng thời gian từ `t_rel = 2235` đến `t_rel = 2805` (tổng thời gian 570 giây). Sau khi kiểm tra chi tiết các chuỗi thời gian, baseline và nhật ký quyết định của controller, kết luận xác định đây là một **cảnh báo giả (false positive)** do dao động thống kê nhỏ kích hoạt CUSUM, hệ thống hoàn toàn bình thường.\n\n## Dòng thời gian\n- **t_rel = 2220**: Ghi nhận một điểm `queue_depth` đạt giá trị nhỏ `13.33` (trong khi nền là `0.0`).\n- **t_rel = 2235**: Vòng điều khiển kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth`.\n- **t_rel = 2475**: Ghi nhận thêm một điểm `queue_depth` đạt `13.33` ngắn hạn, sau đó trở về `0.0`.\n- **t_rel = 2805**: Controller tự động hạ thang trạng thái, đưa hệ thống trở lại mode `NORMAL` khi drift tích lũy suy giảm.\n\n## Nguyên nhân gốc\n- **no_incident**: Không có sự cố hạ tầng WAN hay Cloud nào xảy ra. Các biến động nhỏ của `queue_depth` chỉ là nhiễu thống kê ngắn hạn không phản ánh tình trạng quá tải hay đứt kết nối thực tế.\n\n## Bằng chứng\n1. **Queue Depth**: Ngoại trừ 2 thời điểm chớp nhoáng đạt `13.33` batch (`t_rel = 2220` và `t_rel = 2475`), toàn bộ thời gian còn lại `queue_depth` giữ giá trị tuyệt đối `0.0` (phù hợp với baseline mean `0.000639`). Không có hiện tượng tích lũy hàng đợi đặc trưng của đứt WAN (~0.8 batch/s).\n2. **Flush Latency**: Duy trì ổn định quanh giá trị nền `768.69 ms` (đỉnh cao nhất ghi nhận là `1019.04 ms` tại `t_rel = 2790`), thấp hơn rất nhiều so với ngưỡng cảnh báo `WARN >= 5000 ms`.\n3. **Cloud Fail Rate**: Duy trì ổn định ở mức `0.0` toàn bộ thời gian.\n4. **Onsets Analysis**: Bảng phân tích khởi phát xác định `no_onset` cho tất cả các tín hiệu, chứng tỏ không có sự suy giảm thực sự nào dẫn trước.\n\n## Khuyến nghị\n- Không cần thực hiện thao tác kỹ thuật nào vì hệ thống vẫn vận hành bình thường.\n- Có thể tinh chỉnh nhẹ độ nhạy của bộ phát hiện CUSUM nếu hiện tượng cảnh báo giả do nhiễu thống kê tái diễn."
+ },
+ "base_case": "benign_blip_v20",
+ "repeat": 1
+}

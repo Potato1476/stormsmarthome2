@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v16_r1",
+ "scenario": "wan_outage",
+ "seed": 20261741,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1050-166",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 7911,
+  "output_tokens": 1472,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.9,
+  "cost_usd": 0.0061
+ },
+ "n_messages": 2,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.842,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 batch lúc t=1005 lên đỉnh 1940.04 batch lúc t=3255 (tốc độ tăng ~0.82 batch/s, sát với mức tiêu chuẩn ~0.8 batch/s khi WAN đứt hẳn)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout dao động quanh 8,000–9,575 ms (vượt ngưỡng cảnh báo 5,000 ms, nền chuẩn là ~802 ms)",
+   "cloud_capacity ổn định ở mức thấp ~0.04 - 0.07 và cloud_fail_rate = 0.0 xuyên suốt sự cố, loại trừ nguyên nhân từ phía cloud",
+   "Incident kéo dài từ t=1050 đến t=3660 (tổng thời gian ~2,610 giây) trước khi hồi phục hoàn toàn về queue_depth = 0 và flush_latency_ms ~786-877 ms"
+  ],
+  "impact": "Hàng đợi lưu trữ (store-and-forward) tại các gateway biên tăng lên tối đa 1,940.04 batch do mất kết nối WAN hoàn toàn, tuy nhiên toàn bộ dữ liệu được giữ lại an toàn trên đĩa không bị mất mát.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN vật lý, đường truyền cáp quang hoặc thiết bị định tuyến giữa gateway biên và cloud",
+   "Kiểm tra log của MQTT broker và các quy tắc tường lửa (firewall / security group) chặn cổng MQTT",
+   "Theo dõi cơ chế xả hàng đợi (drain) sau khi WAN hồi phục để đảm bảo tốc độ xả đạt mức kỳ vọng ~10.5 batch/s"
+  ],
+  "report_vi": "## Báo cáo điều tra sự cố INC-1050-166\n\n### 1. Tóm tắt\nSự cố `INC-1050-166` bắt đầu vào thời điểm tương đối $t=1050$ và kéo dài đến $t=3660$ (tổng thời gian ~2,610 giây). Hệ thống chuyển sang trạng thái **CRITICAL** do mất kết nối WAN hoàn toàn, dẫn đến việc dữ liệu phải lưu trữ tạm thời tại hàng đợi biên (store-and-forward) trước khi được xả thành công về cloud và hệ thống trở lại trạng thái **NORMAL** lúc $t=3660$.\n\n### 2. Dòng thời gian\n- **$t=1005$**: Hệ thống ở trạng thái bình thường (`queue_depth` = 0, `flush_latency_ms` = 790.99 ms).\n- **$t=1050$**: Vòng điều khiển phát hiện bất thường và mở incident `INC-1050-166` (`queue_depth` = 26.04 batch, `flush_latency_ms` = 8,383.12 ms). Hệ thống chuyển từ `NORMAL` sang `CRITICAL`.\n- **$t=1050 \\rightarrow 3255$**: `queue_depth` tăng liên tục tuyến tính từ 26.04 batch lên đỉnh **1,940.04 batch** (với tốc độ tăng trung bình ~0.82 batch/s). Trong khi đó, `flush_latency_ms` duy trì ở mức timeout cao dao động từ 7,789 ms đến 9,575 ms.\n- **$t=3300 \\rightarrow 3480$**: WAN hồi phục, hàng đợi bắt đầu được xả nhanh chóng về 0 batch lúc $t=3480$, `flush_latency_ms` hạ về nền ~877 ms.\n- **$t=3660$**: Đóng incident, hệ thống quay lại trạng thái `NORMAL`.\n\n### 3. Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính đều đặn (~0.82 batch/s, khớp với tiêu chuẩn đo đạc ~0.8 batch/s khi đứt WAN) kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout cao (~8,000–9,500 ms). Đồng thời, các chỉ số của Cloud (`cloud_capacity` ổn định ở mức ~0.04–0.07 và `cloud_fail_rate` = 0.0) chứng minh phía Cloud hoàn toàn khỏe mạnh.\n\n### 4. Bằng chứng cụ thể\n- `queue_depth` tăng từ 0 (t=1005) lên đỉnh **1,940.04 batch** (t=3255).\n- `flush_latency_ms` vượt ngưỡng cảnh báo 5,000 ms, đạt đỉnh **9,575.98 ms** (trong khi baseline là ~802 ms).\n- `cloud_fail_rate` giữ nguyên ở mức **0.0** trong toàn bộ thời gian diễn ra sự cố.\n- `cloud_capacity` dao động rất thấp từ **0.03 đến 0.07** (dưới ngưỡng cảnh báo 0.60).\n\n### 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang và thiết bị định tuyến giữa các gateway biên và Cloud.\n2. Kiểm tra log kết nối mạng, quy tắc tường lửa (firewall) hoặc security group có thể đã ngắt kết nối MQTT đột ngột.\n3. Giám sát băng thông và độ ổn định đường truyền sau sự cố để phòng ngừa tái diễn."
+ },
+ "base_case": "wan_outage_v16",
+ "repeat": 1
+}

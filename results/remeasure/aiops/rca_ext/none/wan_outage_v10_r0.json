@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v10_r0",
+ "scenario": "wan_outage",
+ "seed": 20261735,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-147",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 13728,
+  "output_tokens": 1310,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0074
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở t_rel=765s lên đỉnh 1436.51 batch ở t_rel=2115s với tốc độ ~0.8 batch/s (đặc trưng WAN đứt hẳn)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10000ms (10234.96ms ở t_rel=795s) và duy trì suốt thời gian sự cố đến t_rel=2115s",
+   "Incident kéo dài từ t_rel=795s đến t_rel=2475s (tổng thời gian 1680 giây) trước khi hồi phục hoàn toàn về queue_depth = 0 và flush_latency ~741.84ms"
+  ],
+  "impact": "Hệ thống mất kết nối WAN hoàn toàn trong 1320 giây (từ t_rel=795s đến t_rel=2115s), khiến 1436 batch dữ liệu phải tích lũy vào hàng đợi store-and-forward (không mất dữ liệu) trước khi được xả thành công với tốc độ cao sau khi WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN/VPN giữa fog gateways và cloud",
+   "Kiểm tra trạng thái thiết bị định tuyến (router/switch biên) và quy tắc tường lửa (firewall/iptables)",
+   "Kiểm tra cấu hình netem / tc nếu đang chạy môi trường thử nghiệm giả lập sự cố mạng"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-795-147\n\n## Tóm tắt\nIncident `INC-795-147` xảy ra vào thời điểm `t_rel = 795s` và kéo dài đến `t_rel = 2475s` (tổng thời gian 1680 giây). Hệ thống ghi nhận mức độ nghiêm trọng đạt đỉnh `CRITICAL` do sự kết hợp giữa hàng đợi (`queue_depth`) tăng tuyến tính và độ trễ flush (`flush_latency_ms`) đạt ngưỡng timeout.\n\n## Dòng thời gian\n- **t_rel = 705s – 765s**: Hệ thống hoạt động bình thường, `queue_depth = 0.0` batch, `flush_latency_ms ~ 780ms`.\n- **t_rel = 795s**: Phát hiện sự cố, chuyển mode từ `NORMAL` sang `CRITICAL`. `queue_depth` đạt `31.57` batch (vượt ngưỡng cảnh báo `>= 30`), `flush_latency_ms` nhảy vọt lên `10234.96ms` (vượt ngưỡng cảnh báo `>= 5000`).\n- **t_rel = 795s – 2115s**: `queue_depth` tăng tuyến tính đều đặn từ `31.57` batch lên đỉnh `1436.51` batch (tốc độ tăng ~0.8 batch/s). Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức publish timeout (~10,000ms).\n- **t_rel = 2145s – 2295s**: WAN phục hồi, hàng đợi được xả nhanh chóng về `0.0` batch. Độ trễ flush trở về nền bình thường (~893ms rồi dao động quanh 750–900ms).\n- **t_rel = 2355s – 2475s**: Controller hạ dần mức cảnh báo qua `DEGRADED` rồi trở về `NORMAL` lúc `t_rel = 2475s`.\n\n## Nguyên nhân gốc\n**WAN đứt hẳn (wan_outage)**. Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính với tốc độ ~0.8 batch/s trong khi `flush_latency_ms` kẹt hoàn toàn ở mức publish timeout (~10,000ms). Không có hiện tượng suy giảm cloud vì cloud capacity và cloud fail rate không có bất thường trong thời gian này.\n\n## Bằng chứng\n- `queue_depth` tăng từ `0.0` batch (`t_rel=765s`) lên đỉnh `1436.51` batch (`t_rel=2115s`).\n- `flush_latency_ms` đạt `10234.96ms` ngay tại thời điểm mở incident (`t_rel=795s`) và duy trì ở mức ~10,000ms trong suốt sự cố.\n- Sau khi khôi phục (`t_rel=2145s`), hàng đợi xả sạch và `flush_latency_ms` trở về nền `741.84ms` (`t_rel=2475s`).\n\n## Khuyến nghị\n1. Kiểm tra vật lý và trạng thái kết nối đường truyền WAN giữa các fog gateway và Cloud.\n2. Kiểm tra log của thiết bị định tuyến biên và cấu hình rule `tc / netem` (nếu đây là môi trường test giả lập sự cố mạng).\n3. Kiểm tra dịch vụ MQTT broker phía Cloud xem có hiện tượng ngắt kết nối đột ngột hay không."
+ },
+ "base_case": "wan_outage_v10",
+ "repeat": 0
+}

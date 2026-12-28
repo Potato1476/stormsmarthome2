@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v9_r1",
+ "scenario": "wan_outage",
+ "seed": 20261734,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-960-145",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 18360,
+  "output_tokens": 1649,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.792,
+ "grounded_numbers_checked": 24,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "INC-960-145 bắt đầu lúc t_rel = 960s và kết thúc lúc t_rel = 3615s (tổng thời gian sự cố ~2655s).",
+   "queue_depth tăng tuyến tính từ 0 lên đỉnh điểm 1518.42 batch với tốc độ ~0.65 batch/s, sau đó xả sạch về 0 (tốc độ xả ~10.5 batch/s từ t_rel=3255s đến 3435s).",
+   "flush_latency_ms duy trì ổn định ở mức publish timeout ~10,671ms đến 11,904ms trong suốt sự cố (baseline trung bình là ~842ms), trước khi trở về mức bình thường ~721-900ms sau t_rel=3300s.",
+   "Bộ điều khiển chuyển từ NORMAL sang CRITICAL tại t_rel=960s do queue_depth vượt ngưỡng cảnh báo (19.47 batch) và flush_latency_ms đạt 10,671.2ms (vượt ngưỡng guard 5000ms), rồi hạ thang về NORMAL tại t_rel=3615s khi kết nối được khôi phục và xả queue thành công."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn (mất liên lạc giữa gateway biên và cloud) trong ~44.2 phút. Dữ liệu smart-plug được store-and-forward an toàn vào hàng đợi đĩa (đạt đỉnh 1518.42 batch) và được xả thành công hoàn toàn sau khi WAN hồi phục, dẫn đến 0% mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra tình trạng đường truyền WAN, cáp mạng quang hoặc thiết bị định tuyến (router/gateway) tại biên.",
+   "Kiểm tra log của nhà mạng viễn thông hoặc dịch vụ VPN/tunnel giữa Fog và Cloud trong khoảng thời gian t_rel 960 - 3615.",
+   "Đảm bảo cơ chế store-and-forward tiếp tục hoạt động ổn định và dung lượng đĩa lưu trữ batch đủ lớn cho các đợt gián đoạn dài hơn nếu cần."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-960-145)\n\n### Tóm tắt\nSự cố **INC-960-145** xảy ra trên hệ thống Fog-Cloud từ thời điểm tương đối $t = 960\\text{s}$ đến $t = 3615\\text{s}$ (kéo dài khoảng 44 phút 15 giây). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (WAN Outage)** giữa các gateway biên và Cloud, khiến các luồng flush dữ liệu gặp lỗi publish timeout và dữ liệu phải dồn vào hàng đợi store-and-forward. Nhờ kiến trúc store-and-forward, toàn bộ dữ liệu đã được giữ an toàn trên đĩa và tự động xả thành công sau khi đường truyền WAN được khôi phục hoàn toàn. **Tỷ lệ mất dữ liệu bằng 0%**.\n\n### Dòng thời gian sự cố\n- **$t = 960\\text{s}$**: Hệ thống phát hiện bất thường, controller chuyển từ mode `NORMAL` lên `CRITICAL`. Ghi nhận `queue_depth` = 19.47 batch và `flush_latency_ms` = 10,671.2 ms (vượt ngưỡng cảnh báo).\n- **$t = 960\\text{s} \\to 3255\\text{s}$**: `queue_depth` tăng đều đặn tuyến tính từ ~19.47 batch lên đỉnh điểm **1,518.42 batch** (tốc độ tích lũy ~0.65 batch/s). Trong khi đó, `flush_latency_ms` duy trì liên tục ở mức timeout ~10,000–11,900 ms.\n- **$t = 3300\\text{s} \\to 3435\\text{s}$**: Đường truyền WAN hồi phục. `flush_latency_ms` lập tức giảm về nền bình thường (~721–950 ms). `queue_depth` bắt đầu quá trình xả với tốc độ nhanh (~10.5 batch/s) và về 0 tuyệt đối từ $t = 3435\\text{s}$.\n- **$t = 3615\\text{s}$**: Controller xác nhận hệ thống ổn định và hạ thang trạng thái từ `DEGRADED` về `NORMAL`, đóng incident.\n\n### Nguyên nhân gốc\n**WAN Outage (WAN đứt hẳn)**. \n- *Bằng chứng phân biệt*: Độ sâu hàng đợi (`queue_depth`) tăng tuyến tính liên tục với tốc độ đặc trưng của mất kết nối WAN, kết hợp với độ trễ flush (`flush_latency_ms`) kẹt cứng ở mức publish timeout (~10–11 giây). Nếu là suy thoái cloud (cloud degradation), queue sẽ giữ ở mức 0 và latency trôi tăng dần; nếu là suy thoái WAN (wan degradation), queue tăng chậm và latency dao động trong khoảng 1.5–3.5 giây.\n\n### Bằng chứng định lượng\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ mức nền gần 0 lên đỉnh **1,518.42 batch**, sau đó xả sạch hoàn toàn về 0. Baseline trung bình là 4.34 batch.\n- **Độ trễ flush (`flush_latency_ms`)**: Duy trì ở mức trung bình ~10,800 ms (đạt đỉnh **11,904.59 ms**), vượt xa ngưỡng cảnh báo 5,000 ms, trong khi baseline trung bình chỉ là 842.4 ms.\n- **Hành vi Controller**: Chuyển trạng thái từ `NORMAL` $\\to$ `CRITICAL` tại $t = 960\\text{s}$ và kết thúc khôi phục về `NORMAL` tại $t = 3615\\text{s}$.\n\n### Khuyến nghị cho người vận hành\n1. Kiểm tra hạ tầng mạng WAN, thiết bị router/switch biên và đường truyền cáp quang trong khoảng thời gian sự cố.\n2. Kiểm tra log kết nối MQTT/broker giữa Fog gateway và Cloud để tìm nguyên nhân cụ thể gây mất kết nối mạng.\n3. Giám sát dung lượng phân vùng đĩa lưu trữ batch tại biên để đảm bảo an toàn cho các kịch bản WAN outage kéo dài hơn trong tương lai."
+ },
+ "base_case": "wan_outage_v9",
+ "repeat": 1
+}

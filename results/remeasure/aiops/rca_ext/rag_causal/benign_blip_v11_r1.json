@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v11_r1",
+ "scenario": "benign_blip",
+ "seed": 20261736,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2430-406",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 20876,
+  "output_tokens": 1126,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2430-406 opened at t=2430s và đóng tại t=2880s với peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth duy trì ở mức 0.0 tuyệt đối trong toàn bộ khoảng thời gian, ngoại trừ một điểm ghi nhận 24.83 batch tại t=2415s (dưới ngưỡng cảnh báo WARN >= 30.0).",
+   "Flush latency dao động ổn định quanh mức bình thường (mean ~789 ms), dao động từ 622.72 ms đến 942.39 ms, hoàn toàn nằm xa ngưỡng WARN (>= 5000 ms).",
+   "Cloud capacity dao động rất thấp (0.02 đến 0.08) và cloud_fail_rate luôn bằng 0.0, không có dấu hiệu bất thường.",
+   "Đây là một sự cố giả/blip ngắn hạn thoáng qua (noise) do CUSUM kích hoạt nhầm khi queue_depth nhích nhẹ một mẫu rồi lập tức trở về 0."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống; queue_depth không tăng, không có dữ liệu bị nghẽn hoặc mất mát.",
+  "recommended_actions": [
+   "Không cần thực hiện hành động khắc phục nào do hệ thống hoạt động hoàn toàn bình thường.",
+   "Có thể tinh chỉnh độ nhạy hoặc ngưỡng CUSUM của detector nếu hiện tượng báo động giả (blip) lặp lại nhiều lần."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2430-406\n\n## 1. Tóm tắt\nIncident **INC-2430-406** được ghi nhận mở từ thời điểm $t = 2430$s đến $t = 2880$s với chế độ đỉnh là `DEGRADED`. Tuy nhiên, qua quá trình kiểm tra chi tiết các tín hiệu vận hành qua tool, hệ thống hoàn toàn bình thường và đây là một cảnh báo giả (false positive / blip ngắn hạn) do CUSUM kích hoạt nhầm.\n\n## 2. Dòng thời gian\n- **$t = 2415$s**: `queue_depth` xuất hiện một điểm nhích nhẹ đạt **24.83** batch trước khi lập tức trở về **0.0** ở các mốc tiếp theo.\n- **$t = 2430$s**: Controller ghi nhận drift tích luỹ vượt $8.0\\sigma$ (`queue_depth`), kích hoạt mở incident với mode `DEGRADED`.\n- **$t = 2430$s – $2880$s**: Toàn bộ các tín hiệu duy trì ổn định, incident được tự động đóng vào lúc $t = 2880$s.\n\n## 3. Nguyên nhân gốc\n- **`no_incident`**: Không có sự cố hạ tầng, mạng WAN hay Cloud nào xảy ra. Sự cố xuất hiện do CUSUM phát hiện một dao động cực kỳ nhỏ và ngắn hạn (noise) dưới ngưỡng cảnh báo chính thức.\n\n## 4. Bằng chứng\n- `queue_depth`: Duy trì ở mức **0.0** trong toàn bộ incident, ngoại trừ điểm nhiễu **24.83** tại $t = 2415$s (thấp hơn ngưỡng cảnh báo `WARN >= 30.0`).\n- `flush_latency_ms`: Dao động bình thường quanh nền ($\\sim 789$ ms), với giá trị thấp nhất là **622.72 ms** và cao nhất là **942.39 ms**, cách rất xa ngưỡng cảnh báo (`WARN >= 5000 ms`).\n- `cloud_capacity`: Duy trì ổn định từ **0.02 đến 0.08** (nền $\\sim 0.047$).\n- `cloud_fail_rate`: Bằng **0.0** xuyên suốt thời gian đo.\n\n## 5. Khuyến nghị\n- Không cần can thiệp vận hành vì hệ thống không gặp sự cố thực tế.\n- Theo dõi và cân nhắc tinh chỉnh tham số CUSUM nếu hiện tượng báo động giả tương tự tái diễn."
+ },
+ "base_case": "benign_blip_v11",
+ "repeat": 1
+}

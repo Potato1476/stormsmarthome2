@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v1_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261726,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1350-270",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 27232,
+  "output_tokens": 1604,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0122
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.632,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần từ mức nền ~808.14 ms (tại t=1200s) lên đỉnh 20,993.49 ms (peak ghi nhận), và duy trì ở mức cao ~20,413.43 ms đến cuối phiên (t=5520s).",
+   "queue_depth luôn giữ bằng 0.0 tuyệt đối trong suốt toàn bộ khoảng thời gian sự cố (từ t=1200s đến t=5520s).",
+   "cloud_capacity dao động ổn định ở mức thấp ~0.03 - 0.08 (nền ~0.047) và cloud_fail_rate luôn bằng 0.0.",
+   "Incident mở tại t=1350s (chuyển sang DEGRADED do flush_latency_ms drift tích lũy) và leo thang lên CRITICAL tại t=4410s khi flush_latency_ms đạt 13,494.41 ms (vượt ngưỡng cảnh báo 5,000 ms)."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục (đạt đỉnh ~20.99 s), ảnh hưởng đến tính thời gian thực của dữ liệu phân tích trên cloud nhưng không gây mất mát dữ liệu (queue_depth = 0 do WAN vẫn hoạt động truyền tải được).",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và hiệu năng của các tiến trình xử lý / bolt merge phía Cloud EC2.",
+   "Kiểm tra băng thông và độ trễ đường truyền WAN (mặc dù WAN chưa đứt hẳn nhưng có hiện tượng nghẽn/suy thoái).",
+   "Tinh chỉnh cấu hình nén GZIP (tăng mức nén lên 9) hoặc điều chỉnh tần suất flush nếu cần thiết để giảm tải đường truyền.",
+   "Theo dõi sát các chỉ số cloud_capacity và flush_latency_ms sau khi tối ưu hóa hạ tầng Cloud."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1350-270\n\n## 1. Tóm tắt\nSự cố `INC-1350-270` được kích hoạt lúc `t = 1350s` khi tín hiệu `flush_latency_ms` có hiện tượng drift tích lũy (vượt ngưỡng CUSUM 8.0σ) và chuyển trạng thái từ `NORMAL` sang `DEGRADED`. Đến `t = 4410s`, hệ thống leo thang lên `CRITICAL` do độ trễ flush tiếp tục vượt các ngưỡng kiểm soát nghiêm ngặt hơn. Phiên đo kết thúc tại `t = 5520s` với đỉnh `flush_latency_ms` đạt `20,993.49 ms`.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 1200s - 1350s:** `flush_latency_ms` bắt đầu trôi nhẹ từ mức nền `~808.14 ms` lên `967.91 ms`.\n- **t = 1350s:** Controller ghi nhận sự cố, chuyển từ `NORMAL` sang `DEGRADED` (Cusum drift tích lũy vượt 8.0σ).\n- **t = 1350s - 4380s:** `flush_latency_ms` tiếp tục tăng đều đặn từ `~957 ms` lên `~13,193 ms`.\n- **t = 4410s:** Controller leo thang lên `CRITICAL` khi `flush_latency_ms` đạt `13,494.41 ms` (vượt ngưỡng cảnh báo `5,000 ms`).\n- **t = 4680s - 5520s:** Độ trễ tiếp tục dao động ở mức cao, đạt đỉnh `20,993.49 ms` và kết thúc phiên ở mức `20,413.43 ms`.\n\n## 3. Nguyên nhân gốc (Root Cause)\nChẩn đoán: **cloud_degradation** (Cloud suy thoái).\n*Lý do:* Tín hiệu `flush_latency_ms` tăng trôi dần liên tục theo thời gian lên tới ~21 giây, trong khi `queue_depth` vẫn giữ nguyên ở mức `0.0` tuyệt đối trong suốt sự cố. Điều này chứng tỏ đường truyền WAN vẫn hoạt động bình thường (không bị đứt hẳn), nhưng phía Cloud (hệ thống nhận và xử lý batch / bolt merge) bị chậm/nghẽn, làm gia tăng thời gian phản hồi flush.\n\n## 4. Bằng chứng cụ thể (Evidence)\n- `flush_latency_ms`: Tăng từ `808.14 ms` (t=1200s) lên đỉnh `20,993.49 ms`, kết thúc ở `20,413.43 ms` (t=5520s).\n- `queue_depth`: Giữ nguyên ở mức `0.0` xuyên suốt thời gian diễn ra sự cố.\n- `cloud_capacity`: Duy trì ổn định ở mức thấp từ `0.02` đến `0.08` (giá trị trung bình nền ~0.047).\n- `cloud_fail_rate`: Bằng `0.0` trong toàn bộ phiên đo.\n- `Decisions`: Chuyển `DEGRADED` lúc `t=1350s` và leo thang `CRITICAL` lúc `t=4410s` (giá trị `13,494.41 ms`).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra tài nguyên CPU/Memory của các dịch vụ nhận dữ liệu và bolt merge phía Cloud EC2.\n2. Kiểm tra log ứng dụng trên Cloud để tìm điểm nghẽn trong quá trình xử lý batch dữ liệu gửi lên từ các gateway biên.\n3. Tối ưu hóa cấu hình xử lý song song hoặc tăng cường năng lực hạ tầng Cloud nếu tải dữ liệu tăng cao.\n4. Cân nhắc điều chỉnh tăng mức nén GZIP (lên mức 9) nếu cần giảm kích thước gói tin truyền tải qua mạng."
+ },
+ "base_case": "cloud_degradation_v1",
+ "repeat": 0
+}

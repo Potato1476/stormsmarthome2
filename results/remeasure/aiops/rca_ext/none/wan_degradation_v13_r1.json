@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v13_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261738,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1035-232",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 14183,
+  "output_tokens": 1161,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.2,
+  "cost_usd": 0.0072
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn với tốc độ tuyến tính khoảng 0.287 batch/s từ 0.0 batch (tại t=990s) lên đỉnh 668.99 batch (tại t=3330s) rồi xả về 0.0 batch (tại t=3420s).",
+   "flush_latency_ms dao động trong khoảng 1.7s đến 3.4s (với đỉnh 3396.29 ms) trong suốt thời gian xảy ra sự cố, cao hơn mức nền bình thường ~807.6 ms nhưng không đạt mức timeout 10000 ms của WAN đứt hẳn.",
+   "Hệ thống tự động hồi phục và xả hàng đợi hoàn toàn về 0.0 batch tại t=3420s, đưa trạng thái về NORMAL lúc t=3615s."
+  ],
+  "impact": "Hàng đợi tích lũy đạt đỉnh 668.99 batch do kết nối WAN suy thoái (tốc độ gửi chậm/nghẽn một phần), tuy nhiên cơ chế store-and-forward đã hoạt động đúng thiết kế, bảo toàn dữ liệu 100% và tự động xả sạch khi mạng hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và độ trễ mạng giữa gateway biên và cloud.",
+   "Kiểm tra tải trên các interface mạng hoặc thiết bị định tuyến trung gian (router/switch).",
+   "Theo dõi các chỉ số dung lượng cloud capacity và error rate phía cloud để loại trừ khả năng nghẽn tài nguyên phía server."
+  ],
+  "report_vi": "# Báo cáo Sự cố INC-1035-232\n\n### Tóm tắt\nSự cố `INC-1035-232` bắt đầu từ `t_rel = 1035s` và kết thúc hoàn toàn tại `t_rel = 3615s` (đưa hệ thống trở lại trạng thái `NORMAL`). Nguyên nhân gốc được xác định là **WAN degradation** (suy thoái kết nối WAN).\n\n### Dòng thời gian\n- **t = 1035s**: Hệ thống chuyển từ `NORMAL` sang `DEGRADED` do `queue_depth` đạt 8.63 batch và `flush_latency_ms` tăng lên 1997.89 ms.\n- **t = 1950s**: Hệ thống leo thang lên `CRITICAL` khi `queue_depth` vượt ngưỡng cảnh báo đạt 271.91 batch.\n- **t = 3330s**: `queue_depth` đạt đỉnh cao nhất là 668.99 batch.\n- **t = 3420s**: Kết nối WAN hồi phục, hàng đợi được xả sạch hoàn toàn về 0.0 batch.\n- **t = 3615s**: Controller hạ thang trạng thái về `NORMAL`, kết thúc sự cố.\n\n### Nguyên nhân gốc\n**WAN degradation (Suy thoái WAN)**: Khác với trường hợp đứt hoàn toàn WAN (flush latency đạt timeout ~10,000 ms và queue tăng ~0.8 batch/s), sự cố này ghi nhận `flush_latency_ms` dao động trong khoảng 1,700 ms – 3,400 ms (đỉnh 3396.29 ms) — cao hơn mức nền bình thường (~807.6 ms) nhưng WAN vẫn truyền được dữ liệu với tốc độ chậm (queue tăng tuyến tính với tốc độ ~0.287 batch/s). \n\n### Bằng chứng\n- `queue_depth` tăng đều từ 0.0 batch (t=990s) lên đỉnh 668.99 batch (t=3330s) và xả về 0.0 batch (t=3420s).\n- `flush_latency_ms` dao động ổn định ở mức 1.7s – 3.4s trong suốt sự cố, không chạm ngưỡng timeout đứt mạng hoàn toàn.\n- Cơ chế store-and-forward hoạt động hiệu quả, không làm mất mát dữ liệu và tự động xả hàng đợi khi mạng thông suốt trở lại.\n\n### Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, băng thông và cácHOP mạng trung gian giữa gateway biên và cloud.\n2. Kiểm tra cấu hình QoS hoặc các thiết bị định tuyến để loại trừ tình trạng nghẽn cổ chai đường truyền.\n3. Giám sát các chỉ số cloud capacity để đảm bảo hạ tầng cloud không gặp quá tải đồng thời."
+ },
+ "base_case": "wan_degradation_v13",
+ "repeat": 1
+}

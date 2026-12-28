@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v0_r0",
+ "scenario": "benign_blip",
+ "seed": 20261725,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2235-22",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26117,
+  "output_tokens": 1209,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 11.3,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2235-22 mở lúc t_rel = 2235 s và đóng lúc t_rel = 2685 s với peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth duy trì giá trị ổn định 0.0 (ngoại trừ một điểm bất thường duy nhất đạt 23.61 tại t_rel = 2220 s trước khi về 0.0).",
+   "Bộ phát hiện CUSUM kích hoạt cảnh báo WARNING do drift tích lũy vượt 8.0σ (z = -0.33, value = 0.0).",
+   "Các tín hiệu flush_latency_ms (dao động bình thường quanh nền ~825 ms), cloud_capacity (ổn định quanh ~0.05), và cloud_fail_rate (0.0) hoàn toàn không có dấu hiệu bất thường hay suy thoái.",
+   "Không có sự cố thực tế nào trên hạ tầng WAN hay Cloud (no_onset ghi nhận toàn bộ các tín hiệu đều không có onset lệch khỏi nền)."
+  ],
+  "impact": "Không ảnh hưởng đến hạ tầng hoặc dòng dữ liệu; hệ thống hoạt động hoàn toàn bình thường (không có gián đoạn WAN hay Cloud).",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy của bộ phát hiện CUSUM cho tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do drift tích lũy khi giá trị thực tế bằng 0.",
+   "Không cần can thiệp vận hành phần cứng hay mạng vì đây là một sự cố giả (no incident)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-2235-22\n\n## 1. Tóm tắt\nIncident **INC-2235-22** được hệ thống giám sát ghi nhận và mở lúc $t_{rel} = 2235$ s, sau đó tự đóng lại lúc $t_{rel} = 2685$ s với mức đỉnh chế độ là `DEGRADED`. Tuy nhiên, qua phân tích chi tiết dữ liệu vận hành và các tín hiệu hệ thống, không có sự cố thực tế nào xảy ra trên hạ tầng WAN hay Cloud. Đây là một cảnh báo giả (false positive) do thuật toán CUSUM kích hoạt nhầm.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 2220$ s**: Ghi nhận một điểm dữ liệu `queue_depth` đạt $23.61$ trước khi lập tức trở về $0.0$.\n- **$t_{rel} = 2235$ s**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` do CUSUM phát hiện drift tích lũy vượt $8.0\\sigma$ trên tín hiệu `queue_depth`.\n- **$t_{rel} = 2685$ s**: Incident được đóng lại, hệ thống chuyển về trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**`no_incident` (Không có sự cố thực tế)**: Giá trị thực tế của `queue_depth` duy trì ổn định ở mức $0.0$, `flush_latency_ms` dao động bình thường quanh nền $\\sim 825$ ms, `cloud_capacity` ổn định ở mức $\\sim 0.05$ và `cloud_fail_rate` bằng $0.0$. Sự cố được kích hoạt thuần túy do CUSUM nhạy cảm với sai số tích lũy nhỏ.\n\n## 4. Bằng chứng\n- Trạng thái mở incident ghi nhận `queue_depth` có giá trị `0.0` với điểm z là `-0.33` nhưng CUSUM báo `drift tích luỹ vượt 8.0σ`.\n- Bảng phân tích onset (`no_onset`) xác nhận toàn bộ các tín hiệu (`queue_depth`, `flush_latency_ms`, `cloud_capacity`, `cloud_fail_rate`) đều không có hiện tượng lệch khỏi nền.\n- Dữ liệu truy vấn từ `query_metrics` cho thấy hàng đợi luôn bằng $0.0$ trong toàn bộ thời gian diễn ra incident (ngoài điểm nhảy đơn lẻ $23.61$ tại $t=2220$ s).\n\n## 5. Khuyến nghị\n- Tinh chỉnh ngưỡng nhạy của bộ phát hiện CUSUM đối với tín hiệu `queue_depth` để ngăn chặn các cảnh báo giả khi hệ thống đang vận hành hoàn toàn bình thường.\n- Không cần thực hiện thao tác kỹ thuật trên WAN hay Cloud."
+ },
+ "base_case": "benign_blip_v0",
+ "repeat": 0
+}

@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v13_r2",
+ "scenario": "wan_outage",
+ "seed": 20261738,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-885-158",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14820,
+  "output_tokens": 1382,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.2,
+  "cost_usd": 0.0079
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 885, hệ thống ghi nhận queue_depth bắt đầu tăng từ 0 lên 28.14 batch (t_rel = 900) và flush_latency_ms nhảy vọt lên mức publish timeout ~11430 ms (so với nền ~808 ms).",
+   "Trong suốt thời gian sự cố từ t_rel = 900 đến t_rel = 2880, queue_depth tăng tuyến tính đều đặn với tốc độ ~0.62 batch/s (đạt đỉnh 1266.18 batch), trong khi flush_latency_ms duy trì ổn định ở mức timeout khoảng 10000 - 11400 ms.",
+   "Hệ thống hồi phục hoàn toàn vào khoảng t_rel = 3060 khi queue_depth giảm về 0 và tốc độ xả (drain) đạt ~10.5 batch/s, flush_latency_ms quay lại mức bình thường ~830 ms."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy batch dữ liệu đạt đỉnh 1266.18 batch do mất kết nối WAN hoàn toàn trong khoảng thời gian từ t_rel = 885 đến t_rel = 3060 (không mất dữ liệu nhờ cơ chế lưu trữ đĩa).",
+  "recommended_actions": [
+   "Kiểm tra trạng thái đường truyền WAN, cáp mạng, router giữa biên (fog) và cloud.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc security group có chặn cổng MQTT/TCP tới cloud hay không.",
+   "Kiểm tra dịch vụ MQTT broker và network interface trên cloud EC2."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-885-158\n\n## 1. Tóm tắt\nSự cố **INC-885-158** xảy ra vào thời điểm tương đối $t_{rel} = 885$ s và kéo dài đến $t_{rel} = 3240$ s (tổng thời gian khoảng 39 phút). Hệ thống ghi nhận hiện tượng đứt kết nối WAN hoàn toàn, dẫn đến việc dữ liệu phải lưu trữ tạm thời trên đĩa (store-and-forward) trước khi được xả thành công về cloud khi kết nối được khôi phục.\n\n## 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 815 - 855$ s:** Hệ thống ở trạng thái bình thường (`NORMAL`), `queue_depth` = 0 và `flush_latency_ms` $\\approx 774 - 854$ ms.\n- **$t_{rel} = 885$ s:** Controller phát hiện bất thường (`CRITICAL`), `queue_depth` tăng lên 18.76 batch ($z = 6.33$), `flush_latency_ms` chạm ngưỡng 10715.68 ms.\n- **$t_{rel} = 900 - 2880$ s:** `queue_depth` tăng tuyến tính đều đặn từ 28.14 batch lên đỉnh 1266.18 batch (tốc độ tăng ~0.62 batch/s). `flush_latency_ms` duy trì ở mức publish timeout khoảng $10000 - 11400$ ms.\n- **$t_{rel} = 2925 - 3015$ s:** Kết nối WAN hồi phục, hàng đợi bắt đầu được xả ngược về cloud với tốc độ cao (~10.5 batch/s), `queue_depth` giảm từ 1127.44 batch xuống 0.\n- **$t_{rel} = 3060 - 3240$ s:** Hệ thống hoàn toàn ổn định trở lại, `queue_depth` = 0, `flush_latency_ms` về mức bình thường ($\\approx 830$ ms), controller hạ thang và đóng incident tại $t_{rel} = 3240$ s.\n\n## 3. Nguyên nhân gốc\n- **WAN Outage (WAN đứt hẳn):** Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính liên tục trong khi `flush_latency_ms` kẹt cứng ở mức timeout (~11 s). Không có hiện tượng trôi latency dần (loại trừ cloud degradation) hay dao động nhẹ (loại trừ WAN degradation).\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ 0 lên đỉnh 1266.18 batch tại $t_{rel} = 2880$ s.\n- `flush_latency_ms` nhảy vọt từ nền ~808 ms lên mức timeout liên tục từ 10000 ms đến 11430 ms trong suốt sự cố.\n- Tốc độ xả hàng đợi đạt khoảng 10.5 batch/s khi hồi phục ($t_{rel} = 2925 - 3060$ s), đưa `queue_depth` về 0 tuyệt đối và giữ an toàn 100% dữ liệu.\n\n## 5. Khuyến nghị\n1. Kiểm tra vật lý đường truyền WAN, thiết bị định tuyến (router) tại trạm biên.\n2. Kiểm tra cấu hình mạng, tường lửa hoặc chính sách định tuyến giữa gateway fog và cloud.\n3. Giám sát các log kết nối MQTT trên broker phía cloud trong khung thời gian $t_{rel} = 885 - 3060$ s."
+ },
+ "base_case": "wan_outage_v13",
+ "repeat": 2
+}

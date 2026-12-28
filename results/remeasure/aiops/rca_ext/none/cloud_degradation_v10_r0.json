@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v10_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261735,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-975-297",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 26637,
+  "output_tokens": 1419,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 8,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.917,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục và trôi dần từ nền ~800 ms lên ~983.4 ms tại t_rel = 975 s (kích hoạt CUSUM vượt 8.0σ) và đạt đỉnh 20,972.7 ms tại t_rel = 4305 s.",
+   "queue_depth duy trì hoàn toàn bằng 0.0 xuyên suốt toàn bộ sự cố (từ t_rel = 900 s đến t_rel = 4800 s), chứng tỏ WAN vẫn sống và không có hiện tượng mất kết nối hay tích lũy batch.",
+   "cloud_capacity ổn định ở mức thấp ~0.05 và cloud_fail_rate = 0.0, loại trừ khả năng quá tải hoặc lỗi phía cloud."
+  ],
+  "impact": "Flush latency tăng cao liên tục (đỉnh ~20.9 giây) làm hệ thống chuyển từ NORMAL sang DEGRADED và CRITICAL; tuy nhiên do queue_depth = 0 nên không có dữ liệu bị mất hoặc kẹt hàng đợi biên.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tài nguyên của các container/service phía Cloud EC2 nhận dữ liệu flush.",
+   "Kiểm tra đường truyền WAN giữa biên và cloud (băng thông, độ trễ mạng, routing hops).",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc window nếu cần tối ưu hóa gói tin gửi lên cloud trong điều kiện độ trễ cao."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố INC-975-297\n\n## 1. Tóm tắt\nSự cố **INC-975-297** bắt đầu từ `t_rel = 975 s` khi vòng điều khiển ghi nhận tín hiệu `flush_latency_ms` trôi tăng dần vượt ngưỡng thống kê, khiến hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` và sau đó lên `CRITICAL` vào `t_rel = 3525 s` (đỉnh điểm đạt `20,972.7 ms` tại `t_rel = 4305 s`). Sự cố kéo dài cho đến khi phiên đo kết thúc và bị đóng cưỡng bức tại `t_rel = 4830 s`.\n\n## 2. Dòng thời gian\n- **t_rel = 975 s**: `flush_latency_ms` đạt `983.4 ms`, kích hoạt cảnh báo CUSUM (drift vượt `8.0σ`). Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 3525 s**: `flush_latency_ms` tăng lên `13,169.0 ms` (vượt ngưỡng cảnh báo 5000 ms), controller chuyển trạng thái từ `DEGRADED` sang `CRITICAL`.\n- **t_rel = 4305 s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức `20,972.7 ms`.\n- **t_rel = 4830 s**: Phiên đo kết thúc, incident bị đóng cưỡng bức.\n\n## 3. Nguyên nhân gốc\nDựa trên phân tích các tín hiệu vận hành:\n- `flush_latency_ms` tăng trôi dần từ nền lên rất cao (đỉnh ~20.9s).\n- `queue_depth` duy trì tuyệt đối ở mức `0.0` trong toàn bộ thời gian sự cố.\n- `cloud_capacity` ổn định ở mức thấp (~0.05) và `cloud_fail_rate = 0.0`.\n\nTheo quy tắc phân biệt trong kiến trúc Fog-Cloud, đây là dấu hiệu điển hình của **cloud_degradation** (Cloud suy thoái): WAN vẫn hoạt động bình thường (không có batch tích lũy trong hàng đợi, queue = 0), không có lỗi tuple từ cloud (`fail_rate = 0`), nhưng thời gian xử lý/phản hồi của các tiến trình phía cloud chậm dần đều làm độ trễ flush trôi tăng cao liên tục.\n\n## 4. Bằng chứng cụ thể\n- **Flush latency**: Tăng từ nền ~800 ms lên `983.4 ms` tại t_rel = 975 s và đạt đỉnh `20,972.7 ms` tại t_rel = 4305 s.\n- **Queue depth**: Giữ nguyên ở mức `0.0` xuyên suốt từ t_rel = 900 s đến t_rel = 4800 s.\n- **Cloud metrics**: `cloud_capacity` dao động ổn định quanh mức `0.03 – 0.08` (trung bình ~0.05) và `cloud_fail_rate` giữ nguyên `0.0`.\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên (CPU, I/O, memory) của các service/container nhận dữ liệu trên Cloud EC2 để tìm nguyên nhân gây chậm trễ xử lý.\n2. Kiểm tra đường truyền mạng WAN giữa biên và cloud xem có hiện tượng nghẽn mạng cục bộ hoặc tăng hop latency.\n3. Xem xét điều chỉnh cấu hình núm phân bố hoặc tối ưu hóa payload GZIP nếu độ trễ cloud tiếp tục duy trì cao."
+ },
+ "base_case": "cloud_degradation_v10",
+ "repeat": 0
+}

@@ -1,0 +1,27 @@
+{
+ "case": "cloud_degradation_v20_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261745,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-339",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 38117,
+  "output_tokens": 1637,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.0,
+  "cost_usd": 0.0155
+ },
+ "n_messages": 8,
+ "predicted": null,
+ "correct": false,
+ "base_case": "cloud_degradation_v20",
+ "repeat": 2
+}

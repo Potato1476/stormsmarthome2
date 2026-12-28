@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v23_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261748,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1095-336",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 21246,
+  "output_tokens": 1385,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.0098
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~940 ms tại t=1005s lên đỉnh 20921.14 ms tại t=5565s",
+   "queue_depth giữ nguyên ở mức tuyệt đối 0.0 từ t=1005s đến t=5565s",
+   "cloud_capacity ổn định ở mức nền thấp từ 0.03 đến 0.07 trong suốt sự cố",
+   "Controller ghi nhận chuyển DEGRADED lúc t=1095s do flush_latency drift tích lũy và leo thang lên CRITICAL lúc t=4530s khi flush_latency vượt 5000 ms (đạt 13912.14 ms)"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh >20 giây), ảnh hưởng tới hiệu năng đồng bộ thời gian thực của hệ thống fog-cloud nhưng không làm mất dữ liệu (queue_depth = 0 do WAN vẫn hoạt động).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên (CPU, memory, I/O) của hạ tầng Cloud và các dịch vụ nhận dữ liệu phía Cloud",
+   "Kiểm tra độ trễ mạng WAN giữa các fog gateway và cloud (mặc dù WAN không đứt nhưng có thể đang bị nghẽn cổ chai hoặc suy giảm băng thông)",
+   "Xem xét điều chỉnh các núm phân bố nén (GZIP) hoặc tần suất flush nếu cần thiết để giảm tải đường truyền"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1095-336\n\n## 1. Tóm tắt\nIncident `INC-1095-336` được phát hiện lúc `t=1095s` khi vòng điều khiển ghi nhận tín hiệu `flush_latency_ms` có hiện tượng drift tích lũy. Sự cố leo thang lên mức `CRITICAL` vào lúc `t=4530s` và tiếp tục kéo dài cho đến khi phiên đo kết thúc tại `t=5595s`. Nguyên nhân gốc rễ được xác định là **Cloud Degradation** (Cloud suy thoái), nơi tài nguyên hoặc dịch vụ tiếp nhận phía cloud bị chậm dần làm độ trễ flush tăng cao liên tục trong khi đường truyền WAN vẫn hoạt động bình thường (`queue_depth = 0`).\n\n## 2. Dòng thời gian\n- **t = 1005s - 1095s**: `flush_latency_ms` bắt đầu trôi nhẹ từ ~940 ms lên ~977 ms. `queue_depth` duy trì ở mức `0.0`.\n- **t = 1095s**: Vòng điều khiển chuyển trạng thái từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM của `flush_latency_ms` (drift tích lũy vượt 8.0σ).\n- **t = 4530s**: `flush_latency_ms` đạt 13912.14 ms (vượt ngưỡng cảnh báo 5000 ms), controller chuyển trạng thái từ `DEGRADED` sang `CRITICAL`.\n- **t = 5565s - 5595s**: `flush_latency_ms` đạt đỉnh 20921.14 ms. Incident bị đóng cưỡng bức để phân tích khi phiên đo kết thúc.\n\n## 3. Nguyên nhân gốc\n- **Cloud Degradation (Cloud suy thoái)**: \n  - `flush_latency_ms` tăng tuyến tính từ ~940 ms lên hơn 20.000 ms.\n  - `queue_depth` luôn giữ nguyên ở mức `0.0` trong toàn bộ sự cố, chứng tỏ Store-and-Forward không phải kích hoạt do đứt WAN; dữ liệu vẫn được đẩy đi liên tục nhưng bị kẹt/chậm ở phía cloud.\n  - `cloud_capacity` ổn định ở mức thấp (dao động 0.03 - 0.07), không có hiện tượng quá tải capacity bolt merge.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Tăng từ `943.93 ms` (t=1005s) lên `20921.75 ms` (t=5565s).\n- **queue_depth**: Duy trì tuyệt đối ở mức `0.0` qua tất cả các mốc thời gian từ t=1005s đến t=5565s.\n- **cloud_capacity**: Biến động bình thường từ `0.03` đến `0.07`.\n- **Controller Decisions**: Chuyển `DEGRADED` tại t=1095s (flush_latency = 977.04 ms, CUSUM drift vượt 8.0σ) và chuyển `CRITICAL` tại t=4530s (flush_latency = 13912.14 ms >= 5000 ms).\n\n## 5. Khuyến nghị\n1. Kiểm tra tải CPU, bộ nhớ và hệ thống mạng của các EC2 instance hoặc dịch vụ nhận dữ liệu trên Cloud.\n2. Kiểm tra log của các service ingestion/merge phía Cloud để tìm điểm nghẽn xử lý (bottleneck).\n3. Theo dõi sát sao các chỉ số mạng WAN và Cloud capacity để đánh giá khả năng mở rộng tài nguyên khi hệ thống tăng tải."
+ },
+ "base_case": "cloud_degradation_v23",
+ "repeat": 0
+}

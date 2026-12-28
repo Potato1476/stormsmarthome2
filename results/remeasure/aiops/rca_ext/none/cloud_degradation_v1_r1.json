@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v1_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261726,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1350-271",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 27190,
+  "output_tokens": 2826,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 11.1,
+  "cost_usd": 0.0152
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~808.14 ms (tại t=1200 s) lên đỉnh 20993.49 ms (tại t=4980 s)",
+   "queue_depth luôn giữ bằng 0.0 tuyệt đối trong toàn bộ khoảng thời gian từ t=1200 s đến t=5520 s",
+   "cloud_capacity dao động ổn định ở mức bình thường thấp (~0.03 đến 0.08, nền ~0.047)",
+   "controller chuyển trạng thái từ NORMAL sang DEGRADED tại t=1350 s và leo thang lên CRITICAL tại t=4410 s khi flush_latency_ms đạt 13494.41 ms vượt ngưỡng cảnh báo"
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây), kích hoạt trạng thái CRITICAL của hệ thống nhưng không làm mất dữ liệu hay gây nghên hàng đợi biên (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tải của hạ tầng Cloud / EC2 nhận dữ liệu flush",
+   "Kiểm tra tài nguyên mạng và băng thông WAN phía cloud / đường truyền kết nối fog-cloud",
+   "Theo dõi tiến trình xử lý batch merge phía cloud để phát hiện điểm nghẽn tiềm ẩn",
+   "Xem xét điều chỉnh các núm phân bố hoặc cấu hình timeout nếu hiện tượng suy thoái cloud kéo dài"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-1350-271)\n\n## Tóm tắt\nIncident `INC-1350-271` bắt đầu từ thời điểm $t = 1350\\text{ s}$ và kéo dài đến khi phiên đo kết thúc tại $t = 5520\\text{ s}$ (đóng cưỡng bức). Hệ thống ghi nhận trạng thái cao nhất là `CRITICAL`. Nguyên nhân gốc rễ được xác định là **Cloud Degradation (Cloud suy thoái)**: tài nguyên phía cloud xử lý chậm dần làm độ trễ flush tăng cao liên tục, trong khi đường truyền WAN vẫn hoạt động bình thường và hàng đợi biên không bị ùn ứ.\n\n## Dòng thời gian\n- **$t = 1200\\text{ s} - 1350\\text{ s}$**: `flush_latency_ms` bắt đầu trôi tăng nhẹ từ $808.14\\text{ ms}$ lên $967.91\\text{ ms}$.\n- **$t = 1350\\text{ s}$**: Controller phát hiện drift CUSUM vượt ngưỡng, chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t = 1440\\text{ s} - 4380\\text{ s}$**: `flush_latency_ms` tiếp tục leo thang đều đặn từ $1041.32\\text{ ms}$ lên $13193.75\\text{ ms}$.\n- **$t = 4410\\text{ s}$**: `flush_latency_ms` đạt $13494.41\\text{ ms}$ (vượt ngưỡng cảnh báo $5000\\text{ ms}$), controller leo thang lên trạng thái `CRITICAL`.\n- **$t = 4980\\text{ s}$**: `flush_latency_ms` đạt đỉnh cao nhất là $20993.49\\text{ ms}$.\n- **$t = 5520\\text{ s}$**: Phiên đo kết thúc, incident bị đóng cưỡng bức ở mức `CRITICAL`.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái)**. \nTheo tài liệu phân biệt kỹ thuật:\n1. `queue_depth` duy trì ở mức **0.0 tuyệt đối** trong toàn bộ incident.\n2. `flush_latency_ms` trôi **tăng dần** theo thời gian từ ~800 ms lên tới ~21 000 ms.\n3. `cloud_capacity` vẫn ở mức thấp bình thường (~0.05).\nĐiều này chứng tỏ WAN hoàn toàn bình thường (không bị đứt vì queue không tăng), nhưng phía Cloud gặp vấn đề xử lý chậm (degradation), dẫn đến thời gian phản hồi flush bị kéo dài đáng kể.\n\n## Bằng chứng\n- **flush_latency_ms**: Tăng từ $808.14\\text{ ms}$ ($t=1200\\text{ s}$) lên đỉnh $20993.49\\text{ ms}$ ($t=4980\\text{ s}$).\n- **queue_depth**: Giữ nguyên ở mức $0.0$ xuyên suốt từ $t=1200\\text{ s}$ đến $t=5520\\text{ s}$.\n- **cloud_capacity**: Dao động ổn định trong khoảng $0.02 - 0.08$ (trung bình nền ~0.047).\n- **Controller Decisions**: Chuyển sang `DEGRADED` tại $t=1350\\text{ s}$ do CUSUM drift, và lên `CRITICAL` tại $t=4410\\text{ s}$ khi `flush_latency_ms` đạt $13494.41\\text{ ms}$.\n\n## Khuyến nghị\n1. Kiểm tra tải CPU/Memory và hiệu năng của các dịch vụ nhận dữ liệu flush phía Cloud (EC2 instances, dịch vụ bolt merge).\n2. Kiểm tra log ứng dụng cloud để tìm các điểm nghẽn (bottleneck) hoặc độ trễ I/O đĩa/database.\n3. Giám sát chặt chẽ `flush_latency_ms` và xem xét điều chỉnh timeout hoặc tối ưu hóa quá trình xử lý batch phía cloud nếu hiện tượng tái diễn."
+ },
+ "base_case": "cloud_degradation_v1",
+ "repeat": 1
+}

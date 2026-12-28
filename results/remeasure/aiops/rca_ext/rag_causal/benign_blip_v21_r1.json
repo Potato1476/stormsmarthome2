@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v21_r1",
+ "scenario": "benign_blip",
+ "seed": 20261746,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1680-450",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 30539,
+  "output_tokens": 1458,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0128
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1680-450 xảy ra từ t_rel = 1680 đến 2400 s với peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth chỉ xuất hiện 3 điểm spike đơn lẻ rất ngắn đạt 29.69 batch tại các thời điểm t_rel = 1665, 1830 và 2190 s (trong đó Z = -0.33, giá trị thực tế tại thời điểm mở incident t_rel = 1680 là 0.0), không có xu hướng tăng tuyến tính hay tích lũy kéo dài.",
+   "Các tín hiệu khác hoàn toàn ổn định: flush_latency_ms dao động bình thường quanh nền ~815 ms (tối đa 1047 ms lúc t_rel = 2130 s, rất xa ngưỡng cảnh báo WAN đứt / suy thoái), cloud_capacity ổn định ở mức nền ~0.05 và cloud_fail_rate luôn bằng 0.0.",
+   "Controller kích hoạt mode DEGRADED dựa trên cảnh báo CUSUM giả (drift tích lũy vượt 8.0σ trên tín hiệu queue_depth nhiễu nhẹ) nhưng nhanh chóng hạ thang về NORMAL tại t_rel = 2400 s khi không ghi nhận sự cố thực tế."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; đây là sự cố giả (false positive) do bộ phát hiện CUSUM nhạy cảm với biến động nhỏ của queue_depth.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng độ nhạy CUSUM và tham số drift của bộ phát hiện queue_depth để tránh kích hoạt cảnh báo giả khi queue_depth cơ bản bằng 0.",
+   "Giữ nguyên cấu hình phân bố hệ thống vì các kết nối WAN và Cloud hoàn toàn khỏe mạnh."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1680-450\n\n## Tóm tắt\nIncident **INC-1680-450** ghi nhận hệ thống chuyển sang mode **DEGRADED** từ `t_rel = 1680` đến `t_rel = 2400` (tổng thời gian 720 giây). Tuy nhiên, sau khi phân tích chi tiết qua các công cụ đo lường và baseline, đây là một **sự cố giả (false positive)** do thuật toán CUSUM trên tín hiệu `queue_depth` nhạy cảm quá mức với nhiễu thống kê, không có sự cố phần cứng, mạng WAN hay Cloud nào xảy ra.\n\n## Dòng thời gian\n- **`t_rel = 1665 s`**: `queue_depth` ghi nhận spike ngắn đơn lẻ đạt `29.69` batch.\n- **`t_rel = 1680 s`**: Incident mở (`peak_mode: DEGRADED`). Bộ điều khiển ghi nhận cảnh báo CUSUM từ `queue_depth` (giá trị thực tế tại thời điểm mở là `0.0`, Z = `-0.33`, chi tiết: *\"drift tích lũy vượt 8.0σ\"*).\n- **`t_rel = 1830 & 2190 s`**: Xuất hiện thêm hai điểm spike ngắn `29.69` batch ở `queue_depth`, các thời điểm còn lại queue giữ nguyên `0.0`.\n- **`t_rel = 2400 s`**: Incident được đóng tự động, hệ thống chuyển trạng thái về **`NORMAL`**.\n\n## Nguyên nhân gốc\n**`no_incident`** (Sự cố giả / False Positive). \nHệ thống hoàn toàn bình thường. Độ lệch CUSUM trên `queue_depth` vượt ngưỡng 8.0σ do nhiễu đo lường nhỏ, kích hoạt nhầm mode DEGRADED.\n\n## Bằng chứng\n1. **`queue_depth`**: Giá trị thực tế trong phần lớn thời gian bằng `0.0` tuyệt đối (khớp với baseline mean `0.00018`). Chỉ có 3 điểm spike đơn lẻ đạt `29.69` batch (`1665`, `1830`, `2190 s`) rồi lập tức về `0.0`, hoàn toàn không có hiện tượng tăng tuyến tính ~0.8 batch/s đặc trưng của WAN outage.\n2. **`flush_latency_ms`**: Dao động ổn định quanh nền `815.11 ms` (giá trị cao nhất chỉ đạt `1047.6 ms` tại `2130 s`), hoàn toàn nằm dưới ngưỡng cảnh báo (`5000 ms`).\n3. **`cloud_capacity` & `cloud_fail_rate`**: `cloud_capacity` duy trì ổn định ở mức nền `~0.05` (rất xa ngưỡng 0.60/0.85), và `cloud_fail_rate` luôn bằng `0.0` fail/s xuyên suốt phiên đo.\n4. **Nhật ký Controller**: Controller ghi nhận chuyển trạng thái `NORMAL -> DEGRADED` tại `1680 s` và `DEGRADED -> NORMAL` tại `2400 s` đúng theo cơ chế hysteresis của vòng điều khiển MAPE-K.\n\n## Khuyến nghị\n- Tinh chỉnh tham số và ngưỡng độ nhạy của thuật toán CUSUM đối với tín hiệu `queue_depth` để hạn chế các cảnh báo giả do nhiễu biên độ nhỏ.\n- Không cần thực hiện can thiệp hạ tầng WAN hay Cloud vì các dịch vụ đều hoạt động ở trạng thái tối ưu."
+ },
+ "base_case": "benign_blip_v21",
+ "repeat": 1
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v4_r2",
+ "scenario": "wan_outage",
+ "seed": 20261729,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-915-131",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 16284,
+  "output_tokens": 1464,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.4,
+  "cost_usd": 0.0085
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.842,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-915-131 bắt đầu tại t_rel = 915 s và kết thúc hồi phục tại t_rel = 2880 s (tổng thời gian sự cố khoảng 1965 s / ~32.7 phút).",
+   "queue_depth tăng tuyến tính từ 0.0 batch lên đỉnh 1341.33 batch tại t_rel = 2550 s (tốc độ tích lũy ~0.55 batch/s), sau đó xả sạch về 0.0 batch tại t_rel = 2700 s.",
+   "flush_latency_ms nhảy vọt từ mức nền ~822 ms lên duy trì ổn định quanh 7700 - 9500 ms (đỉnh 9685.7 ms, tiệm cận publish timeout ~10000 ms) trong suốt thời gian xảy ra sự cố, rồi đột ngột trở về mức bình thường ~690-870 ms ngay khi WAN hồi phục.",
+   "Controller ghi nhận trạng thái CRITICAL và các chuyển đổi mode tương ứng trong suốt thời gian gián đoạn WAN."
+  ],
+  "impact": "Hàng đợi Store-and-Forward tại các gateway biên phình to tối đa 1341.33 batch do không thể gửi dữ liệu lên cloud qua WAN. Tuy nhiên, toàn bộ dữ liệu được lưu trữ an toàn trên đĩa và được xả thành công hoàn toàn sau khi WAN khôi phục (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa các gateway biên và cloud (kiểm tra netem / tc nếu là môi trường thử nghiệm).",
+   "Kiểm tra trạng thái kết nối MQTT broker trên Cloud và tường lửa (firewall) trung tâm trong khoảng thời gian t_rel 915 - 2700 s.",
+   "Theo dõi thêm các núm phân bố (flush multiplier, gzip) nếu cần tối ưu hóa tốc độ xả hàng đợi khi WAN phục hồi sau sự cố kéo dài."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-915-131)\n\n### 1. Tóm tắt\nIncident **INC-915-131** ghi nhận sự cố mất kết nối mạng WAN nghiêm trọng (WAN outage) kéo dài khoảng 32,7 phút. Hệ thống Store-and-Forward đã hoạt động chính xác khi lưu trữ toàn bộ dữ liệu vào đĩa cục bộ, và tự động xả toàn bộ hàng đợi ngay sau khi WAN hồi phục mà không bị mất mát dữ liệu.\n\n### 2. Dòng thời gian (Timeline)\n- **t_rel = 915 s**: Hệ thống phát hiện bất thường, chuyển mode sang `CRITICAL`. `queue_depth` bắt đầu tăng ($z = 6.33$, giá trị 24.17 batch), `flush_latency_ms` chạm mốc 8851.0 ms (vượt ngưỡng cảnh báo $\\ge 5000\\text{ ms}$).\n- **t_rel = 915 – 2550 s**: `queue_depth` tăng tuyến tính đều đặn từ 0 lên đỉnh điểm **1341.33 batch** vào lúc t_rel = 2550 s. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức cao từ 7700 ms đến 9500 ms (đỉnh **9685.7 ms**), tiệm cận thời gian timeout của kết nối.\n- **t_rel = 2550 – 2700 s**: WAN hồi phục, hàng đợi được xả nhanh chóng về **0.0 batch** vào t_rel = 2700 s.\n- **t_rel = 2880 s**: Controller chính thức đóng incident và đưa hệ thống trở lại mode `NORMAL` sau khi các chỉ số ổn định hoàn toàn.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage**: Mạng WAN giữa các gateway biên và Cloud bị đứt hoàn toàn trong khoảng thời gian từ t_rel = 915 s đến t_rel = 2550 s. \n\n### 4. Bằng chứng (Evidence)\n- **Queue Depth**: Tăng tuyến tính từ 0.0 batch lên đỉnh **1341.33 batch** (vượt xa baseline mean ~1.36 batch). Sau khi mạng thông suốt, tốc độ xả đạt mức cao cho đến khi về lại 0.0 batch tại t_rel = 2700 s.\n- **Flush Latency**: Tăng vọt từ mức nền trung bình ~822.27 ms lên dao động ổn định trong khoảng **7700 – 9500 ms** (đỉnh **9685.69 ms**), phản ánh hiện tượng timeout khi kết nối MQTT/WAN không phản hồi. Ngay khi sự cố chấm dứt, độ trễ lập tức quay về mức nền bình thường (~690 – 870 ms).\n- **Controller Decisions**: Controller MAPE-K chuyển sang mode `CRITICAL` ngay khi phát hiện queue tăng và latency vượt ngưỡng guard, sau đó hạ dần và đóng incident tại t_rel = 2880 s.\n\n### 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra hạ tầng đường truyền WAN, các thiết bị định tuyến (router) và quy tắc cấu hình mạng (như `tc` / `netem` nếu chạy trong môi trường lab) tại thời điểm t_rel = 915 – 2700 s.\n2. Kiểm tra log của MQTT broker và tường lửa (firewall) phía Cloud để xác định nguyên nhân gốc rễ gây đứt kết nối mạng đột ngột.\n3. Xem xét điều chỉnh núm phân bố flush (nếu cần thiết) để tối ưu hóa tốc độ xả hàng đợi khi gặp các sự cố WAN kéo dài."
+ },
+ "base_case": "wan_outage_v4",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v21_r2",
+ "scenario": "benign_blip",
+ "seed": 20261746,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1680-451",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 17874,
+  "output_tokens": 1178,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.5,
+  "cost_usd": 0.0083
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1680-451 kéo dài từ t_rel=1680 đến t_rel=2400 (720 giây).",
+   "Tín hiệu queue_depth xuất hiện các điểm gai đơn lẻ đạt 29.69 batch tại các thời điểm t_rel = 1665, 1830, 2190 s, trong khi các thời điểm khác giữ ở mức 0.0 tuyệt đối.",
+   "Flush latency duy trì ổn định quanh mức nền bình thường (~611 - 1047 ms, trung bình nền ~815 ms), không có hiện tượng timeout hay tăng trôi dần.",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường.",
+   "CUSUM detector kích hoạt cảnh báo giả/nhạy cảm do nhiễu thống kê tích lũy nhẹ, dẫn đến controller chuyển sang mode DEGRADED tạm thời nhưng không có sự cố hạ tầng thực tế."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống; dữ liệu không bị mất mát, các dịch vụ Cloud và WAN hoạt động hoàn toàn bình thường. Chế độ DEGRADED chỉ là phản ứng tạm thời của bộ điều khiển trước nhiễu thống kê.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy cảm và tham số CUSUM của detector queue_depth để giảm thiểu cảnh báo giả (false positive) do nhiễu nhỏ.",
+   "Không cần can thiệp phần cứng hay mạng vì hệ thống hoạt động ổn định."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố: INC-1680-451\n\n## Tóm tắt\nIncident **INC-1680-451** ghi nhận trạng thái cảnh báo `DEGRADED` từ giây thứ `1680` đến `2400` (tổng thời gian 720 giây). Sau khi kiểm tra toàn bộ số liệu thực tế qua các công cụ giám sát, đây là một **sự cố giả (false positive)** do thuật toán CUSUM nhạy cảm với các biến động nhiễu nhỏ, hoàn toàn không có sự cố hạ tầng WAN, Cloud hay thiết bị nào xảy ra.\n\n## Dòng thời gian\n- **t_rel = 1665 s**: Xuất hiện gai `queue_depth` đơn lẻ đạt **29.69 batch**.\n- **t_rel = 1680 s**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM của `queue_depth` (drift tích lũy vượt 8.0σ, z = -0.33).\n- **t_rel = 1830 s & 2190 s**: Ghi nhận thêm hai điểm gai `queue_depth` đơn lẻ ở mức **29.69 batch**.\n- **t_rel = 2400 s**: Controller hạ thang trạng thái về `NORMAL` khi hết chu kỳ đánh giá.\n\n## Nguyên nhân gốc\n`no_incident` — Không có sự cố thực tế. Các giá trị `queue_depth` chỉ xuất hiện các điểm gai nhiễu ngắn hạn (spike) đơn lẻ rồi lập tức trở về 0.0 tuyệt đối ngay chu kỳ kế tiếp. `flush_latency_ms` duy trì ổn định trong dải bình thường (`611 ms` đến `1047 ms`, xung quanh mức nền `815 ms`), không ghi nhận hiện tượng nghẽn mạng hay quá tải Cloud.\n\n## Bằng chứng\n1. **Queue Depth**: Chỉ có các điểm gai rời rạc đạt `29.69 batch` tại `t_rel = 1665, 1830, 2190 s`, các thời điểm còn lại duy trì hoàn toàn ở mức `0.0` (khớp với baseline mean `0.00018`).\n2. **Flush Latency**: Dao động bình thường từ `611.57 ms` đến `1047.6 ms`, hoàn toàn nằm dưới ngưỡng cảnh báo (WARN >= 5000 ms).\n3. **Controller Decision**: Chuyển `DEGRADED` lúc `t_rel = 1680` do CUSUM trigger, và tự hồi phục về `NORMAL` lúc `t_rel = 2400` mà không cần can thiệp.\n\n## Khuyến nghị\n1. Tinh chỉnh ngưỡng nhạy cảm của CUSUM detector đối với tín hiệu `queue_depth` để tránh trigger nhầm các dao động nhiễu biên độ thấp.\n2. Không cần thực hiện hành động khắc phục hạ tầng nào do các chỉ số vận hành hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v21",
+ "repeat": 2
+}

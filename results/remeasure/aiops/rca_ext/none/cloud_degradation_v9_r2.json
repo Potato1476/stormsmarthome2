@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v9_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261734,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1395-296",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13346,
+  "output_tokens": 1404,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0075
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~800 ms lúc t=1005s lên mức trần bão hòa ~20000 ms từ khoảng t=4080s cho đến hết phiên (đỉnh peak 20986.58 ms tại t=6030s).",
+   "queue_depth luôn giữ nguyên ở mức tuyệt đối 0.0 trong suốt toàn bộ sự kiện từ t=1005s đến t=6405s.",
+   "Controller ghi nhận chuyển từ NORMAL sang DEGRADED lúc t=1395s do flush_latency_ms vượt ngưỡng CUSUM (z=1.92, drift > 8.0σ), và leo thang lên CRITICAL lúc t=3645s khi flush_latency_ms đạt 13519.14 ms (vượt ngưỡng WARN 5000 ms)."
+  ],
+  "impact": "Flush latency tăng cao từ ~800 ms lên ~20000 ms, gây suy thoái hiệu năng truyền tải dữ liệu lên cloud nhưng không gây mất dữ liệu nhờ WAN vẫn duy trì kết nối và queue_depth = 0.",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và tải của cụm Cloud EC2 / dịch vụ merge bolt phía cloud.",
+   "Kiểm tra đường truyền WAN và cấu hình mạng giữa fog gateway và cloud xem có hiện tượng nghẽn hoặc suy thoái băng thông không.",
+   "Theo dõi sát các chỉ số cloud_capacity và cloud_fail_rate để đánh giá sức chịu tải của hệ thống phía cloud."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1395-296\n\n## 1. Tóm tắt\nIncident **INC-1395-296** được ghi nhận bắt đầu từ thời điểm $t = 1395\\text{s}$ và được đóng cưỡng bức khi kết thúc phiên đo tại $t = 6465\\text{s}$ với mức đỉnh đạt trạng thái **CRITICAL**. Nguyên nhân gốc rễ là **cloud_degradation** (suy thoái cloud).\n\n## 2. Dòng thời gian (Timeline)\n- **$t = 1005\\text{s} - 1380\\text{s}$**: `flush_latency_ms` ở mức nền bình thường (~798 ms - 1021 ms), `queue_depth` = 0.\n- **$t = 1395\\text{s}$**: Controller phát hiện CUSUM drift vượt 8.0σ (`flush_latency_ms` = 1058.04 ms, z = 1.92), chuyển mode từ **NORMAL** sang **DEGRADED**.\n- **$t = 1455\\text{s} - 3630\\text{s}$**: `flush_latency_ms` tăng trôi dần đều liên tục từ 1100.59 ms lên 13622.45 ms. `queue_depth` vẫn giữ nguyên bằng 0.\n- **$t = 3645\\text{s}$**: `flush_latency_ms` đạt 13519.14 ms (vượt ngưỡng WARN 5000 ms), controller chuyển mode từ **DEGRADED** sang **CRITICAL**.\n- **$t = 4080\\text{s} - 6405\\text{s}$**: `flush_latency_ms` chạm đỉnh bão hòa ổn định ở mức ~20000 ms (đỉnh cao nhất đạt 20986.58 ms tại $t = 6030\\text{s}$), trong khi `queue_depth` duy trì tuyệt đối ở mức 0.\n\n## 3. Nguyên nhân gốc rễ\n- **cloud_degradation**: `flush_latency_ms` tăng trôi dần liên tục từ mức nền ~800 ms lên ~20000 ms trong khi `queue_depth` duy trì ở mức 0 tuyệt đối suốt toàn bộ sự kiện. Theo quy tắc phân biệt, WAN vẫn hoạt động bình thường (không bị đứt hẳn vì nếu đứt queue phải tăng tuyến tính ~0.8 batch/s), chứng tỏ phía Cloud đang gặp vấn đề suy thoái năng lực xử lý (cloud capacity/merge bolt), làm chậm trễ thời gian phản hồi flush.\n\n## 4. Bằng chứng (Evidence)\n- `flush_latency_ms` tăng liên tục từ 797.98 ms ($t=1005\\text{s}$) lên 20986.58 ms ($t=6030\\text{s}$).\n- `queue_depth` giữ nguyên ở mức 0.0 trong suốt toàn bộ khoảng thời gian từ $t=1005\\text{s}$ đến $t=6405\\text{s}$.\n- Log quyết định của controller ghi nhận chuyển sang DEGRADED lúc $t=1395\\text{s}$ (CUSUM drift vượt 8.0σ) và CRITICAL lúc $t=3645\\text{s}$ (`flush_latency_ms` = 13519.14 ms).\n\n## 5. Khuyến nghị (Recommended Actions)\n- Kiểm tra tải, tài nguyên CPU/Memory của cụm Cloud EC2 và tiến trình merge bolt phía cloud.\n- Kiểm tra đường truyền WAN và cấu hình mạng (netem/tc) giữa fog gateway và cloud.\n- Theo dõi các chỉ số `cloud_capacity` và `cloud_fail_rate` để đánh giá khả năng chịu tải của hệ thống cloud."
+ },
+ "base_case": "cloud_degradation_v9",
+ "repeat": 2
+}

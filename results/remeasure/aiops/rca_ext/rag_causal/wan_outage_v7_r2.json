@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v7_r2",
+ "scenario": "wan_outage",
+ "seed": 20261732,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-810-152",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 18859,
+  "output_tokens": 1348,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.009
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng từ t_rel=795 với tốc độ tuyến tính đều đặn ~0,97 batch/s, đạt đỉnh 1738,88 batch lúc t_rel=2550 trước khi xả về 0 ở t_rel=2775 (tốc độ xả ~10,5 batch/s)",
+   "flush_latency_ms nhảyọt lên mức publish timeout ~9500-9800 ms ngay tại t_rel=795 (vượt ngưỡng cảnh báo 5000 ms, đỉnh 10467,06 ms) và duy trì suốt thời gian gián đoạn",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường",
+   "Controller ghi nhận chuyển mode lên CRITICAL tại t_rel=810 và hạ dần về NORMAL lúc t_rel=2955 sau khi WAN hồi phục"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong khoảng thời gian từ t_rel=795 đến t_rel=2595 (tổng thời gian gián đoạn ~30 phút). Dữ liệu smart-plug được store-and-forward an toàn trên đĩa biên với đỉnh hàng đợi 1738,88 batch và được xả thành công hoàn toàn sau khi WAN phục hồi, đảm bảo 0% mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và trạng thái kết nối mạng của 8 gateway biên",
+   "Kiểm tra cấu hình netem / tc nếu đang chạy trong môi trường thử nghiệm lỗi mạng giả lập",
+   "Theo dõi log flush và hàng đợi store-and-forward để đảm bảo tốc độ xả ổn định sau khi khôi phục"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-810-152\n\n## Tóm tắt\nIncident **INC-810-152** xảy ra trong khoảng thời gian từ **t_rel = 810** đến **t_rel = 2955** (tổng thời gian ~2145 giây). Hệ thống ghi nhận trạng thái đỉnh **CRITICAL** do mất kết nối WAN hoàn toàn, khiến hàng đợi store-and-forward tăng tuyến tính và độ trễ flush chạm ngưỡng timeout.\n\n## Dòng thời gian\n- **t_rel = 795**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **t_rel = 810**: Vòng điều khiển MAPE-K phát hiện bất thường và leo thang từ `NORMAL` lên `CRITICAL`.\n- **t_rel = 795 - 2550**: `queue_depth` tăng liên tục từ 0 lên đỉnh **1738,88 batch**, trong khi `flush_latency_ms` kẹt ở mức timeout ~9500–9800 ms.\n- **t_rel = 2595 - 2775**: WAN hồi phục, hàng đợi xả sạch về **0.0 batch** với tốc độ xả ~10,5 batch/s.\n- **t_rel = 2835**: Controller hạ từ `CRITICAL` xuống `DEGRADED`.\n- **t_rel = 2955**: Controller hạ thang hoàn toàn về `NORMAL`, đóng incident.\n\n## Nguyên nhân gốc\n**wan_outage** (WAN đứt hẳn): \n- Đặc trưng bởi `queue_depth` tăng tuyến tính đều đặn (~0,97 batch/s) kết hợp với `flush_latency_ms` nhảy vọt và duy trì ổn định ở mức publish timeout (~9500–9800 ms).\n- Các tín hiệu phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn không có bất thường, khẳng định lỗi nằm ở đường truyền WAN biên chứ không phải phía cloud.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng từ nền 0.0 batch lên đỉnh **1738.88 batch** tại `t_rel = 2550`.\n2. **Flush Latency**: Nhảy vọt từ nền ~800 ms lên **9783.99 ms** tại `t_rel = 795` (đạt đỉnh **10467.06 ms**), sát mức timeout 10.000 ms.\n3. **Cơ chế Store-and-Forward**: Hoạt động hoàn hảo, lưu trữ toàn bộ dữ liệu trên đĩa biên và xả thành công về 0 ở `t_rel = 2775`, đảm bảo **0% mất dữ liệu**.\n4. **Quyết định Controller**: Chuyển `CRITICAL` tại `t_rel = 810` với chứng cứ `queue_depth = 28.98` (z = 6.33) và `flush_latency_ms = 9094.85 ms`.\n\n## Khuyến nghị\n1. Kiểm tra vật lý và trạng thái kết nối mạng, thiết bị định tuyến WAN của 8 gateway biên.\n2. Kiểm tra log định tuyến hoặc công cụ mô phỏng mạng (`tc/netem`) nếu đây là bài tập / môi trường thử nghiệm giả lập sự cố đứt mạng.\n3. Theo dõi sát biểu đồ xả hàng đợi sau khi khôi phục để đảm bảo không có nghẽn cổ chai thứ cấp."
+ },
+ "base_case": "wan_outage_v7",
+ "repeat": 2
+}

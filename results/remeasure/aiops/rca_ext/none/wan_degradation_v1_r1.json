@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v1_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261726,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-795-196",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 14406,
+  "output_tokens": 1294,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0076
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.846,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0 lên đỉnh 344.25 batch (tại t=2535s) với tốc độ ~0.19 batch/s",
+   "flush_latency_ms dao động trong khoảng 1300–3536 ms (trung bình ~2500 ms), cao hơn đáng kể so với mức nền ~783 ms nhưng chưa đạt mức timeout 10000 ms",
+   "Sau khi đạt đỉnh ở t=2535s, queue_depth giảm mạnh về 0 (tại t=2595s) với tốc độ xả ~10.5 batch/s, cho thấy kết nối WAN phục hồi và xả hàng đợi thành công"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy đến 344.25 batch do kết nối WAN bị suy thoái (không đứt hẳn), gây chậm trễ trong việc đồng bộ dữ liệu lên cloud trong khoảng thời gian từ t=795s đến t=2775s trước khi hệ thống tự hồi phục hoàn toàn.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN và các thiết bị mạng trung gian giữa gateway biên và cloud",
+   "Theo dõi các chỉ số băng thông, tỷ lệ mất gói (packet loss) và độ trễ mạng WAN",
+   "Kiểm tra cấu hình núm phân bố (flush frequency, GZIP) nếu hiện tượng suy thoái mạng lặp lại"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-795-196\n\n## Tóm tắt\nIncident `INC-795-196` ghi nhận tình trạng hệ thống chuyển sang trạng thái **CRITICAL** do hàng đợi (`queue_depth`) tăng cao kết hợp với độ trễ flush (`flush_latency_ms`) tăng bất thường. Sự cố bắt đầu từ giây thứ `795` và được giải quyết hoàn toàn vào giây thứ `2775`. Nguyên nhân gốc rễ được xác định là **WAN degradation** (mạng WAN bị suy thoái, tốc độ truyền kém nhưng chưa đứt hoàn toàn).\n\n## Dòng thời gian\n- **t = 795s**: Controller phát hiện bất thường (`queue_depth` = 5.83 batch, `flush_latency_ms` = 1766.79 ms), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 795s -> 2205s**: `queue_depth` tăng tuyến tính đều đặn do tốc độ sinh dữ liệu vượt quá khả năng truyền qua đường truyền WAN bị suy thoái.\n- **t = 2205s**: `queue_depth` vượt ngưỡng 30 batch (đạt 280.07 batch), controller leo thang lên `CRITICAL`.\n- **t = 2535s**: `queue_depth` đạt đỉnh tối đa `344.25` batch.\n- **t = 2595s -> 2775s**: Đường truyền WAN phục hồi, hàng đợi được xả nhanh chóng về 0 (`0.0` batch tại `t=2595s`), latency trở lại mức nền, controller hạ thang dần về `DEGRADED` (t=2655s) và `NORMAL` (t=2775s).\n\n## Nguyên nhân gốc\n- **WAN degradation**: Đặc trưng bởi việc `queue_depth` tăng liên tục (chứ không đứng im hay tăng giật cục do đứt mạng hoàn toàn với tốc độ ~0.8/s) và `flush_latency_ms` dao động trong khoảng cao (1300 ms – 3536 ms, trung bình ~2500 ms so với mức nền ~783 ms) nhưng **không** chạm mức timeout 10.000 ms.\n\n## Bằng chứng\n- Baseline bình thường của `queue_depth` là `0.21` batch và `flush_latency_ms` là `783.5` ms.\n- Trong thời gian sự cố, `queue_depth` tăng từ `0.0` (t=765s) lên đỉnh `344.25` batch (t=2535s).\n- `flush_latency_ms` tăng lên mức cao nhất `3536.13` ms (tại `peak`, dao động từ 1300 ms đến 3500 ms).\n- Giai đoạn xả hàng đợi từ t=2535s đến t=2595s giảm từ `344.25` xuống `29.25` rồi `0.0` batch, tốc độ xả đạt khoảng `10.5` batch/s, khớp hoàn toàn với mô hình phục hồi WAN.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (kiểm tra packet loss, jitter).\n2. Theo dõi log định tuyến mạng và các thiết bị phần cứng trung gian trong khoảng thời gian sự cố.\n3. Cân nhắc tinh chỉnh các núm phân bố hoặc áp dụng chế độ `DEGRADED` phù hợp nếu tình trạng suy thoái WAN tái diễn."
+ },
+ "base_case": "wan_degradation_v1",
+ "repeat": 1
+}

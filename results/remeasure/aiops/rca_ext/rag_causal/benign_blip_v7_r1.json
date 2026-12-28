@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v7_r1",
+ "scenario": "benign_blip",
+ "seed": 20261732,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1980-387",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 16660,
+  "output_tokens": 1249,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth chỉ xuất hiện spike đơn lẻ đạt 20.18 batch tại t_rel = 1965 và t_rel = 2295, trong khi các thời điểm khác duy trì ở mức 0.0 (baseline mean = 0.00026).",
+   "Flush_latency_ms dao động bình thường quanh baseline mean = 800.23 ms (dao động từ 600.4 ms đến 1042.32 ms) không có xu hướng tăng hay chạm ngưỡng timeout.",
+   "Cloud_capacity và cloud_fail_rate hoàn toàn ổn định, không có bất thường.",
+   "Công cụ phát hiện CUSUM kích hoạt cảnh báo WARNING do drift tích lũy vượt 8.0σ tại t_rel = 1980 với giá trị queue_depth là 0.0, và hệ thống tự động phục hồi về NORMAL tại t_rel = 2610 sau khi đủ điều kiện hạ thang."
+  ],
+  "impact": "Hệ thống chuyển mode từ NORMAL sang DEGRADED trong khoảng thời gian từ t_rel = 1980 đến t_rel = 2610 (tổng cộng 630 giây) do nhiễu thống kê / spike đơn lẻ của queue_depth, không gây gián đoạn dịch vụ thực tế hay mất mát dữ liệu.",
+  "recommended_actions": [
+   "Không cần can thiệp phần cứng hoặc mạng vì đây là sự cố giả do độ nhạy của bộ phát hiện CUSUM đối với các spike nhỏ (blip).",
+   "Xem xét tinh chỉnh lại ngưỡng CUSUM hoặc tăng số phiếu leo thang nếu hiện tượng báo động giả lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1980-387\n\n## Tóm tắt\nIncident **INC-1980-387** ghi nhận hệ thống chuyển sang mode `DEGRADED` từ thời điểm $t_{rel} = 1980$ đến $t_{rel} = 2610$ (tổng thời gian 630 giây). Sau khi kiểm tra toàn bộ các tín hiệu vận hành và baselines, đây là một **incident giả (no_incident)** do thuật toán CUSUM nhạy cảm với các spike nhiễu đơn lẻ của hàng đợi (`queue_depth`).\n\n## Dòng thời gian\n- **$t_{rel} = 1965$**: Xuất hiện spike `queue_depth` đạt $20.18$ batch (sau đó nhanh chóng về $0.0$).\n- **$t_{rel} = 1980$**: Vòng điều khiển ghi nhận cảnh báo CUSUM (`queue_depth` drift tích lũy vượt $8.0\\sigma$, giá trị hiện tại $0.0$), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 2295$**: Xuất hiện thêm một spike `queue_depth` đơn lẻ đạt $20.18$ batch trước khi trở về $0.0$.\n- **$t_{rel} = 2610$**: Đủ điều kiện hạ thang, hệ thống chuyển về mode `NORMAL`.\n\n## Nguyên nhân gốc\n- **no_incident**: Không có sự cố hạ tầng, mạng (WAN) hay cloud thực tế nào xảy ra. Các chỉ số flush latency, cloud capacity và cloud fail rate hoàn toàn bình thường. Sự cố xảy ra do bộ phát hiện CUSUM nhạy cảm kích hoạt cảnh báo dựa trên drift tích lũy từ các biến động/spike nhỏ (`queue_depth` đạt $20.18$ batch tại hai thời điểm ngắn).\n\n## Bằng chứng\n- **Queue Depth**: Baseline mean = $0.00026$, giá trị trong suốt incident đa số bằng $0.0$, chỉ có 2 điểm spike đạt $20.18$ batch (tại $t_{rel} = 1965$ và $t_{rel} = 2295$).\n- **Flush Latency**: Duy trì ổn định quanh baseline mean = $800.23$ ms (dao động từ $600.4$ ms đến $1042.32$ ms), hoàn toàn không có dấu hiệu suy thoái hay timeout ($\\ge 5000$ ms).\n- **Cloud Metrics**: `cloud_capacity` và `cloud_fail_rate` không có bất thường.\n- **Controller Decisions**: Controller ghi nhận mở incident tại $t_{rel} = 1980$ do CUSUM drift tích lũy vượt $8.0\\sigma$ và đóngincident tại $t_{rel} = 2610$.\n\n## Khuyến nghị\n1. Không cần thực hiện hành động khắc phục sự cố hệ thống do đây là báo động giả (blip lành tính).\n2. Theo dõi độ nhạy của bộ phát hiện CUSUM đối với `queue_depth` để hạn chế các lần chuyển mode `DEGRADED` không cần thiết khi hàng đợi ở mức rất thấp."
+ },
+ "base_case": "benign_blip_v7",
+ "repeat": 1
+}

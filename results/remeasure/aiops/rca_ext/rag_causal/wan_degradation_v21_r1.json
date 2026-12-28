@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v21_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261746,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-675-267",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 32208,
+  "output_tokens": 1475,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0133
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng từ 0.0 batch lên đỉnh 171.57 batch (tại t=1740s), tốc độ tăng trung bình ~0.158 batch/s (thấp hơn mức đứt WAN hoàn toàn ~0.8/s).",
+   "flush_latency_ms tăng vượt nền 793.3 ms lên dao động trong khoảng 1689.0 ms đến 3434.8 ms (đỉnh 3483.1 ms), không đạt mức timeout 10000 ms của WAN đứt hẳn.",
+   "cloud_capacity duy trì ổn định ở nền thấp ~0.05 (đỉnh 0.08) và cloud_fail_rate giữ ở mức 0.0 tuyệt đối trong suốt incident.",
+   "Incident kéo dài từ t=675s đến t=1920s (tổng thời gian 1245s), sau đó queue_depth và flush_latency_ms tự động hồi phục về 0.0 batch và ~798 ms."
+  ],
+  "impact": "Hàng đợi store-and-forward tăng nhẹ tối đa 171.57 batch và độ trễ flush tăng lên mức 1.7 - 3.5 giây; không gây mất dữ liệu nhờ cơ chế store-and-forward và tự hồi phục hoàn toàn sau khi sự cố mạng kết thúc.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN (packet loss, jitter, băng thông) giữa các fog gateway và cloud trong khoảng thời gian t=675s đến t=1920s.",
+   "Kiểm tra thiết bị mạng biên hoặc cấu hình QoS/traffic shaping trên tuyến WAN.",
+   "Theo dõi các núm phân bố (flush multiplier, GZIP compression) nếu hiện tượng suy thoái mạng lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-675-267\n\n## 1. Tóm tắt\nIncident **INC-675-267** bắt đầu lúc $t = 675\\text{ s}$ và kết thúc lúc $t = 1920\\text{ s}$ (tổng thời gian 1.245 giây), đạt đỉnh ở mức độ **DEGRADED**. Hệ thống ghi nhận hiện tượng tăng hàng đợi (`queue_depth`) kết hợp với độ trễ flush (`flush_latency_ms`) tăng cao dao động trong khoảng 1,5s - 3,5s, trong khi tài nguyên cloud hoàn toàn bình thường. Sau thời điểm $t = 1920\\text{ s}$, các chỉ số tự động hồi phục hoàn toàn về mức nền.\n\n## 2. Dòng thời gian sự kiện\n- **$t = 660\\text{ s}$**: Các tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **$t = 675\\text{ s}$**: Controller ghi nhận cảnh báo WARNING (`queue_depth` z=6.3, `flush_latency_ms` drift vượt 8.0σ) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t = 675\\text{ s} - 1740\\text{ s}$**: `queue_depth` tăng tuyến tính từ 0 lên đỉnh **171,57 batch**, trong khi `flush_latency_ms` dao động trong khoảng **1.689 ms đến 3.435 ms** (đỉnh **3.483 ms**).\n- **$t = 1920\\text{ s}$**: Hệ thống hồi phục, `queue_depth` giảm về **0.0 batch**, `flush_latency_ms` trở về **~798 ms**, controller chuyển mode về lại `NORMAL` và đóng incident.\n\n## 3. Nguyên nhân gốc\n**WAN Degradation (WAN suy thoái)**: \n- Đường truyền WAN không đứt hoàn toàn (tốc độ tích luỹ queue khoảng $\\sim 0,158\\text{ batch/s}$, thấp hơn mức ~0,8 batch/s khi đứt WAN; flush latency dao động 1,7–3,5s thay vì kẹt ở mức timeout 10.000 ms).\n- Cloud hoàn toàn khỏe mạnh (`cloud_capacity` duy trì nền ~0,05 và `cloud_fail_rate` = 0,0).\n\n## 4. Bằng chứng\n- `queue_depth`: Tăng từ 0.0 lên đỉnh **171,568 batch** tại $t = 1740\\text{ s}$.\n- `flush_latency_ms`: Tăng từ nền ~793 ms lên dao động trong khoảng **1.689,04 ms đến 3.434,75 ms** (đỉnh **3.483,09 ms**).\n- `cloud_capacity`: Ổn định ở mức **0,04 - 0,08** (trung bình nền ~0,049).\n- `cloud_fail_rate`: Giữ nguyên ở mức **0,0** tuyệt đối.\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (tình trạng rớt gói, độ trễ mạng) giữa các gateway biên và cloud trong khung thời gian sự cố.\n2. Kiểm tra các thiết bị mạng trung gian hoặc cấu hình QoS/traffic shaping.\n3. Giám sát thêm các sự cố tương tự để đánh giá khả năng cần kích hoạt các núm phân bố (như tăng hệ số flush hoặc nén GZIP) nếu tình trạng suy thoái WAN kéo dài."
+ },
+ "base_case": "wan_degradation_v21",
+ "repeat": 1
+}

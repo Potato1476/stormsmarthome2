@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v6_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261731,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1305-287",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 17864,
+  "output_tokens": 1434,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.2,
+  "cost_usd": 0.0089
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~783.8 ms (tại t=1005s) lên 993.28 ms khi mở incident (t=1305s) và đạt đỉnh 15249.08 ms (t=4905s)",
+   "queue_depth luôn giữ nguyên ở mức tuyệt đối 0.0 trong suốt toàn bộ sự kiện từ t=1005s đến t=4905s",
+   "cloud_capacity duy trì ổn định ở mức bình thường ~0.04 - 0.08 trong toàn bộ sự kiện",
+   "controller ghi nhận sự gia tăng flush_latency_ms và chuyển mode từ NORMAL sang DEGRADED (t=1305s) rồi lên CRITICAL (t=4755s) khi latency vượt ngưỡng 13648.2 ms"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao liên tục từ dưới 1s lên trên 15s (vượt ngưỡng cảnh báo CRITICAL), nhưng các gói tin vẫn được gửi thành công mà không gây mất mát dữ liệu hoặc xếp hàng cục bộ (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tài nguyên mạng WAN (băng thông, độ trễ đường truyền, packet loss hoặc nghẽn router fog-cloud)",
+   "Kiểm tra service nhận dữ liệu và tài nguyên EC2/Bolt phía cloud xem có hiện tượng suy thoái hoặc xử lý chậm dần theo thời gian",
+   "Điều chỉnh các núm phân bố (ví dụ tăng nén GZIP lên mức 9 hoặc điều chỉnh cửa sổ flush) nếu cần giảm tải đường truyền WAN"
+  ],
+  "report_vi": "## Báo cáo Điều tra Sự cố INC-1305-287\n\n### 1. Tóm tắt\nSự cố **INC-1305-287** bắt đầu từ giây thứ `1305` khi hệ thống ghi nhận tín hiệu `flush_latency_ms` bắt đầu trôi dạt và vượt ngưỡng cảnh báo CUSUM (z = 1.42). Sự cố kéo dài và kết thúc cưỡng bức tại giây thứ `4920` với mức đỉnh `flush_latency_ms` đạt `16173.85 ms`. Vòng điều khiển đã leo thang từ `NORMAL` lên `DEGRADED` rồi đạt mức `CRITICAL` vào giây `4755`.\n\n### 2. Dòng thời gian\n- **t = 1005s - 1305s**: `flush_latency_ms` tăng dần từ `783.8 ms` lên `993.28 ms`. `queue_depth` duy trì ở mức `0.0`.\n- **t = 1305s**: Incident mở, controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` do `flush_latency_ms` vượt 8.0σ CUSUM.\n- **t = 1305s - 4755s**: `flush_latency_ms` liên tục tăng đều đặn từ ~1000 ms lên ~13000 ms, trong khi `queue_depth` vẫn giữ nguyên ở `0.0` và `cloud_capacity` ổn định ở mức thấp (`~0.05`).\n- **t = 4755s**: `flush_latency_ms` đạt `13648.23 ms`, controller chuyển mode lên `CRITICAL`.\n- **t = 4905s**: `flush_latency_ms` đạt đỉnh `15249.08 ms` trước khi phiên đo kết thúc.\n\n### 3. Nguyên nhân gốc\n- **Cloud Degradation (Cloud suy thoái)**: `flush_latency_ms` tăng trôi dần đều theo thời gian trong khi `queue_depth` luôn bằng `0` tuyệt đối và capacity của cloud không quá tải. WAN vẫn sống và các batch dữ liệu vẫn được truyền đi thành công mà không bị nghẽn đĩa cục bộ, cho thấy phía cloud gặp vấn đề suy thoái hiệu năng xử lý (xử lý flush chậm dần).\n\n### 4. Bằng chứng\n- `flush_latency_ms` tăng tịnh tiến liên tục từ `783.8 ms` (t=1005s) $\\rightarrow$ `993.28 ms` (t=1305s) $\\rightarrow$ `13087.72 ms` (t=4665s) $\\rightarrow$ `15249.08 ms` (t=4905s).\n- `queue_depth` = `0.0` xuyên suốt toàn bộ tiến trình sự kiện (không có batch nào bị dồn vào hàng đợi store-and-forward, chứng tỏ WAN không bị đứt).\n- `cloud_capacity` dao động bình thường ở mức `0.03 - 0.08` (không quá tải bolt merge).\n- Controller log ghi nhận chuyển mode `DEGRADED` tại t=1305s và `CRITICAL` tại t=4755s (với giá trị đo 13648.2 ms >= warn 5000).\n\n### 5. Khuyến nghị\n- Kiểm tra tài nguyên và tiến trình xử lý phía Cloud (EC2/Bolt) để phát hiện nguyên nhân gây trễ flush tăng dần.\n- Theo dõi các metrics mạng WAN trung gian để loại trừ khả năng suy thoái đường truyền dạng tăng độ trễ tuyến tính.\n- Cân nhắc cấu hình lại các núm phân bố nén hoặc timeout nếu tình trạng suy thoái cloud tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v6",
+ "repeat": 2
+}

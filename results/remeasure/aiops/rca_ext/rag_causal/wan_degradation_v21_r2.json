@@ -1,0 +1,48 @@
+{
+ "case": "wan_degradation_v21_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261746,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-675-268",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 29954,
+  "output_tokens": 1505,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.4,
+  "cost_usd": 0.0127
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng từ 0 lên đỉnh 171.57 batch tại t=1740s (từ t=660s bắt đầu tăng đều)",
+   "flush_latency_ms tăng vượt baseline 793.3 ms lên dao động trong khoảng 1.689 ms đến 3.483 ms (đỉnh 3.483 ms) trong suốt sự cố",
+   "cloud_capacity duy trì ổn định quanh nền thấp ~0.05 (đỉnh 0.078)",
+   "cloud_fail_rate giữ nguyên ở mức tuyệt đối 0.0 fail/s",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t=675s và hồi phục về NORMAL tại t=1920s"
+  ],
+  "impact": "Hệ thống chuyển sang trạng thái DEGRADED kéo dài từ t=675s đến t=1920s (tổng thời gian 1245 giây), hàng đợi store-and-forward tăng nhẹ tối đa lên 171.57 batch do WAN bị suy thoái (wan_degradation), nhưng không gây mất dữ liệu (0% mất mát) nhờ cơ chế store-and-forward hoạt động đúng thiết kế.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (packet loss, jitter, băng thông)",
+   "Kiểm tra cấu hình QoS hoặc các thiết bị mạng trung gian tại biên (netem/tc)",
+   "Theo dõi các núm phân bố GZIP và tần suất flush (ví dụ: điều chỉnh GZIP lên 9 hoặc tăng tần suất flush nếu cần thiết khi WAN suy thoái)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-675-268\n\n## 1. Tóm tắt\nIncident **INC-675-268** ghi nhận hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` từ giây thứ **675** đến giây thứ **1920** (tổng thời gian 1245 giây). Nguyên nhân gốc được xác định là **wan_degradation** (WAN suy thoái: flush latency tăng cao bất thường nhưng dao động từ 1.6s đến 3.5s, queue tăng chậm và ổn định, cloud capacity và fail rate hoàn toàn bình thường).\n\n## 2. Dòng thời gian sự kiện\n- **t = 660s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (bắt đầu tăng).\n- **t = 675s**: Vòng điều khiển MAPE-K ghi nhận phiếu WARNING và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 675s - 1710s**: `queue_depth` tăng đều đặn từ mức 0 lên đỉnh **171.57 batch** tại t=1740s. `flush_latency_ms` dao động cao suôn sẻ trong khoảng 1.6s - 3.5s (đỉnh **3.483 ms**).\n- **t = 1770s**: WAN hồi phục hoàn toàn, `queue_depth` xả sạch về 0.0 và `flush_latency_ms` trở về nền ~698 - 851 ms.\n- **t = 1920s**: Controller hạ thang, chuyển mode từ `DEGRADED` về `NORMAL` và đóng incident.\n\n## 3. Nguyên nhân gốc\n- **wan_degradation (WAN suy thoái)**: Dữ liệu đo đạc cho thấy `flush_latency_ms` tăng lên mức trung bình 2.0s - 3.5s (vượt nền 793.3 ms) nhưng không đạt mức timeout hoàn toàn (~10,000 ms như sự cố đứt WAN hoàn toàn). Đồng thời, `queue_depth` tăng chậm (đỉnh 171.57 batch), `cloud_capacity` duy trì ở mức thấp nền (~0.05), và `cloud_fail_rate` = 0.0 fail/s. Điều này chứng tỏ đường truyền WAN vẫn sống nhưng bị suy giảm chất lượng, các gói tin vẫn qua được nhưng bị chậm.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Tăng từ baseline `0.0` lên đỉnh `171.568 batch` tại t=1740s trước khi xả về `0.0` tại t=1770s.\n- **Flush Latency**: Tăng từ baseline trung bình `793.3 ms` lên dao động liên tục trong khoảng `1,689 ms` đến `3,483.09 ms` trong suốt sự cố.\n- **Cloud Capacity**: Duy trì ổn định quanh nền `0.048` (đỉnh `0.078`), không có dấu hiệu nghẽn phía Cloud.\n- **Cloud Fail Rate**: Giữ nguyên ở mức `0.0 fail/s` trong toàn bộ phiên đo.\n- **Quyết định Controller**: Chuyển `DEGRADED` tại t=675s dựa trên z-score `queue_depth` = 6.33 và CUSUM `flush_latency_ms` drift vượt 8.0σ.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra chất lượng đường truyền WAN (kiểm tra độ trễ, packet loss, jitter) giữa các gateway biên và cloud.\n2. Kiểm tra thiết bị mạng trung gian hoặc cấu hình QoS/tc (Traffic Control) tại biên.\n3. Theo dõi hiệu quả của các núm phân bố (như tăng mức nén GZIP lên 9 hoặc điều chỉnh chu kỳ flush) để tối ưu hóa lưu lượng khi WAN gặp hiện tượng suy thoái."
+ },
+ "base_case": "wan_degradation_v21",
+ "repeat": 2
+}

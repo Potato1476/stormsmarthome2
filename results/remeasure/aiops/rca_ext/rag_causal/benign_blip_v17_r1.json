@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v17_r1",
+ "scenario": "benign_blip",
+ "seed": 20261742,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1860-435",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 11267,
+  "output_tokens": 1378,
+  "n_calls": 3,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.4,
+  "cost_usd": 0.0068
+ },
+ "n_messages": 3,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.9,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "CUSUM detector phát hiện drift tích luỹ queue_depth vượt 8.0σ (z = -0.33) kích hoạt incident vào t_rel = 1860 với mode DEGRADED",
+   "Dữ liệu query_metrics từ t_rel = 1800 đến 2790 cho thấy queue_depth hầu hết giữ ở mức 0.0, chỉ xuất hiện đúng 3 điểm nhọn nhỏ ở t_rel = 1845, 2295, 2430 với giá trị 29.71 batch (trong khi các thời điểm khác hoàn toàn bằng 0.0)",
+   "flush_latency_ms dao động bình thường quanh nền ~700-900 ms (mean baseline ~797.7 ms), không có hiện tượng tăng vọt hay kẹt timeout 10000 ms",
+   "cloud_capacity dao động ổn định quanh mức 0.03 - 0.07 (mean baseline ~0.044) và cloud_fail_rate duy trì tuyệt đối ở mức 0.0",
+   "Không có bất thường thực sự nào về phần cứng, WAN hay cloud trong toàn bộ thời gian diễn ra incident, đây là hiện tượng nhiễu CUSUM (false alarm)"
+  ],
+  "impact": "Không ảnh hưởng đến hệ thống hay dữ liệu (0% mất dữ liệu, hàng đợi store-and-forward và các chỉ số vận hành hoàn toàn bình thường, không có sự cố thực tế).",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm và tham số drift của CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false alarm) tương tự.",
+   "Theo dõi thêm log controller và bộ lọc thống kê nếu hiện tượng nhấp nháy CUSUM lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1860-435\n\n### 1. Tóm tắt\nIncident `INC-1860-435` được ghi nhận từ thời điểm `t_rel = 1860` đến `t_rel = 2700` với đỉnh mode là `DEGRADED`. Vòng điều khiển chuyển sang mode `DEGRADED` do CUSUM detector báo cáo drift tích luỹ của `queue_depth` vượt `8.0σ`. Tuy nhiên, kết quả điều tra chi tiết qua các công cụ truy vấn dữ liệu cho thấy đây là một **cảnh báo giả (false alarm)** do CUSUM nhạy cảm với các biến động cực kỳ nhỏ, hoàn toàn không có sự cố thực tế xảy ra trên hệ thống.\n\n### 2. Dòng thời gian\n- **t_rel = 1845**: Ghi nhận một điểm nhọn `queue_depth = 29.71` batch (trong khi trước và sau đó đều là `0.0`).\n- **t_rel = 1860**: CUSUM detector kích hoạt cảnh báo `WARNING` trên `queue_depth` (drift tích luỹ vượt `8.0σ`, `z = -0.33`). Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 2295 & 2430**: Xuất hiện thêm hai điểm nhọn `queue_depth = 29.71` batch đơn lẻ.\n- **t_rel = 2700**: Controller đóng incident, hạ mode từ `DEGRADED` về `NORMAL`.\n\n### 3. Nguyên nhân gốc\n- **no_incident** (Không có sự cố thực tế): Hệ thống hoạt động hoàn toàn bình thường. Các giá trị `queue_depth` trong phần lớn thời gian đều bằng `0.0` (khớp hoàn toàn với baseline mean `0.0012`). Các điểm nhọn ngắn ngủi xuất hiện không duy trì đủ lâu để gây nghẽn hay suy thoái hệ thống.\n\n### 4. Bằng chứng\n- **queue_depth**: Hầu hết các mẫu đo từ `t_rel = 1800` đến `2790` bằng `0.0`, chỉ có 3 điểm đơn lẻ đạt `29.71` (tại `1845`, `2295`, `2430`) rồi lập tức quay về `0.0`.\n- **flush_latency_ms**: Dao động ổn định trong khoảng `600 ms` đến `964 ms`, bám sát nền chuẩn (`mean ~797.7 ms`), không có dấu hiệu tăng vọt hay kẹt timeout (`10000 ms`).\n- **cloud_capacity & cloud_fail_rate**: `cloud_capacity` dao động ổn định quanh `0.03 - 0.07` (nền `0.044`), và `cloud_fail_rate` duy trì tuyệt đối ở mức `0.0`.\n\n### 5. Khuyến nghị\n- Kiểm tra và tinh chỉnh lại độ nhạy của thuật toán CUSUM detector đối với tín hiệu `queue_depth` để giảm thiểu các cảnh báo giả do nhiễu thống kê ngắn hạn.\n- Không cần thực hiện can thiệp hạ tầng hay khởi động lại dịch vụ vì các chỉ số vận hành đều ở trạng thái hoàn hảo."
+ },
+ "base_case": "benign_blip_v17",
+ "repeat": 1
+}

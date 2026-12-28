@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v3_r0",
+ "scenario": "benign_blip",
+ "seed": 20261728,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1185-354",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25522,
+  "output_tokens": 1348,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.011
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth ghi nhận duy nhất 2 điểm tăng đạt 28.33 batch vào các thời điểm t=1170s và t=1515s, trong khi baseline mean queue_depth là 0.0002 batch",
+   "Flush latency dao động ổn định quanh mức bình thường nền (khoảng 630 ms đến 951 ms, mean baseline ~820.6 ms), không có hiện tượng timeout hay tăng trôi dần",
+   "Cloud capacity duy trì ở mức thấp ổn định (~0.03 đến 0.07, mean baseline ~0.05) và cloud_fail_rate hoàn toàn bằng 0.0",
+   "Các sự cố kích hoạt mode DEGRADED ngắn hạn (từ t=1185s đến t=1830s) chỉ do nhiễu/biến động thống kê thoáng qua của bộ phát hiện CUSUM và Z-score trên dữ liệu queue gần như bằng 0 tuyệt đối"
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống; đây là các sự kiện báo động giả (false positive) do bộ phát hiện thống kê nhạy cảm với biến động cực nhỏ quanh mốc 0",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại độ nhạy của bộ phát hiện CUSUM và Z-score đối với tín hiệu queue_depth để tránh tạo ra các báo động giả khi queue ở mức 0 tuyệt đối",
+   "Không cần can thiệp phần cứng hay hạ tầng mạng do WAN và Cloud hoạt động hoàn toàn bình thường"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1185-354\n\n## 1. Tóm tắt\nIncident **INC-1185-354** bắt đầu từ giây thứ **1185** và kết thúc vào giây thứ **1830** (kéo dài 645 giây), đạt đỉnh ở mode **DEGRADED**. Qua điều tra chi tiết các tín hiệu vận hành và nhật ký quyết định của controller, hệ thống **không ghi nhận bất kỳ sự cố thực tế nào** (no incident). Đây là hiện tượng báo động giả (false positive) do bộ phát hiện CUSUM/Z-score kích hoạt nhầm trước các biến động cực nhỏ quanh giá trị 0.\n\n## 2. Dòng thời gian\n- **t = 1170s - 1185s**: `queue_depth` ghi nhận một đỉnh thoáng qua đạt **28.33 batch**, kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` tại t = 1185s với lý do CUSUM phát hiện drift tích lũy vượt ngưỡng.\n- **t = 1515s**: `queue_depth` xuất hiện một điểm đo đạt **28.33 batch** trước khi nhanh chóng trở về 0.0.\n- **t = 1830s**: Controller hạ thang thành công, đưa hệ thống trở lại mode `NORMAL` sau khi điều kiện cảnh báo không còn duy trì.\n\n## 3. Nguyên nhân gốc\nKhông có sự cố (Root Cause: **no_incident**). Các chỉ số về mạng (WAN) và đám mây (Cloud) hoàn toàn ổn định. Nguyên nhân xuất phát từ độ nhạy của bộ phát hiện thống kê (CUSUM/Z-score) khi theo dõi tín hiệu `queue_depth` vốn có giá trị trung bình nền rất gần 0 ($0.0002$ batch). Một biến động nhỏ đã khiến thuật toán hiểu nhầm là drift và kích hoạt cảnh báo.\n\n## 4. Bằng chứng\n- **Queue Depth**: Giá trị bình thường là **0.0** (mean baseline $\\approx 0.0002$ batch). Các điểm tăng đột biến chỉ đạt **28.33 batch** (tại t=1170s và t=1515s) rồi lập tức trở về 0.0, nằm dưới ngưỡng nguy hiểm nghiêm trọng nhưng đủ kích hoạt cảnh báo sơ bộ.\n- **Flush Latency**: Duy trì hoàn toàn ổn định trong khoảng **630.02 ms đến 951.59 ms** (mean baseline $\\approx 820.62$ ms), hoàn toàn không có hiện tượng tăng vọt lên mức timeout 10.000 ms (chứng tỏ WAN không đứt) hay trôi dần lên cao (chứng tỏ Cloud không suy thoái).\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định quanh mức thấp từ **0.03 đến 0.07** (mean baseline $\\approx 0.05$), và `cloud_fail_rate` duy trì ở mức **0.0** trong toàn bộ thời gian điều tra.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh ngưỡng hoặc độ nhạy (sensitivity) của bộ phát hiện CUSUM và Z-score đối với tín hiệu `queue_depth` để giảm thiểu các báo động giả khi hệ thống ở trạng thái tải thấp hoặc không có hàng đợi.\n2. Không cần thực hiện thao tác xử lý hạ tầng hay khởi động lại dịch vụ do hệ thống vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v3",
+ "repeat": 0
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v8_r0",
+ "scenario": "benign_blip",
+ "seed": 20261733,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1650-389",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 28333,
+  "output_tokens": 1377,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0119
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1650-389 mở lúc t=1650 và đóng lúc t=2325 với đỉnh mode là DEGRADED.",
+   "Tín hiệu queue_depth xuất hiện một số điểm nhảy nhỏ thoáng qua (14.68 batch tại các mốc t=1635, 1950, 2040 s), nhưng phần lớn thời gian và tại thời điểm mở/đóng incident, queue_depth đều ở mức 0.0 tuyệt đối.",
+   "flush_latency_ms dao động ổn định quanh mức nền (mean ~787.63 ms), hoàn toàn không có hiện tượng tăng vọt lên mức timeout (10000 ms) hay suy thoái trôi dần.",
+   "cloud_capacity duy trì ổn định ở mức ~0.04 - 0.07 (mean nền ~0.049) và cloud_fail_rate luôn bằng 0.0.",
+   "CUSUM detector kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ nhưng không phản ánh một sự cố thực tế về hạ tầng WAN hay Cloud (các chỉ số vận hành chính đều bình thường)."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu; hệ thống hoạt động hoàn toàn bình thường, không có gián đoạn WAN hay Cloud.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng cấu hình của CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do các biến động nhỏ thoáng qua.",
+   "Không cần thực hiện can thiệp phần cứng hay khởi động lại dịch vụ WAN/Cloud vì các chỉ số vận hành cốt lõi đều ổn định."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1650-389\n\n## 1. Tóm tắt\nIncident **INC-1650-389** được vòng điều khiển MAPE-K mở ở thời điểm **t = 1650s** với đỉnh mode là `DEGRADED` và tự động đóng lại lúc **t = 2325s**. Nguyên nhân gốc rễ được xác định là **no_incident** (cảnh báo giả do CUSUM detector nhạy cảm với các biến động nhiễu nhỏ thoáng qua trong khi các chỉ số cốt lõi hoàn toàn bình thường).\n\n## 2. Dòng thời gian\n- **t = 1605s - 1620s:** Các chỉ số hoạt động bình thường, `queue_depth` = 0.0, `flush_latency_ms` ~809–832 ms.\n- **t = 1635s:** `queue_depth` ghi nhận một nhịp spike thoáng qua ở mức 14.68 batch (các thời điểm khác đều bằng 0.0).\n- **t = 1650s:** Controller ghi nhận cảnh báo từ CUSUM (`queue_depth` drift tích luỹ vượt 8.0σ, z = -0.33) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1950s & 2040s:** Xuất hiện thêm hai nhịp spike nhỏ ngắn hạn của `queue_depth` (14.68 batch) nhưng nhanh chóng trở về 0.0 ngay sau đó.\n- **t = 2325s:** Controller hạ thang, chuyển mode từ `DEGRADED` về `NORMAL` khi điều kiện ổn định được xác nhận.\n\n## 3. Nguyên nhân gốc\n- **no_incident**: Không có sự cố thực tế về WAN hay Cloud. Đây là trường hợp kích hoạt nhầm (false positive) do thuật toán CUSUM tích luỹ sai số/drift và phát cảnh báo trong khi hệ thống không hề bị suy thoái hay đứt kết nối.\n\n## 4. Bằng chứng cụ thể\n- `queue_depth`: Đa số thời gian bằng **0.0** tuyệt đối (khớp baseline mean `4.52e-05`), chỉ có 3 điểm ghi nhận mức nhỏ **14.68** batch thoáng qua (tại t=1635, 1950, 2040) rồi lập tức về 0.\n- `flush_latency_ms`: Dao động ổn định trong khoảng **601.36 ms đến 934.98 ms** (bám sát baseline mean **787.63 ms**), không hề có hiện tượng nghẽn hay chạm ngưỡng timeout 10000 ms.\n- `cloud_capacity`: Duy trì ổn định từ **0.03 đến 0.07** (rất thấp so với ngưỡng cảnh báo 0.60/0.85, khớp baseline mean **0.049**).\n- `cloud_fail_rate`: Giữ nguyên ở mức **0.0** trong toàn bộ phiên đo.\n\n## 5. Khuyến nghị\n- Tinh chỉnh lại ngưỡng và độ nhạy của CUSUM detector trên tín hiệu `queue_depth` để tránh phát sinh cảnh báo giả khi có nhiễu biên độ nhỏ thoáng qua.\n- Không cần thực hiện thao tác can thiệp vận hành nào vì hệ thống hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v8",
+ "repeat": 0
+}

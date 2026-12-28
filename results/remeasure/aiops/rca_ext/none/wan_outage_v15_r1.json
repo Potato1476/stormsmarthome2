@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v15_r1",
+ "scenario": "wan_outage",
+ "seed": 20261740,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-780-163",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 8729,
+  "output_tokens": 1659,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.1,
+  "cost_usd": 0.0068
+ },
+ "n_messages": 2,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.905,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-780-163 bắt đầu lúc t_rel = 780s và kết thúc lúc t_rel = 3195s (kéo dài khoảng 2415 giây).",
+   "queue_depth tăng tuyến tính từ 0 batch lên đỉnh điểm 1274.15 batch (tại t_rel = 2835s), tốc độ tăng ~0.53 batch/s, sau đó giảm về 0 batch lúc t_rel = 3015s khi WAN hồi phục và xả queue.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~11,000ms - 11,754ms trong toàn bộ thời gian sự cố (so với mức nền ~787.5ms) và trở về bình thường 575ms - 844ms sau t_rel = 2880s.",
+   "cloud_capacity dao động ổn định ở mức thấp ~0.04 - 0.09 (dưới ngưỡng cảnh báo 0.60) và cloud_fail_rate giữ ở mức 0.0 fail/s trong suốt sự cố."
+  ],
+  "impact": "Hàng đợi store-and-flight tích lũy lên tới 1,274 batch do WAN bị ngắt kết nối hoàn toàn trong ~35 phút. Tuy nhiên, toàn bộ dữ liệu được lưu trữ an toàn trên đĩa biên và được xả thành công về cloud khi kết nối WAN phục hồi (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra tuyến cáp quang WAN, trạng thái cổng kết nối trên router tại các gateway biên và thiết bị nhà mạng.",
+   "Kiểm tra cấu hình firewall/NAT hoặc thiết bị trung gian gây rớt gói tin hoàn toàn giữa Fog và Cloud trong khoảng t_rel 780 - 2880.",
+   "Theo dõi biểu đồ queue_depth và flush_latency_ms để đảm bảo cơ chế store-and-forward xả tải ổn định sau sự cố."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (Incident INC-780-163)\n\n### 1. Tóm tắt\nIncident **INC-780-163** bắt đầu lúc $t_{rel} = 780$ giây và tự động đóng lại lúc $t_{rel} = 3195$ giây (tổng thời gian kéo dài 2415 giây). Hệ thống chuyển sang trạng thái **CRITICAL** do gián đoạn mạng diện rộng (WAN outage) hoàn toàn, khiến kết nối từ các gateway biên lên cloud bị cắt đứt. Cơ chế store-and-forward đã hoạt động chính xác, lưu trữ dữ liệu vào đĩa và xả thành công hoàn toàn sau khi mạng hồi phục mà không mất dữ liệu.\n\n### 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 780\\text{s}$**: Controller phát hiện bất thường và chuyển sang **CRITICAL**. `queue_depth` đạt $18.33\\text{ batch}$ ($z = 6.33$), `flush_latency_ms` chạm mốc timeout $9955.14\\text{ ms}$ (vượt ngưỡng WARN $5000\\text{ ms}$).\n- **$t_{rel} = 780\\text{s} \\to 2790\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ $9.17\\text{ batch}$ lên đỉnh điểm **$1274.15\\text{ batch}$** tại $t_{rel} = 2835\\text{s}$. Trong khi đó, `flush_latency_ms` kẹt ổn định ở mức timeout cao từ $10,000\\text{ ms}$ đến $11,754\\text{ ms}$.\n- **$t_{rel} = 2880\\text{s} \\to 3015\\text{s}$**: Kết nối WAN phục hồi. `flush_latency_ms` rớt ngay về mức nền bình thường (~$650 - 887\\text{ ms}$), đồng thời hàng đợi được xả nhanh chóng (`queue_depth` giảm từ $1134.98\\text{ batch}$ về $0\\text{ batch}$).\n- **$t_{rel} = 3195\\text{s}$**: Controller hạ mức cảnh báo về **NORMAL** sau khi hệ thống ổn định hoàn toàn.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage**: Mạng WAN bị đứt/gián đoạn hoàn toàn giữa Fog và Cloud trong khoảng thời gian từ $t_{rel} = 780\\text{s}$ đến $2880\\text{s}$. \n\n### 4. Bằng chứng (Evidence)\n- **`flush_latency_ms`**: Nhảy vọt lên mức timeout từ ~$9,955\\text{ ms}$ đến $11,754\\text{ ms}$ (so với mức nền trung bình $787.53\\text{ ms}$), thể hiện rõ việc không thể thiết lập kết nối flush lên cloud.\n- **`queue_depth`**: Tăng tuyến tính từ $0\\text{ batch}$ lên đỉnh điểm $1274.15\\text{ batch}$ với tốc độ tích lũy ~0.53 batch/s do dữ liệu bị dồn vào hàng đợi đĩa (store-and-forward).\n- **`cloud_capacity` và `cloud_fail_rate`**: Hoàn toàn bình thường (`cloud_capacity` dao động ổn định quanh mức $0.04 - 0.09$, dưới ngưỡng cảnh báo $0.60$; `cloud_fail_rate` giữ mức $0.0\\text{ fail/s}$). Điều này chứng minh phía Cloud hoàn toàn khỏe mạnh, sự cố hoàn toàn do đường truyền WAN.\n\n### 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra tuyến cáp quang WAN, trạng thái cổng kết nối trên router tại các gateway biên và thiết bị nhà mạng trong khung thời gian xảy ra sự cố.\n2. Kiểm tra log thiết bị tường lửa (firewall) hoặc thiết bị trung gian xem có hiện tượng rớt gói tin hoàn toàn (packet drop) giữa Fog và Cloud hay không.\n3. Giám sát hệ thống xả queue (`drain`) để đảm bảo các gateway biên không bị quá tải CPU/IO khi xả lượng lớn dữ liệu dồn nén sau khi mạng hồi phục."
+ },
+ "base_case": "wan_outage_v15",
+ "repeat": 1
+}

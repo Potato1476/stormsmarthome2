@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v2_r1",
+ "scenario": "benign_blip",
+ "seed": 20261727,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1965-352",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 18432,
+  "output_tokens": 1462,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1965-352 kéo dài từ t_rel = 1965 đến t_rel = 2745 (tổng thời gian 780 giây) với trạng thái đỉnh là DEGRADED.",
+   "Cảnh báo kích hoạt do CUSUM phát hiện drift tích lũy của queue_depth vượt 8.0σ (giá trị đo tại thời điểm mở incident là 0.0, và tại các mốc t=1950, 2340, 2505 ghi nhận queue_depth thỉnh thoảng đạt đỉnh nhỏ 22.13 batch, trong khi các thời điểm khác queue_depth = 0.0).",
+   "flush_latency_ms dao động ổn định quanh nền bình thường (~600–928 ms, mean chuẩn ~798.4 ms), cloud_capacity duy trì thấp ổn định (~0.02–0.07, mean chuẩn ~0.049) và cloud_fail_rate = 0.0 tuyệt đối.",
+   "Không có suy thoái hạ tầng WAN hay Cloud thực tế; đây là hiện tượng false positive do độ nhạy CUSUM của thuật toán phát hiện drift tích lũy."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu (0% mất dữ liệu, hàng đợi store-and-forward và các dịch vụ cloud hoạt động bình thường, độ trễ flush ổn định).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng nhạy (threshold/weights) của thuật toán CUSUM detector trên controller MAPE-K để giảm thiểu các cảnh báo giả (false positive) do dao động thống kê nhỏ.",
+   "Không cần can thiệp hạ tầng phần cứng hay khởi động lại dịch vụ WAN/Cloud vì hệ thống hoàn toàn bình thường."
+  ],
+  "report_vi": "### Báo cáo điều tra Incident INC-1965-352\n\n#### 1. Tóm tắt\nIncident **INC-1965-352** được ghi nhận bắt đầu từ thời điểm $t_{rel} = 1965$ và tự động khép lại lúc $t_{rel} = 2745$ (tổng thời gian kéo dài 780 giây) với đỉnh trạng thái là **DEGRADED**. Kết quả điều tra chi tiết cho thấy đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM kích hoạt nhầm trước các dao động nhỏ mang tính thống kê của hàng đợi, trong khi toàn bộ hạ tầng WAN và Cloud vẫn hoạt động hoàn toàn bình thường.\n\n#### 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 1905 - 1950$**: Các chỉ số vận hành ổn định. Tại $t_{rel} = 1950$, ghi nhận một đỉnh `queue_depth` ngắn hạn ở mức $22.13$ batch.\n- **$t_{rel} = 1965$**: Controller MAPE-K chuyển mode từ `NORMAL` sang `DEGRADED` do thuật toán CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ (giá trị ghi nhận tại thời điểm mở là $0.0$).\n- **$t_{rel} = 2340$ và $2505$**: Ghi nhận thêm hai thời điểm `queue_depth` xuất hiện spike nhỏ ở mức $22.13$ batch trước khi nhanh chóng trở về $0.0$.\n- **$t_{rel} = 2745$**: Incident được đóng và controller hạ thang trạng thái trở lại `NORMAL`.\n\n#### 3. Nguyên nhân gốc (Root Cause)\n- **no_incident** (Cảnh báo giả / False Positive do CUSUM drift tích lũy): Hệ thống không hề gặp sự cố WAN hay Cloud suy thoái. Các đợt spike nhỏ của `queue_depth` ($22.13$ batch) diễn ra chớp nhoáng rồi lập tức về $0.0$, không phản ánh tình trạng kẹt hàng đợi hay đứt đường truyền thực tế.\n\n#### 4. Bằng chứng (Evidence)\n- **Queue Depth**: Đa số thời gian đạt giá trị tuyệt đối $0.0$, chỉ thỉnh thoảng xuất hiện các đỉnh ngắn hạn đạt $22.13$ batch (tại $t=1950, 2340, 2505$) dưới ngưỡng CRIT ($300$) và WARN ($30$).\n- **Flush Latency**: Duy trì hoàn toàn ổn định trong dải bình thường từ $567.84$ ms đến $928.68$ ms (rất sát với baseline mean $\\approx 798.4$ ms), không có hiện tượng timeout hay tăng trôi về phía $10\\delta\\sigma$ hay $15000$ ms.\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động rất thấp từ $0.02$ đến $0.07$ (baseline mean $\\approx 0.049$) và `cloud_fail_rate` giữ mức $0.0$ tuyệt đối.\n- **Controller Decision**: Nhật ký quyết định cho thấy controller chuyển trạng thái duy nhất dựa trên cảnh báo CUSUM drift tích lũy từ tín hiệu `queue_depth`.\n\n#### 5. Khuyến nghị (Recommended Actions)\n1. **Tinh chỉnh CUSUM Detector**: Xem xét điều chỉnh độ nhạy hoặc trọng số của thuật toán CUSUM trên controller MAPE-K đối với tín hiệu `queue_depth` nhằm tránh các báo động giả không cần thiết từ các biến động nhỏ mang tính thống kê.\n2. **Vận hành**: Không cần thực hiện bất kỳ hành động can thiệp hạ tầng hay khởi động lại dịch vụ nào vì hệ thống vận hành hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v2",
+ "repeat": 1
+}

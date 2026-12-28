@@ -1,0 +1,48 @@
+{
+ "case": "wan_degradation_v18_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261743,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-690-257",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 41143,
+  "output_tokens": 1638,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0164
+ },
+ "n_messages": 8,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng từ giây 675, đạt đỉnh 250.33 batch (baseline mean 0.02)",
+   "flush_latency_ms dao động tăng trong khoảng 1,737 ms đến 4,382 ms (baseline mean 788.6 ms, không đạt mức timeout 10,000 ms của wan_outage)",
+   "cloud_capacity ổn định ở mức 0.03 - 0.07 (dưới ngưỡng 0.60)",
+   "cloud_fail_rate bằng 0.0 tuyệt đối xuyên suốt sự cố",
+   "Incident diễn ra từ giây 690 đến 2430 (độ dài 1740 giây)"
+  ],
+  "impact": "Hàng đợi lưu trữ store-and-forward tại các gateway biên tăng lên tối đa 250.33 batch, thời gian flush lên cloud tăng cao (đỉnh 4,382 ms) làm hệ thống chuyển sang mode DEGRADED trong 1,740 giây, tuy nhiên không làm mất dữ liệu (0% mất mát) nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, cáp mạng, hoặc cấu hình QoS giữa fog gateway và cloud (tc/netem)",
+   "Theo dõi các thông số băng thông WAN và tỷ lệ rớt gói tin đường truyền mạng",
+   "Kiểm tra cấu hình flush batch và cân nhắc điều chỉnh núm phân bố GZIP hoặc cửa sổ nếu hiện tượng suy thoái mạng lặp lại"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-690-257\n\n### Tóm tắt\nIncident **INC-690-257** được kích hoạt vào thời điểm $t = 690\\text{ s}$ khi vòng điều khiển MAPE-K phát hiện trạng thái bất thường và chuyển hệ thống từ `NORMAL` sang `DEGRADED`. Hệ thống tự động hồi phục và đóng incident lúc $t = 2430\\text{ s}$ (tổng thời gian 1,740 giây). Nguyên nhân gốc rễ được xác định là **wan_degradation** (suy thoái đường truyền WAN).\n\n### Dòng thời gian\n- **$t = 675\\text{ s}$**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời khởi phát lệch khỏi đường nền (baseline).\n- **$t = 690\\text{ s}$**: Controller ghi nhận cảnh báo WARNING cho `queue_depth` ($4.68\\text{ batch}$, $z = 6.3$) và `flush_latency_ms` ($4172.26\\text{ ms}$, $z = 5.4$), chuyển mode sang `DEGRADED`.\n- **$t = 780\\text{ s} \\to 2250\\text{ s}$**: `queue_depth` tăng tiệm cận dần lên mức đỉnh $250.33\\text{ batch}$ tại $t = 2250\\text{ s}$. `flush_latency_ms` dao động liên tục trong khoảng $1,737\\text{ ms}$ đến $4,382\\text{ ms}$.\n- **$t = 2430\\text{ s}$**: Hàng đợi được xả sạch (`queue_depth` về $0.0$), độ trễ flush trở về nền (~$783\\text{ ms}$), controller chuyển hệ thống về mode `NORMAL` và đóng incident.\n\n### Nguyên nhân gốc\n**WAN Degradation (Suy thoái đường truyền WAN):**\n- Đường truyền WAN vẫn hoạt động (không bị đứt hẳn như `wan_outage` với timeout cố định ~10,000 ms và tốc độ tăng queue ~0.8 batch/s). \n- Độ trễ flush tăng cao nhưng dao động trong khoảng trung bình từ 1.5 s đến 4.4 s, cho thấy các gói tin vẫn được truyền qua cloud nhưng bị nghẽn/chậm.\n- `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường, loại trừ khả năng lỗi từ phía cloud.\n\n### Bằng chứng định lượng\n1. **`queue_depth`**: Bắt đầu tăng từ giây 675, đạt đỉnh **$250.33\\text{ batch}$** (so với baseline mean **$0.02\\text{ batch}$**).\n2. **`flush_latency_ms`**: Dao động tăng, đạt đỉnh **$4,382.92\\text{ ms}$** (so với baseline mean **$788.63\\text{ ms}$**).\n3. **`cloud_capacity`**: Dao động ổn định trong khoảng **$0.03 - 0.07$** (ngưỡng cảnh báo **$0.60$**).\n4. **`cloud_fail_rate`**: Duy trì ở mức tuyệt đối **$0.0\\text{ fail/s}$**.\n\n### Khuyến nghị\n1. Kiểm tra chất lượng kết nối mạng WAN giữa các gateway biên và cloud (băng thông, độ trễ, jitter).\n2. Kiểm tra các thiết bị mạng trung gian hoặc cấu hình giới hạn băng thông (ví dụ: `tc/netem`).\n3. Theo dõi sát sao các chỉ số mạng nếu hiện tượng suy thoái tiếp diễn."
+ },
+ "base_case": "wan_degradation_v18",
+ "repeat": 0
+}

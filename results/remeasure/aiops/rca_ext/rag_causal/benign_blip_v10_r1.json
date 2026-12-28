@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v10_r1",
+ "scenario": "benign_blip",
+ "seed": 20261735,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1410-400",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 27921,
+  "output_tokens": 1457,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.012
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.87,
+ "grounded_numbers_checked": 23,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1410-400 mở lúc t_rel = 1410 s và đóng lúc t_rel = 2160 s (thời gian kéo dài 750 s). peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth trong toàn bộ cửa sổ sự cố duy trì ở mức 0.0, ngoại trừ đúng 1 điểm đo đơn lẻ tại t_rel = 1830 s đạt 13.8 (rất nhỏ so với ngưỡng cảnh báo CRIT >= 300 hoặc WARN >= 30). Bình thường queue_depth có mean = 0.00087.",
+   "Flush_latency_ms dao động bình thường quanh mức nền mean = 825.66 ms (dao động từ 616.08 ms đến 1022.0 ms), hoàn toàn không có dấu hiệu tăng cao hay chạm ngưỡng timeout (ngưỡng WARN >= 5000 ms).",
+   "Cloud_capacity duy trì ổn định ở mức nền rất thấp (mean = 0.049, dao động từ 0.02 đến 0.07, cách rất xa ngưỡng WARN 0.60).",
+   "Cloud_fail_rate hoàn toàn bằng 0.0 xuyên suốt sự cố.",
+   "CUSUM kích hoạt cảnh báo do drift tích luỹ giả lập/nhiễu thống kê đạt 8.0σ (z = -0.33) kích hoạt phiếu leo thang sang DEGRADED, nhưng thực tế hệ thống không có sự cố hạ tầng nào (không có WAN outage, WAN degradation, cloud degradation hay edge overload)."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu (queue_depth ~ 0, flush latency bình thường, không mất dữ liệu). Đây là cảnh báo giả (false positive) do CUSUM nhạy cảm với nhiễu thống kê nhỏ.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng tham số CUSUM của vòng điều khiển MAPE-K để tránh các cảnh báo giả (false positive) do dao động thống kê nhỏ quanh mức 0.",
+   "Không cần can thiệp hạ tầng hay khởi động lại service vì các chỉ số vận hành hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1410-400\n\n## 1. Tóm tắt\nIncident **INC-1410-400** được ghi nhận bắt đầu từ thời điểm $t_{rel} = 1410\\text{ s}$ và kết thúc vào $t_{rel} = 2160\\text{ s}$ (tổng thời gian 750 s), đạt đỉnh ở mode **DEGRADED**. Tuy nhiên, qua kiểm tra chi tiết các tín hiệu vận hành bằng công cụ, hệ thống **không ghi nhận bất kỳ sự cố hạ tầng hoặc suy giảm hiệu năng thực tế nào**. Đây là một trường hợp **cảnh báo giả (false positive)** do thuật toán phát hiện CUSUM nhạy cảm với nhiễu thống kê.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1410\\text{ s}$**: Controller chuyển từ `NORMAL` sang `DEGRADED` do detector CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ trên tín hiệu `queue_depth`.\n- **$t_{rel} = 1830\\text{ s}$**: Ghi nhận một điểm giá trị `queue_depth` đơn lẻ đạt $13.8$ (các thời điểm khác đều bằng $0.0$).\n- **$t_{rel} = 2160\\text{ s}$**: Controller hạ thang về mode `NORMAL` khi kết thúc incident.\n\n## 3. Nguyên nhân gốc\n- **no_incident** (Không có sự cố thực tế): Hệ thống hoàn toàn bình thường. Sự kiện kích hoạt incident do CUSUM phát hiện nhiễu/dao động nhỏ tích luỹ vượt ngưỡng $8.0\\sigma$ dù giá trị thực tế của hàng đợi (`queue_depth`) vẫn xấp xỉ $0.0$.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Duy trì mức $0.0$ trong toàn bộ sự cố, ngoại trừ một điểm đột biến nhỏ đạt $13.8$ tại $t_{rel} = 1830\\text{ s}$ (thấp hơn nhiều so với ngưỡng cảnh báo WARN $\\ge 30$). Giá trị nền trung bình là $0.00087$.\n- **Flush Latency**: Dao động hoàn toàn bình thường quanh giá trị trung bình nền $825.66\\text{ ms}$ (thấp nhất $616.08\\text{ ms}$, cao nhất $1022.0\\text{ ms}$), không chạm ngưỡng WARN ($5000\\text{ ms}$).\n- **Cloud Capacity**: Ổn định ở mức rất thấp, trung bình $0.049$ (dao động từ $0.02$ đến $0.07$, xa ngưỡng WARN $0.60$).\n- **Cloud Fail Rate**: Bằng $0.0$ tuyệt đối xuyên suốt thời gian diễn ra incident.\n\n## 5. Khuyến nghị\n- Xem xét tinh chỉnh độ nhạy hoặc tăng ngưỡng cấu hình của CUSUM detector đối với tín hiệu `queue_depth` để hạn chế các cảnh báo giả do dao động nhỏ quanh giá trị $0$.\n- Không cần thực hiện thao tác kỹ thuật hay khởi động lại dịch vụ vì các dịch vụ Fog-Cloud vẫn vận hành ổn định."
+ },
+ "base_case": "benign_blip_v10",
+ "repeat": 1
+}

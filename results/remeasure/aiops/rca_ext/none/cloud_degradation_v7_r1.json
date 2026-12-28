@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v7_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261732,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-289",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25813,
+  "output_tokens": 1670,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0119
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần liên tục từ nền ~911.8 ms lúc t=900s lên đỉnh ~20960.4 ms lúc t=4725s vượt xa ngưỡng CRIT (15000 ms)",
+   "queue_depth duy trì hoàn toàn bằng 0.0 xuyên suốt toàn bộ phiên từ t=900s đến t=5700s",
+   "cloud_capacity ổn định ở mức thấp ~0.03 đến 0.07 và cloud_fail_rate = 0.0 xuyên suốt incident",
+   "read_decisions ghi nhận chuyển mode từ NORMAL sang DEGRADED lúc t=1020s và leo thang lên CRITICAL lúc t=3795s khi flush_latency_ms đạt 13299.6 ms vượt ngưỡng cảnh báo"
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh ~20,96s), làm chậm quá trình đồng bộ dữ liệu tổng hợp từ fog gateway lên cloud nhưng không gây mất mát dữ liệu do store-and-forward chưa cần kích hoạt (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (băng thông, độ suy hao, thiết bị mạng trung gian).",
+   "Kiểm tra kết nối mạng và tài nguyên hạ tầng mạng của Cloud EC2 / MQTT broker nhận dữ liệu.",
+   "Theo dõi các núm phân bố của bộ điều khiển MAPE-K (đặc biệt là GZIP và tần suất flush) để tối ưu hóa lưu lượng qua đường truyền bị suy thoái."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1020-289\n\n### 1. Tóm tắt\nIncident **INC-1020-289** được phát hiện vào thời điểm $t = 1020\\text{ s}$ khi vòng điều khiển MAPE-K ghi nhận hiện tượng trôi độ trễ flush (`flush_latency_ms`) và chuyển sang trạng thái **DEGRADED**, sau đó leo thang lên **CRITICAL** vào lúc $t = 3795\\text{ s}$. Phiên đo kết thúc tại $t = 5760\\text{ s}$ với đỉnh độ trễ đạt **$20960.43\\text{ ms}$**.\n\n### 2. Dòng thời gian\n- **$t = 900\\text{ s} - 1020\\text{ s}$**: `flush_latency_ms` bắt đầu tăng nhẹ từ **$911.81\\text{ ms}$** lên **$973.70\\text{ ms}$**; CUSUM phát hiện drift tích lũy và kích hoạt chuyển mode sang **DEGRADED** lúc $t = 1020\\text{ s}$.\n- **$t = 1020\\text{ s} - 3795\\text{ s}$**: `flush_latency_ms` tiếp tục tăng trôi dạt liên tục qua các mốc **$5082.9\\text{ ms}$** ($t=2700\\text{ s}$), **$10227.6\\text{ ms}$** ($t=3450\\text{ s}$).\n- **$t = 3795\\text{ s}$**: Độ trễ đạt **$13299.64\\text{ ms}$**, vượt ngưỡng WARNING ($5000\\text{ ms}$), hệ thống leo thang lên **CRITICAL**.\n- **$t = 4725\\text{ s}$**: Đạt đỉnh độ trễ **$20960.43\\text{ ms}$** (`flush_latency_ms`).\n- **$t = 5760\\text{ s}$**: Phiên đo kết thúc, incident bị đóng cưỡng bức.\n\n### 3. Nguyên nhân gốc\nChẩn đoán xác định nguyên nhân gốc là **`wan_degradation`** (WAN suy thoái):\n- `flush_latency_ms` tăng trôi dạt liên tục từ mức bình thường (~900 ms) lên đến ~21 000 ms (vượt xa ngưỡng CRIT 15 000 ms).\n- `queue_depth` duy trì hoàn toàn bằng **0.0** trong suốt toàn bộ thời gian diễn ra incident, chứng tỏ kết nối WAN chưa bị đứt hoàn toàn (store-and-forward không phải xả hàng đợi) mà chỉ bị suy giảm hiệu năng nghiêm trọng (packet delay/throttling).\n- `cloud_capacity` ổn định ở mức thấp (~0.03 - 0.07) và `cloud_fail_rate` = 0.0, loại trừ khả năng quá tải hoặc lỗi từ phía Cloud bolt merge.\n\n### 4. Bằng chứng định lượng\n- **`flush_latency_ms`**: Tăng từ **$911.81\\text{ ms}$** ($t=900\\text{ s}$) lên đỉnh **$20960.43\\text{ ms}$** ($t=4725\\text{ s}$).\n- **`queue_depth`**: Giữ cố định ở **$0.0$** từ $t=900\\text{ s}$ đến $t=5700\\text{ s}$.\n- **`cloud_capacity`**: Dao động bình thường từ **$0.03$ đến $0.07$**.\n- **`cloud_fail_rate`**: Bằng **$0.0$** xuyên suốt.\n- **`read_decisions`**: Ghi nhận chuyển mode `NORMAL` $\\to$ `DEGRADED` tại $t=1020\\text{ s}$ (CUSUM drift vượt 8.0σ) và `DEGRADED` $\\to$ `CRITICAL` tại $t=3795\\text{ s}$ (`flush_latency_ms` = $13299.64\\text{ ms} \\ge 5000$).\n\n### 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (băng thông, jitter, độ trễ mạng) giữa các fog gateway và cloud.\n2. Kiểm tra các thiết bị định tuyến hoặc cấu hình QoS/traffic shaper trên đường WAN.\n3. Xem xét điều chỉnh núm nén GZIP lên mức cao hơn (ví dụ mức 9) trong thời điểm WAN suy thoái để giảm dung lượng payload truyền tải."
+ },
+ "base_case": "cloud_degradation_v7",
+ "repeat": 1
+}

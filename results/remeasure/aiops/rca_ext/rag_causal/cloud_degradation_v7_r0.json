@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v7_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261732,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-298",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24570,
+  "output_tokens": 1392,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.2,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 9,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần từ mức nền ~911.8 ms tại t=900s lên đỉnh 20960.4 ms (đo được lúc t=5700s)",
+   "queue_depth duy trì tuyệt đối ở mức 0.0 xuyên suốt toàn bộ phiên đo từ t=900s đến t=5700s",
+   "cloud_capacity ổn định ở mức thấp ~0.03 - 0.07, không có dấu hiệu quá tải"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục đạt mức CRITICAL (vượt 15000 ms), tuy nhiên do hàng đợi (queue_depth) vẫn giữ nguyên ở mức 0 và WAN không bị đứt nên không có dữ liệu bị mất mát; việc xử lý đồng bộ bị chậm lại đáng kể.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên EC2 / container phía Cloud (CPU/Memory/Network bottleneck) vì cloud_capacity bình thường nhưng flush latency tăng dần trôi drift.",
+   "Theo dõi log của service merge/bolt phía cloud để phát hiện điểm nghẽn xử lý request đến.",
+   "Xem xét điều chỉnh núm phân bố GZIP hoặc window nếu cần giảm tải xử lý phía cloud."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1020-298\n\n## 1. Tóm tắt\nIncident `INC-1020-298` được hệ thống MAPE-K phát hiện và mở lúc `t = 1020s` do tín hiệu `flush_latency_ms` có hiện tượng drift tích lũy vượt ngưỡng CUSUM. Phiên đo kéo dài và đóng cưỡng bức lúc `t = 5760s` với đỉnh `flush_latency_ms` đạt `20960.4 ms`. Chẩn đoán xác định nguyên nhân gốc là **cloud_degradation** (Cloud suy thoái/nghẽn xử lý).\n\n## 2. Dòng thời gian\n- **t = 900s - 1125s**: `flush_latency_ms` bắt đầu trôi nhẹ từ `911.8 ms` lên `1152.5 ms`, trong khi `queue_depth` giữ nguyên ở `0.0`.\n- **t = 1020s**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do cảnh báo CUSUM trên `flush_latency_ms`.\n- **t = 1170s**: Thuật toán phát hiện khởi phát ghi nhận `flush_latency_ms` lệch khỏi nền (`baseline_mean = 839.275 ms`).\n- **t = 2700s**: `flush_latency_ms` vượt ngưỡng cảnh báo `5000 ms` (ghi nhận `5082.9 ms`).\n- **t = 3795s**: Controller chuyển mode lên `CRITICAL` khi `flush_latency_ms` đạt `13299.6 ms`.\n- **t = 3825s - 5700s**: `flush_latency_ms` tiếp tục leo thang và dao động ở mức cao quanh `19000 - 20960 ms`. Suốt thời gian này, `queue_depth` luôn bám sát mức `0.0`.\n\n## 3. Nguyên nhân gốc\n- **Cloud degradation (Cloud suy thoái)**: Bằng chứng rõ ràng nhất là `flush_latency_ms` tăng trôi dần theo thời gian (từ ~900 ms lên ~20960 ms) trong khi `queue_depth` duy trì tuyệt đối ở `0.0`. \n- Theo quy tắc phân biệt:\n  - Nếu WAN đứt hẳn: `queue_depth` tăng tuyến tính và `flush_latency_ms` kẹt ở timeout cố định (~10000 ms).\n  - Nếu WAN suy thoái: `queue_depth` có thể tăng chậm và flush dao động ở mức vừa phải (1,5 - 3,5 s).\n  - Trường hợp này **`queue_depth = 0.0` tuyệt đối** chứng tỏ kết nối WAN hoàn toàn bình thường, các gateway vẫn đẩy dữ liệu đi được mà không bị dồn ứ vào đĩa, nhưng thời gian phản hồi/xử lý phía Cloud bị chậm dần (latency trôi tăng liên tục).\n\n## 4. Bằng chứng cụ thể từ dữ liệu\n- **flush_latency_ms**: Tăng liên tục từ `911.81 ms` (t=900s) lên đỉnh `20960.4 ms` (t=5700s).\n- **queue_depth**: Giữ nguyên ở `0.0` xuyên suốt từ t=900s đến t=5700s.\n- **cloud_capacity**: Duy trì ổn định ở mức thấp (`0.03 - 0.07`).\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên hạ tầng EC2 / container Cloud (CPU, Disk I/O, Network) để tìm điểm nghẽn gây trôi latency.\n2. Kiểm tra log của ứng dụng nhận dữ liệu (bolt merge) phía Cloud xem có hiện tượng nghẽn luồng xử lý (thread pool exhaustion / lock contention).\n3. Cân nhắc tinh chỉnh các núm phân bố GZIP hoặc kích thước cửa sổ tổng hợp nếu cần giảm áp lực cho phía Cloud."
+ },
+ "base_case": "cloud_degradation_v7",
+ "repeat": 0
+}

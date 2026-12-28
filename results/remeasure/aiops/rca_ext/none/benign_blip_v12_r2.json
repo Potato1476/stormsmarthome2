@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v12_r2",
+ "scenario": "benign_blip",
+ "seed": 20261737,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2490-407",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 19184,
+  "output_tokens": 1488,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.0095
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth ghi nhận đúng 2 điểm chạm giá trị 25.83 batch vào các thời điểm t=2475 và t=2730 giây (mặc dù ngưỡng cảnh báo CUSUM ghi nhận drift tích luỹ vượt 8.0σ tại t=2490 giây)",
+   "flush_latency_ms dao động hoàn toàn ổn định quanh nền bình thường ~800 ms (từ 563.72 ms đến 921.78 ms, không có hiện tượng tăng vọt hay timeout 10000 ms)",
+   "cloud_capacity ổn định ở mức rất thấp ~0.03 - 0.07 (bình thường ~0.05) và cloud_fail_rate hoàn toàn bằng 0",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t=2490 giây do cảnh báo CUSUM của queue_depth và tự động hồi phục về NORMAL tại t=3060 giây"
+  ],
+  "impact": "Hệ thống ghi nhận sự kiện chớp nhoáng (blip) trong hàng đợi store-and-forward (queue_depth đạt 25.83 batch tại t=2475 và t=2730 s) dẫn đến chuyển mode DEGRADED tạm thời nhưng không gây mất mát dữ liệu hay suy thoái hiệu năng thực tế.",
+  "recommended_actions": [
+   "Theo dõi thêm các biến động nhỏ của queue_depth qua CUSUM detector để tránh báo động giả nhạy cảm.",
+   "Không cần can thiệp hạ tầng hay khởi động lại container vì hệ thống tự phục hồi hoàn toàn."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-2490-407\n\n## 1. Tóm tắt\nIncident **INC-2490-407** được hệ thống tự động ghi nhận mở lúc $t=2490\\text{ s}$ ở mức độ **DEGRADED** do bộ phát hiện CUSUM cảnh báo drift tích luỹ vượt $8.0\\sigma$ trên tín hiệu `queue_depth`, và tự động đóng (hồi phục về **NORMAL**) lúc $t=3060\\text{ s}$. Qua phân tích chi tiết dữ liệu vận hành, đây là một sự cố giả/chớp nhoáng (blip) không có suy thoái thực sự về hạ tầng WAN hay Cloud.\n\n## 2. Dòng thời gian\n- **$t = 2475\\text{ s}$**: `queue_depth` ghi nhận một đỉnh đơn lẻ đạt **$25.83\\text{ batch}$**.\n- **$t = 2490\\text{ s}$**: Vòng điều khiển ghi nhận cảnh báo CUSUM (drift vượt $8.0\\sigma$) trên `queue_depth` và chuyển mode hệ thống từ `NORMAL` sang `DEGRADED`.\n- **$t = 2730\\text{ s}$**: `queue_depth` xuất hiện thêm một đỉnh đơn lẻ đạt **$25.83\\text{ batch}$**.\n- **$t = 3060\\text{ s}$**: Hệ thống tự động hạ thang và chuyển mode trở lại `NORMAL` sau khi các tín hiệu ổn định.\n\n## 3. Nguyên nhân gốc\n- **`no_incident`**: Các giá trị tăng của `queue_depth` chỉ mang tính chất chớp nhoáng thoáng qua ($25.83\\text{ batch}$ tại $t=2475\\text{ s}$ và $2730\\text{ s}$) và lập tức trở về $0.0\\text{ batch}$ ở các chu kỳ tiếp theo. \n- Các chỉ số quan trọng khác như `flush_latency_ms` vẫn duy trì ổn định quanh mức bình thường ($\\sim 800\\text{ ms}$, dao động từ $563.72\\text{ ms}$ đến $921.78\\text{ ms}$), `cloud_capacity` dao động thấp từ $0.03$ đến $0.07$, và `cloud_fail_rate` bằng $0$. Điều này chứng tỏ WAN và Cloud hoàn toàn khỏe mạnh, không xảy ra đứt kết nối hay nghẽn.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Đỉnh cao nhất ghi nhận là **$25.83\\text{ batch}$** tại $t=2475\\text{ s}$ và $t=2730\\text{ s}$, trong khi phần lớn thời gian còn lại ở mức tuyệt đối **$0.0\\text{ batch}$** (trùng với mean baseline là $0.007$).\n- **Flush Latency**: Duy trì hoàn toàn ổn định trong suốt khoảng thời gian điều tra (ví dụ: $824.48\\text{ ms}$ lúc $t=2490\\text{ s}$, $768.66\\text{ ms}$ lúc $t=3060\\text{ s}$), không có hiện tượng timeout chạm ngưỡng $10000\\text{ ms}$ của WAN outage.\n- **Cloud Metrics**: `cloud_capacity` ổn định ở mức nền $\\sim 0.05$ và `cloud_fail_rate` $= 0.0$.\n- **Controller Decisions**: Chuyển mode `NORMAL` $\\rightarrow$ `DEGRADED` tại $t=2490\\text{ s}$ dựa trên evidence CUSUM của `queue_depth` và trở về `NORMAL` tại $t=3060\\text{ s}$.\n\n## 5. Khuyến nghị\n- Không cần can thiệp hạ tầng hay khởi động lại các service vì hệ thống hoạt động bình thường và tự phục hồi hoàn toàn.\n- Xem xét tinh chỉnh độ nhạy của thuật toán CUSUM detector đối với `queue_depth` để hạn chế các cảnh báo `DEGRADED` không cần thiết khi xuất hiện các biến động nhỏ thoáng qua."
+ },
+ "base_case": "benign_blip_v12",
+ "repeat": 2
+}

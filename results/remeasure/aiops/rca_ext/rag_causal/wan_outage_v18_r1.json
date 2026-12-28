@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v18_r1",
+ "scenario": "wan_outage",
+ "seed": 20261743,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-184",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 24833,
+  "output_tokens": 1595,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0114
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 1307.51 batch (tốc độ tăng ~0.7-0.8 batch/s trong suốt thời gian sự cố từ t=780s đến t=2640s)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8600-9400 ms (đỉnh 9939.94 ms) và duy trì ở mức này trong suốt thời gian sự cố (từ t=780s đến t=2640s)",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định, không có bất kỳ onset hay biến động nào trong suốt incident",
+   "Hệ thống Store-and-Forward hoạt động đúng thiết kế khi xả hàng đợi hoàn toàn về 0.0 batch từ t=2775s và flush_latency_ms hồi phục về mức nền ~800-900 ms"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 1307.51 batch dữ liệu do kết nối WAN bị cắt đứt hoàn toàn trong khoảng thời gian từ t=795s đến t=2970s; tuy nhiên không có dữ liệu nào bị mất nhờ cơ chế lưu trữ đệm tại fog gateways và tự động xả khi WAN khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra hạ tầng mạng WAN, cáp quang kết nối giữa các gateway fog và cloud",
+   "Kiểm tra các quy tắc định tuyến mạng (iptables, tc/netem) hoặc thiết bị tường lửa/router trung gian",
+   "Theo dõi log MQTT broker phía cloud xem có sự cố mất kết nối mạng diện rộng hay không"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-795-184\n\n## 1. Tóm tắt\nIncident `INC-795-184` diễn ra trong tổng thời gian 2175 giây (từ `t=795s` đến `t=2970s`), đạt đỉnh ở mức `CRITICAL`. Nguyên nhân gốc xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## 2. Dòng thời gian\n- **t = 780s**: Các tín hiệu `queue_depth` và `flush_latency_ms` đồng loạt có hiện tượng khởi phát (`onsets`) lệch khỏi nền.\n- **t = 795s**: Controller ghi nhận cảnh báo và chuyển trạng thái từ `NORMAL` sang `CRITICAL` (queue_depth = 20.92 batch, flush_latency_ms = 8677.93 ms).\n- **t = 840s - 2640s**: Hàng đợi `queue_depth` tăng tuyến tính đều đặn (tốc độ ~0.7-0.8 batch/s) từ 52.30 batch lên đỉnh **1307.51 batch**. Trong khi đó, `flush_latency_ms` duy trì ở mức timeout ~8200-9400 ms (đỉnh **9939.94 ms**).\n- **t = 2685s - 2730s**: WAN phục hồi, hàng đợi được xả nhanh chóng xuống còn 362.51 batch và về 0.0 vào `t=2775s`. `flush_latency_ms` trở về mức nền ~822 ms.\n- **t = 2970s**: Trạng thái hệ thống chuyển hoàn về `NORMAL`, incident được đóng.\n\n## 3. Nguyên nhân gốc\n**wan_outage** (Đứt WAN hoàn toàn). \n*Lập luận:* Dữ liệu từ các công cụ cho thấy `queue_depth` tăng tuyến tính với tốc độ đặc trưng của việc mất kết nối (~0.8 batch/s) và `flush_latency_ms` kẹt ở ngưỡng timeout (~10,000 ms). Các chỉ số phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường và không có onset, loại trừ nguyên nhân suy thoái từ phía cloud.\n\n## 4. Bằng chứng\n- `queue_depth`: Tăng từ nền 0.0 batch lên đỉnh **1307.51 batch** tại `t=2640s`, sau đó xả về 0.0 batch tại `t=2775s`.\n- `flush_latency_ms`: Nhảy vọt lên mức timeout **8677.93 ms** (tại `t=795s`) và dao động ổn định ở mức ~8200-9400 ms (đỉnh **9939.94 ms**) suốt thời gian sự cố, trước khi trở lại mức nền **822.13 ms**.\n- Không ghi nhận bất kỳ sự bất thường nào trên `cloud_capacity` (mean nền ~0.05) và `cloud_fail_rate` (mean nền 0.0).\n\n## 5. Khuyến nghị\n1. Kiểm tra tình trạng đường truyền WAN và thiết bị mạng trung gian giữa các fog gateways và cloud.\n2. Kiểm tra cấu hình tường lửa, thiết bị router hoặc các rule kiểm soát băng thông (`tc/netem`) có thể gây ngắt quãng kết nối.\n3. Giám sát log kết nối MQTT trên các gateway biên để phát hiện sớm các hiện tượng rớt mạng tương tự trong tương lai."
+ },
+ "base_case": "wan_outage_v18",
+ "repeat": 1
+}

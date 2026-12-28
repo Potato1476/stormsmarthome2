@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v15_r0",
+ "scenario": "wan_outage",
+ "seed": 20261740,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-780-174",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 36795,
+  "output_tokens": 1571,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.015
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng tuyến tính từ 0.0 batch ở t_rel=735 lên đỉnh 1292.48 batch lúc t_rel=2850 (tốc độ tăng ổn định ~0.61 batch/s)",
+   "flush_latency_ms nhảy vọt từ mức nền ~752.8 ms lên 9955.14 ms ở t_rel=780 và duy trì ở mức timeout ~10000-11799 ms trong suốt thời gian xảy ra sự cố",
+   "cloud_capacity duy trì ổn định ở mức thấp (dao động 0.03 - 0.07, trung bình ~0.05) và cloud_fail_rate bằng 0 tuyệt đối, chứng tỏ hạ tầng cloud hoàn toàn khỏe mạnh",
+   "Sau t_rel=2850, queue_depth giảm nhanh về 0.0 batch tại t_rel=3030 với tốc độ xả ~10.5 batch/s, khớp hoàn toàn với mô hình WAN hồi phục và xả store-and-forward"
+  ],
+  "impact": "Hàng đợi store-and-forward trên các gateway biên tích lũy đến 1292.48 batch do kết nối WAN bị đứt hoàn toàn (publish timeout ~10-11s), tuy nhiên không có dữ liệu nào bị mất nhờ cơ chế lưu trữ cục bộ và tự động xả lại khi kết nối được khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và cấu hình mạng (netem/tc) giữa gateway biên và cloud",
+   "Giám sát log MQTT trên gateway để xác nhận lỗi timeout kết nối WAN trong khoảng t_rel 780 đến 3030",
+   "Kiểm tra trạng thái xả hàng đợi store-and-forward để đảm bảo hệ thống quay về trạng thái NORMAL ổn định"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-780-174)\n\n## Tóm tắt\nIncident `INC-780-174` bắt đầu tại `t_rel=780` và được giải quyết hoàn toàn lúc `t_rel=3195` (tổng thời gian kéo dài 2415 giây). Nguyên nhân gốc rễ của sự cố là **đứt đường truyền WAN hoàn toàn (wan_outage)**, dẫn đến việc các gói dữ liệu phải tích lũy trong hàng đợi store-and-forward trên các gateway biên trong khi các lần flush lên cloud gặp lỗi timeout.\n\n## Dòng thời gian\n- **t_rel = 735**: Các tín hiệu vận hành bắt đầu rời khỏi trạng thái bình thường; `queue_depth` khởi phát tăng (`onset_rel=765`).\n- **t_rel = 780**: Controller ghi nhận sự cố, chuyển mode lên `CRITICAL` do `queue_depth` đạt 18.33 batch và `flush_latency_ms` chạm ngưỡng timeout 9955.14 ms.\n- **t_rel = 780 đến 2850**: `queue_depth` tăng tuyến tính đều đặn từ 18.33 batch lên đỉnh `1292.48` batch (tốc độ tích lũy ~0.61 batch/s), trong khi `flush_latency_ms` duy trì liên tục ở mức publish timeout cao (~10000 - 11799 ms).\n- **t_rel = 2850 đến 3030**: Kết nối WAN hồi phục; `queue_depth` giảm nhanh chóng về 0.0 batch với tốc độ xả khoảng 10.5 batch/s.\n- **t_rel = 3075 - 3195**: Controller hạ thang trạng thái từ `CRITICAL` xuống `DEGRADED` rồi về `NORMAL` khi toàn bộ hàng đợi đã được xả sạch và độ trễ flush trở về mức nền.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt đường truyền WAN hoàn toàn)**. \nBằng chứng định lượng phân biệt rõ ràng:\n1. `queue_depth` tăng liên tục tuyến tính từ 0 lên 1292.48 batch (đặc trưng của việc dữ liệu bị giữ lại ở store-and-forward khi WAN đứt).\n2. `flush_latency_ms` kẹt ngay lập tức ở mức publish timeout cao (~10-11 giây).\n3. `cloud_capacity` duy trì ở mức thấp nền (~0.05) và `cloud_fail_rate` bằng 0 tuyệt đối, khẳng định cloud hoàn toàn bình thường và không chịu tải quá tải hay suy thoái.\n4. Tốc độ xả hàng đợi đạt ~10.5 batch/s sau khi hồi phục, khớp hoàn toàn với hành vi xả store-and-forward tiêu chuẩn.\n\n## Bằng chứng\n- Đỉnh `queue_depth`: **1292.48 batch** (tại `t_rel=2850`).\n- Đỉnh `flush_latency_ms`: **11799.45 ms** (tại `t_rel=2715`).\n- `cloud_capacity` trung bình: **~0.05** (không vượt quá ngưỡng cảnh báo 0.60).\n- `cloud_fail_rate`: **0.0** trong toàn bộ thời gian sự cố.\n- Tốc độ xả hàng đợi khi hồi phục: giảm từ 1283.32 batch xuống 0 batch trong khoảng từ `t_rel=2850` đến `t_rel=3030`.\n\n## Khuyến nghị\n1. Kiểm tra vật lý và mạng WAN giữa các gateway biên và cloud (đường cáp, thiết bị switch/router, rule tường lửa).\n2. Kiểm tra log định tuyến mạng hoặc công cụ giả lập lỗi mạng (như `tc/netem`) nếu đây là môi trường thử nghiệm.\n3. Xác nhận cơ chế store-and-forward hoạt động chính xác (không mất dữ liệu, xả hàng đợi thành công khi mạng hồi phục)."
+ },
+ "base_case": "wan_outage_v15",
+ "repeat": 0
+}

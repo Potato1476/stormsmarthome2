@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v12_r1",
+ "scenario": "wan_outage",
+ "seed": 20261737,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-750-154",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14563,
+  "output_tokens": 1404,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0079
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.75,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 750 s, queue_depth tăng với tốc độ tuyến tính ~0.58 batch/s (từ 0 lên đỉnh 648.26 batch lúc t_rel = 1830 s)",
+   "Flush latency nhảy vọt lên mức publish timeout ~10,000 ms - 11,127 ms (bình thường nền ~801.7 ms) ngay từ t_rel = 750 s và duy trì suốt sự cố",
+   "Hệ thống xả hàng đợi (drain) rất nhanh với tốc độ ~10.5 batch/s từ t_rel = 1830 s đến t_rel = 1920 s khi WAN hồi phục"
+  ],
+  "impact": "Sự cố WAN outage kéo dài từ t_rel = 750 s đến t_rel = 1830 s (khoảng 1080 giây). Store-and-fireward hoạt động đúng thiết kế, lưu giữ toàn bộ dữ liệu vào hàng đợi (đạt đỉnh 648.26 batch) mà không gây mất mát dữ liệu, sau đó xả thành công khi kết nối được khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái cáp mạng WAN, thiết bị định tuyến (router) biên và kết nối uplink giữa fog gateway và cloud",
+   "Kiểm tra log network/firewall trong khoảng thời gian t_rel 750 - 1830 để xác định nguyên nhân đứt đường truyền vật lý hoặc gián đoạn định tuyến",
+   "Giám sát hiệu suất xả hàng đợi (drain rate) trong các sự cố tương tự để đảm bảo tốc độ xả ổn định ~10.5 batch/s"
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-750-154\n\n## Tóm tắt\nSự cố **INC-750-154** xảy ra từ thời điểm `t_rel = 750 s` đến `t_rel = 2115 s` (đóng sự cố hoàn toàn), với đỉnh điểm chuyển sang trạng thái **CRITICAL**. Nguyên nhân gốc xác định là **WAN Outage** (Đứt kết nối WAN hoàn toàn). Cơ chế Store-and-Forward đã hoạt động chính xác tuyệt đối, gom toàn bộ dữ liệu vào hàng đợi đĩa trong suốt thời gian mất kết nối và tự động xả thành công khi mạng hồi phục, đảm bảo không mất dữ liệu IoT.\n\n## Dòng thời gian\n- **t_rel = 750 s**: Hệ thống phát hiện bất thường, `queue_depth` tăng lên `17.52 batch` (z=6.33) và `flush_latency_ms` chạm mức `10660.46 ms` (vượt ngưỡng WARN 5000 ms). Controller chuyển trạng thái từ `NORMAL` sang `CRITICAL`.\n- **t_rel = 750 s - 1830 s**: Kết nối WAN bị đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ `0` lên đỉnh `648.26 batch` tại `t_rel = 1830 s`. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức timeout khoảng `10,000 ms - 11,127 ms`.\n- **t_rel = 1830 s - 1920 s**: Kết nối WAN được khôi phục. Hàng đợi được xả nhanh chóng về `0.0 batch` với tốc độ xả ~10.5 batch/s. `flush_latency_ms` quay trở lại mức nền bình thường (~762.87 ms).\n- **t_rel = 1995 s - 2115 s**: Controller hạ dần thang trạng thái từ `CRITICAL` -> `DEGRADED` -> `NORMAL` khi hệ thống ổn định hoàn toàn.\n\n## Nguyên nhân gốc\n- **wan_outage**: Mất kết nối WAN hoàn toàn giữa fog gateway và cloud. Điều này được minh chứng bằng việc `queue_depth` tăng tuyến tính trong khi `flush_latency_ms` kẹt cứng ở mức publish timeout (~10-11 giây).\n\n## Bằng chứng\n- **Flush latency**: Tăng vọt từ nền bình thường `801.68 ms` lên mức timeout `10,660.46 ms` ngay tại thời điểm mở sự cố (`t_rel = 750 s`) và duy trì suốt thời gian gián đoạn.\n- **Queue depth**: Tăng tuyến tính từ `0.0 batch` lên đỉnh `648.26 batch` tại `t_rel = 1830 s` (tốc độ tích lũy ~0.58 batch/s).\n- **Drain rate**: Khi hồi phục (`t_rel = 1830 s` đến `1920 s`), hàng đợi giảm từ `499.52 batch` về `0.0 batch` trong vòng 90 giây (tốc độ xả ~10.5 batch/s đúng với tiêu chuẩn thiết kế).\n\n## Khuyến nghị\n1. Kiểm tra trạng thái đường truyền WAN, thiết bị router biên fog gateway và cấu hình mạng tại thời điểm `t_rel = 750 s`.\n2. Kiểm tra log hệ thống mạng/firewall xem có hiện tượng rớt gói tin hoặc ngắt kết nối đột ngột trong khoảng thời gian từ phút thứ 12 đến phút thứ 30 của phiên đo.\n3. Giữ nguyên cấu hình Store-and-Forward hiện tại vì cơ chế này đã bảo vệ toàn vẹn dữ liệu thành công trong suốt sự cố."
+ },
+ "base_case": "wan_outage_v12",
+ "repeat": 1
+}

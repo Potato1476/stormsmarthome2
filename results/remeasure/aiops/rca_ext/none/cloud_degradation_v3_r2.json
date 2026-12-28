@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v3_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261728,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-278",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13502,
+  "output_tokens": 1285,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0073
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ ~828.02 ms (t_rel=1005) lên đỉnh 20947.01 ms (t_rel=5385)",
+   "queue_depth duy trì ở mức 0.0 tuyệt đối trong suốt toàn bộ phiên đo từ t_rel=1005 đến t_rel=5625",
+   "controller ghi nhận sự kiện DEGRADED lúc t_rel=1140 (flush_latency_ms = 908.83 ms) và leo thang lên CRITICAL lúc t_rel=4845 khi flush_latency_ms đạt 13884.51 ms"
+  ],
+  "impact": "Flush latency tăng cao liên tục đạt tới đỉnh ~20.94 s làm chậm quá trình đồng bộ dữ liệu lên cloud, tuy nhiên queue_depth vẫn giữ nguyên ở mức 0.0 cho thấy WAN vẫn hoạt động tốt và dữ liệu không bị kẹt ở hàng đợi biên.",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên (CPU, memory, I/O) của các bolt merge phía Cloud (EC2/Cluster) để xử lý tình trạng suy thoái hiệu năng",
+   "Kiểm tra log ứng dụng Cloud để phát hiện điểm nghẽn xử lý dữ liệu đến từ fog gateways",
+   "Theo dõi sát sao cloud_capacity và cloud_fail_rate để đánh giá mức độ chịu tải của hệ thống Cloud"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1140-278\n\n## Tóm tắt\nIncident **INC-1140-278** được kích hoạt vào thời điểm `t_rel = 1140` khi `flush_latency_ms` vượt ngưỡng cảnh báo do drift tích luỹ. Hệ thống chuyển sang trạng thái **DEGRADED** và sau đó leo thang lên **CRITICAL** tại `t_rel = 4845` khi độ trễ flush tiếp tục tăng cao. Phiên đo kết thúc với độ trễ đạt đỉnh **20947.01 ms**.\n\n## Dòng thời gian\n- **t_rel = 1005 - 1125**: `flush_latency_ms` bắt đầu tăng nhẹ từ `828.02 ms` lên `948.37 ms`, `queue_depth` giữ ở `0.0`.\n- **t_rel = 1140**: Controller phát hiện CUSUM drift tích luỹ vượt `8.0σ` (`flush_latency_ms = 908.83 ms`), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1005 - 4785**: `flush_latency_ms` tăng dần đều theo thời gian từ phạm vi dưới 1000 ms lên `13548.85 ms`. `queue_depth` vẫn duy trì ổn định ở mức `0.0`.\n- **t_rel = 4845**: Controller ghi nhận `flush_latency_ms = 13884.51 ms` (vượt ngưỡng WARN 5000 ms), chuyển mode từ `DEGRADED` lên `CRITICAL`.\n- **t_rel = 5385**: `flush_latency_ms` đạt đỉnh cao nhất là `20947.01 ms`.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**: \n- `flush_latency_ms` tăng trôi dần liên tục từ mức nền ~800 ms lên tới ~20.94 s.\n- `queue_depth` duy trì tuyệt đối ở mức `0.0` trong suốt toàn bộ thời gian diễn ra sự cố. Theo quy tắc phân biệt, việc queue không hề tăng chứng tỏ kết nối WAN hoàn toàn bình thường (không bị đứt hay nghẽn mạng biên), nhưng phía Cloud gặp vấn đề suy giảm năng lực xử lý (bolt merge chậm), làm thời gian phản hồi flush kéo dài.\n\n## Bằng chứng số liệu\n1. **Flush Latency**: Tăng liên tục từ `828.02 ms` (`t_rel = 1005`) lên đỉnh `20947.01 ms` (`t_rel = 5385`).\n2. **Queue Depth**: Giữ nguyên `0.0` ở mọi thời điểm từ `t_rel = 1005` đến `5625`.\n3. **Controller Decision**: Chuyển `DEGRADED` tại `t_rel = 1140` (giá trị `908.83 ms`) và `CRITICAL` tại `t_rel = 4845` (giá trị `13884.51 ms`).\n\n## Khuyến nghị\n1. Kiểm tra tải CPU, RAM và hiệu năng I/O của các EC2 instance / cụm server Cloud đảm nhận việc merge dữ liệu.\n2. Kiểm tra log phía Cloud để tìm nguyên nhân gây chậm trễ xử lý các request flush từ fog gateways.\n3. Cân nhắc scale-out các worker/bolt phía Cloud nếu áp lực tải tăng cao."
+ },
+ "base_case": "cloud_degradation_v3",
+ "repeat": 2
+}

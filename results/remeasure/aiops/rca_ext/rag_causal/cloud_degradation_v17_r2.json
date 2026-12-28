@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v17_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261742,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-990-330",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 29970,
+  "output_tokens": 1382,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.0124
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi dần từ mức khởi phát tại rel=1185s (baseline mean 807.48 ms, sd 71.76 ms) lên đỉnh 15,081.19 ms tại thời điểm kết thúc phiên đo rel=4515s.",
+   "queue_depth luôn giữ bằng 0.0 tuyệt đối trong toàn bộ thời gian diễn ra incident (từ rel=900s đến rel=4515s), chứng tỏ kết nối WAN hoàn toàn bình thường và không bị đứt.",
+   "cloud_capacity duy trì ở mức rất thấp, dao động ổn định quanh 0.04 - 0.08 (dưới xa ngưỡng cảnh báo 0.60), cho thấy cloud không bị quá tải.",
+   "cloud_fail_rate duy trì ở mức 0, không có lỗi tuple nào phía cloud."
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao liên tục (đạt đỉnh trên 15 giây), kích hoạt chế độ cảnh báo CRITICAL, tuy nhiên không gây mất mát dữ liệu do queue_depth duy trì ở mức 0.",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên EC2, mạng và service Bolt/Merge phía Cloud để tìm nguyên nhân gây suy thoái hiệu năng xử lý hoặc nghẽn đường ống tiếp nhận dữ liệu.",
+   "Theo dõi xu hướng trôi của flush_latency_ms và xem xét điều chỉnh các núm nén GZIP hoặc batch nếu cần thiết."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-990-330\n\n## Tóm tắt\nIncident `INC-990-330` được ghi nhận từ thời điểm `rel=990s` và kết thúc/đóng cưỡng bức tại `rel=4515s` với mức đỉnh `CRITICAL`. Dựa trên phân tích các tín hiệu vận hành, nguyên nhân gốc của incident là **cloud_degradation** (Cloud suy thoái hiệu năng).\n\n## Dòng thời gian\n- **rel=990s**: Controller ghi nhận cảnh báo đầu tiên (chuyển từ NORMAL sang DEGRADED) do `flush_latency_ms` có hiện tượng drift tích lũy vượt 8.0σ (CUSUM).\n- **rel=1185s**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền (`baseline_mean = 807.48 ms`).\n- **rel=4515s**: Phiên đo kết thúc, controller ghi nhận đỉnh `flush_latency_ms` đạt `15,081.19 ms` và chuyển sang trạng thái `CRITICAL`.\n\n## Nguyên nhân gốc\n**cloud_degradation** (Cloud suy thoái). Điểm mấu chốt để phân biệt:\n1. `queue_depth` luôn giữ mức **0.0 tuyệt đối** trong suốt toàn bộ thời gian incident. Điều này loại trừ hoàn toàn khả năng đứt WAN (`wan_outage` hoặc `wan_degradation`), vì nếu đứt WAN thì hàng đợi đĩa phải tăng tuyến tính.\n2. `flush_latency_ms` tăng trôi liên tục từ khoảng 800 ms lên đến hơn 15,000 ms, trong khi WAN vẫn sống và đẩy được dữ liệu lên. Đây là dấu hiệu đặc trưng của việc hệ thống Cloud xử lý chậm dần (suy thoái hiệu năng ở phía Cloud).\n3. `cloud_capacity` và `cloud_fail_rate` duy trì ở mức bình thường, cho thấy tài nguyên chưa chạm trần sập nhưng hiệu năng xử lý (merge bolt) bị chậm lại.\n\n## Bằng chứng\n- `flush_latency_ms` tăng liên tục từ mức nền ~807 ms lên đỉnh `15,081.19 ms` tại `rel=4515s`.\n- `queue_depth` = `0.0` trong toàn bộ các mốc thời gian từ `rel=900s` đến `rel=4515s`.\n- `cloud_capacity` dao động ổn định trong khoảng `0.04 - 0.08` (ngưỡng cảnh báo là `0.60`).\n- `cloud_fail_rate` = `0` (không có lỗi tuple).\n\n## Khuyến nghị\n1. Kiểm tra hiệu năng container/instances EC2 phía Cloud, đặc biệt là các Bolt merge stream để tìm điểm nghẽn xử lý.\n2. Kiểm tra tài nguyên CPU/Memory của các dịch vụ nhận dữ liệu trên Cloud.\n3. Xem xét điều chỉnh tăng mức nén GZIP tạm thời nếu cần giảm tải dung lượng đường truyền trong lúc Cloud xử lý chậm."
+ },
+ "base_case": "cloud_degradation_v17",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v6_r1",
+ "scenario": "wan_outage",
+ "seed": 20261731,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1230-148",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 32694,
+  "output_tokens": 1490,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0135
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0 batch lúc t_rel = 1185 lên đỉnh 1112.68 batch lúc t_rel = 3255 với tốc độ tăng ~0.53 batch/s, sau đó xả về 0 tuyệt đối lúc t_rel = 3390.",
+   "flush_latency_ms nhảy vọt từ nền ~800 ms lên mức timeout ~11,000-11,959.7 ms đồng thời tại t_rel = 1215-1230 và duy trì liên tục ở ngưỡng timeout trong suốt thời gian xảy ra sự cố.",
+   "cloud_capacity dao động ổn định ở mức thấp (0.03 - 0.08) và cloud_fail_rate duy trì bằng 0.0 suốt toàn bộ sự cố, loại trừ nguyên nhân từ cloud."
+  ],
+  "impact": "Hàng đợi store-and-forward tại biên tích lũy lớn tới 1112.68 batch do kết nối WAN bị cắt đứt hoàn toàn (publish timeout ~11 s), tuy nhiên không mất dữ liệu nhờ cơ chế store-and-forward và tự động xả sạch khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa gateway biên và cloud (cáp quang, thiết bị router/switch biên, tường lửa).",
+   "Kiểm tra cấu hình netem / tc trên các interface mạng gateway nếu đang thực hiện thử nghiệm hoặc giả lập sự cố.",
+   "Theo dõi nhật ký MQTT client và trạng thái kết nối TCP/TLS đến cloud broker."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1230-148\n\n## 1. Tóm tắt\nIncident **INC-1230-148** xảy ra trong khoảng thời gian từ `t_rel = 1230` đến `t_rel = 3570` (tổng thời gian 2340 giây). Hệ thống ghi nhận trạng thái đỉnh đạt mức **CRITICAL** với độ sâu hàng đợi (`queue_depth`) đạt **1112.68 batch** và độ trễ flush (`flush_latency_ms`) đạt **11,959.74 ms**. Nguyên nhân gốc rễ được xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## 2. Dòng thời gian\n- **t_rel = 1005 - 1185**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms` quanh nền ~784-888 ms).\n- **t_rel = 1215**: Phát hiện khởi phát đồng thời (`onset`) trên cả hai tín hiệu `queue_depth` và `flush_latency_ms`.\n- **t_rel = 1230**: Controller mở incident ở mức **CRITICAL** (`queue_depth = 16.24 batch`, `flush_latency_ms = 11,340.88 ms`).\n- **t_rel = 1230 - 3255**: `queue_depth` tăng tuyến tính đều đặn từ 16.24 batch lên đỉnh **1112.68 batch** (tốc độ tăng ~0.53 batch/s), trong khi `flush_latency_ms` kẹt liên tục ở mức timeout ~10,400 - 11,799 ms.\n- **t_rel = 3300 - 3390**: Kết nối WAN hồi phục, hàng đợi được xả nhanh chóng về `0.0 batch` tại `t_rel = 3390`.\n- **t_rel = 3570**: Incident được đóng hoàn toàn, hệ thống trở về trạng thái **NORMAL**.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (Mất kết nối WAN hoàn toàn)**: Biểu hiện điển hình qua việc `queue_depth` tăng liên tục từ 0 lên hơn 1112 batch (tương ứng với việc gom batch vào đĩa do không gửi được lên cloud) kết hợp với `flush_latency_ms` đạt mức publish timeout ổn định ~11 giây. \n- Các chỉ số phía cloud (`cloud_capacity` dao động thấp từ 0.03 đến 0.08, `cloud_fail_rate = 0.0`) chứng minh phía cloud hoàn toàn khỏe mạnh, loại trừ các nguyên nhân `cloud_degradation` hay `edge_overload`.\n\n## 4. Bằng chứng\n- `queue_depth` tăng từ `0.0` (t_rel = 1185) lên đỉnh `1112.68` batch (t_rel = 3255) và xả về `0.0` tại t_rel = 3390.\n- `flush_latency_ms` nhảy vọt từ nền ~800 ms lên `11,340.88` ms lúc mở incident (t_rel = 1230) và duy trì ở mức timeout cao trong suốt sự cố.\n- `cloud_capacity` duy trì ở nền thấp (~0.05) và `cloud_fail_rate` bằng 0 tuyệt đối suốt sự cố.\n\n## 5. Khuyến nghị\n1. Kiểm tra vật lý và trạng thái kết nối mạng WAN giữa gateway biên và cloud (cáp, switch, router).\n2. Kiểm tra cấu hình QoS, tường lửa hoặc các luật `tc / netem` nếu môi trường đang chạy kịch bản giả lập sự cố.\n3. Giám sát các chỉ số kết nối MQTT/TCP để phát hiện sớm các đứt gãy đường truyền tương tự."
+ },
+ "base_case": "wan_outage_v6",
+ "repeat": 1
+}

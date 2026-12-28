@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v24_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261749,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1185-341",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31699,
+  "output_tokens": 1703,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.7,
+  "cost_usd": 0.0138
+ },
+ "n_messages": 8,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.818,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1185-341 bắt đầu tại t_rel = 1185 s và kết thúc ép buộc tại t_rel = 6255 s với trạng thái đỉnh là CRITICAL.",
+   "flush_latency_ms tăng dần liên tục từ mức nền ~800 ms (t_rel = 1005 s: 840.37 ms) lên đỉnh 20,992.46 ms (t_rel = 5685 s: 20,982.68 ms, vượt ngưỡng CRITICAL 15,000 ms).",
+   "queue_depth luôn giữ nguyên ở mức tuyệt đối 0.0 trong suốt toàn bộ phiên đo (từ t_rel = 1185 s đến 6210 s), chứng tỏ đường truyền WAN vẫn hoạt động bình thường.",
+   "cloud_capacity dao động ổn định ở mức thấp (bình thường ~0.05, ví dụ t_rel = 1185 s là 0.06 và t_rel = 6210 s là 0.04) và cloud_fail_rate luôn bằng 0.0."
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt tới ~21 giây), kích hoạt chế độ CRITICAL của controller, làm chậm trễ quá trình đồng bộ định kỳ nhưng không gây mất mát dữ liệu (nhờ queue_depth = 0) và không ảnh hưởng đến khả năng xử lý tại fog edge.",
+  "recommended_actions": [
+   "Kiểm tra tải và hiệu năng của các tài nguyên Cloud EC2 / dịch vụ merge phía Cloud (Bolt merge) vì flush_latency_ms tăng drift dần trong khi WAN không nghẽn.",
+   "Kiểm tra cấu hình mạng, băng thông WAN hoặc định tuyến từ các gateway fog đến cloud endpoint.",
+   "Theo dõi xu hướng drift của flush_latency_ms và tinh chỉnh lại ngưỡng cảnh báo CUSUM / EWMA nếu hiện tượng này là biến động nền bình thường của hệ thống."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1185-341\n\n## Tóm tắt\nIncident **INC-1185-341** được ghi nhận từ thời điểm $t_{rel} = 1185\\text{ s}$ đến $6255\\text{ s}$ với đỉnh trạng thái là **CRITICAL**. Nguyên nhân gốc rễ của sự cố là **cloud_degradation** (suy thoái hiệu năng phía Cloud), khi độ trễ flush dữ liệu tăng dần liên tục trong điều kiện đường truyền WAN hoàn toàn thông suốt và không có hàng đợi tồn đọng.\n\n## Dòng thời gian\n- **$t_{rel} = 1005\\text{ s} - 1170\\text{ s}$**: Hệ thống ở trạng thái bình thường, độ trễ flush (`flush_latency_ms`) dao động ổn định quanh mức nền từ $796.77\\text{ ms}$ đến $1005.98\\text{ ms}$.\n- **$t_{rel} = 1185\\text{ s}$**: Controller ghi nhận drift tích luỹ vượt $8.0\\sigma$ (`flush_latency_ms` = $976.28\\text{ ms}$, $z = 1.2$), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 3735\\text{ s}$**: `flush_latency_ms` leo thang đạt $13,746.72\\text{ ms}$ (vượt ngưỡng cảnh báo WARNING $5000\\text{ ms}$), kích hoạt chuyển trạng thái lên `CRITICAL`.\n- **$t_{rel} = 5685\\text{ s}$**: `flush_latency_ms` đạt đỉnh cao nhất là $20,982.68\\text{ ms}$ (vượt ngưỡng CRITICAL $15,000\\text{ ms}$).\n- **$t_{rel} = 6255\\text{ s}$**: Phiên đo kết thúc và incident được đóng cưỡng bức để phân tích.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**: `flush_latency_ms` tăng trôi dạt (drift) dần từ dưới $1\\text{ giây}$ lên tới hơn $20\\text{ giây}$. Đồng thời, `queue_depth` duy trì ổn định tuyệt đối ở mức **$0.0$** trong suốt thời gian xảy ra sự cố, loại trừ khả năng đứt WAN. `cloud_fail_rate` luôn bằng **$0.0$** và `cloud_capacity` duy trì ở mức bình thường ($\\sim 0.05$), cho thấy service phía cloud vẫn nhận kết nối nhưng bị chậm trễ nghiêm trọng trong việc xử lý hoặc phản hồi các yêu cầu flush.\n\n## Bằng chứng\n- **Độ trễ flush (`flush_latency_ms`)**: Tăng liên tục từ $976.28\\text{ ms}$ ($t_{rel} = 1185\\text{ s}$) lên đỉnh $20,982.68\\text{ ms}$ ($t_{rel} = 5685\\text{ s}$), vượt xa ngưỡng CRITICAL ($15,000\\text{ ms}$).\n- **Hàng đợi (`queue_depth`)**: Duy trì phẳng ở mức **$0.0$** từ đầu đến cuối sự cố, chứng tỏ WAN không bị đứt và không có hiện tượng Store-and-Forward phải kích hoạt.\n- **Tải Cloud (`cloud_capacity` & `cloud_fail_rate`)**: `cloud_capacity` dao động ổn định quanh $\\sim 0.05$ (ví dụ: $0.06$ lúc $t_{rel} = 1185\\text{ s}$ và $0.04$ lúc $t_{rel} = 6210\\text{ s}$), `cloud_fail_rate` = **$0.0$** tuyệt đối.\n\n## Khuyến nghị\n1. Kiểm tra hiệu năng và tài nguyên CPU/Memory của các node Cloud EC2 hoặc tiến trình Bolt merge phía Cloud.\n2. Kiểm tra log của service tiếp nhận dữ liệu flush để tìm điểm nghẽn cổ chai (bottleneck) xử lý I/O hoặc database.\n3. Xem xét điều chỉnh lại ngưỡng CUSUM/EWMA nếu độ trễ tăng cao này là đặc thù tải mới của hệ thống."
+ },
+ "base_case": "cloud_degradation_v24",
+ "repeat": 2
+}

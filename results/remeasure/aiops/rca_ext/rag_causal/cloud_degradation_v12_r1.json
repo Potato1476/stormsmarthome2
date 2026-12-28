@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v12_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261737,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1245-314",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25637,
+  "output_tokens": 1432,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi dần từ nền ~800 ms lên đỉnh 20,941.86 ms tại t_rel = 4500s.",
+   "queue_depth luôn giữ bằng tuyệt đối 0.0 xuyên suốt toàn bộ phiên đo từ t_rel = 0s đến 5625s.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp ~0.05 và cloud_fail_rate bằng 0.",
+   "Incident mở lúc t_rel = 1245s (chuyển sang DEGRADED do CUSUM phát hiện drift flush_latency_ms), sau đó leo thang lên CRITICAL lúc t_rel = 4155s khi flush_latency_ms vượt ngưỡng cảnh báo (14,625.5 ms >= 5000 ms), và kéo dài đến t_rel = 5670s."
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao liên tục đạt đỉnh hơn 20.9 giây, làm chậm trễ quá trình đồng bộ dữ liệu thời gian thực nhưng không làm mất dữ liệu nhờ kết nối WAN vẫn hoạt động (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tài nguyên mạng WAN (băng thông, độ trễ đường truyền, thiết bị router biên).",
+   "Theo dõi tải và tài nguyên của các dịch vụ cloud ingestion / collector / endpoint EC2.",
+   "Kiểm tra cấu hình nén (GZIP) và các núm phân bố trên gateway."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1245-314\n\n## Tóm tắt\nIncident **INC-1245-314** diễn ra từ `t_rel = 1245s` đến `t_rel = 5670s` với đỉnh cao nhất đạt mức **CRITICAL**. Nguyên nhân gốc rễ được xác định là **cloud_degradation** (suy thoái cloud / nghẽn xử lý phía cloud), trong đó tín hiệu `flush_latency_ms` tăng trôi dần liên tục trong khi `queue_depth` hoàn toàn không tăng (`queue_depth = 0.0`) và `cloud_capacity` ở mức bình thường.\n\n## Dòng thời gian\n- **t_rel = 0s - 1200s**: Hệ thống hoạt động bình thường, `flush_latency_ms` dao động ổn định quanh mức nền ~800 ms, `queue_depth = 0.0`.\n- **t_rel = 1245s**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` sau khi phát hiện `flush_latency_ms` có hiện tượng drift tích lũy (CUSUM vượt 8.0σ, giá trị ~1,014.4 ms).\n- **t_rel = 1470s**: Engine ghi nhận điểm khởi phát (`onset`) của `flush_latency_ms` bắt đầu lệch tăng khỏi nền.\n- **t_rel = 4155s**: `flush_latency_ms` đạt 14,625.5 ms (vượt ngưỡng cảnh báo 5000 ms), controller leo thang trạng thái lên `CRITICAL`.\n- **t_rel = 4500s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20,941.86 ms**.\n- **t_rel = 5670s**: Incident được đóng (cưỡng bức phân tích).\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**. \nDấu hiệu đặc trưng của nguyên nhân này là `flush_latency_ms` tăng trôi dần (drift) lên rất cao (đạt đỉnh ~20.9s) nhưng `queue_depth` vẫn giữ nguyên bằng 0 tuyệt đối suốt toàn bộ sự cố. Điều này chứng minh rằng kết nối WAN vẫn sống và các batch dữ liệu vẫn được đẩy đi trực tiếp thành công mà không bị dồn ứ vào hàng đợi đĩa (Store-and-Forward không phải kích hoạt do đứt WAN). Đồng thời, capacity bolt merge (`cloud_capacity`) không bị quá tải cục bộ, phản ánh vấn đề nằm ở độ trễ xử lý/đường đi phía cloud hoặc endpoint nhận dữ liệu.\n\n## Bằng chứng\n1. **flush_latency_ms**: Tăng trôi liên tục từ nền ~800 ms lên đỉnh **20,941.86 ms** (ghi nhận lúc `t_rel = 4500s`).\n2. **queue_depth**: Duy trì tuyệt đối ở mức **0.0** từ đầu đến cuối phiên đo (`n = 76` mẫu), loại trừ hoàn toàn khả năng đứt WAN.\n3. **cloud_capacity & cloud_fail_rate**: `cloud_capacity` duy trì ổn định ở mức nền ~0.05 và `cloud_fail_rate` bằng 0.\n4. **Nhật ký Controller (`read_decisions`)**: Ghi nhận chuyển `DEGRADED` tại `t_rel = 1245s` do drift `flush_latency_ms`, và leo thang `CRITICAL` tại `t_rel = 4155s` khi latency đạt 14,625.5 ms.\n\n## Khuyến nghị cho Người vận hành\n1. Kiểm tra tài nguyên và hiệu năng của các dịch vụ nhận dữ liệu (Cloud EC2, Load Balancer, Ingestion Service).\n2. Kiểm tra độ trễ mạng giữa gateway biên và cloud endpoint.\n3. Xem xét điều chỉnh các núm phân bố GZIP hoặc chu kỳ flush nếu cần thiết để giảm áp lực tạm thời lên cloud."
+ },
+ "base_case": "cloud_degradation_v12",
+ "repeat": 1
+}

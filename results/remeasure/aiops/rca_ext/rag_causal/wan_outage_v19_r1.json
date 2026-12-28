@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v19_r1",
+ "scenario": "wan_outage",
+ "seed": 20261744,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-945-187",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19339,
+  "output_tokens": 1434,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-945-187 xảy ra trong khoảng t_rel = 945s đến 3285s (tổng thời gian 2340s).",
+   "queue_depth tăng tuyến tính từ 0.0 batch lên đỉnh 1477.02 batch với tốc độ xấp xỉ 0.73 batch/s trong suốt thời gian gián đoạn, sau đó xả về 0.0 tại t_rel = 3105s.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8000–9500 ms (đỉnh 9689.52 ms, cao hơn ngưỡng cảnh báo 5000 ms) trong toàn bộ thời gian sự cố, sau đó trở về mức nền bình thường ~700–900 ms khi hồi phục.",
+   "cloud_capacity giữ ổn định ở mức nền thấp (~0.05 - 0.079) và cloud_fail_rate = 0, loại trừ khả năng quá tải hoặc suy thoái phía cloud."
+  ],
+  "impact": "Hệ thống gateway biên mất kết nối WAN hoàn toàn (sự cố đứt WAN/store-and-forward), khiến dữ liệu phải lưu trữ tạm thời trên đĩa (queue_depth tích lũy tối đa 1477.02 batch). Không có dữ liệu nào bị mất (0% data loss) nhờ cơ chế store-and-forward, và gateway tự động xả hàng đợi hoàn toàn về 0 khi WAN được khôi phục lúc t_rel = 3105s.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) biên và kết nối vật lý giữa Fog gateway và Cloud.",
+   "Sử dụng công cụ mô phỏng mạng (như tc/netem) để kiểm tra các quy tắc thiết lập mạng nếu đang chạy môi trường thử nghiệm.",
+   "Theo dõi log của MQTT broker và module store-and-forward để đảm bảo không có lỗi phần cứng lưu trữ đĩa."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-945-187\n\n## Tóm tắt\nIncident **INC-945-187** ghi nhận tình trạng mất kết nối WAN hoàn toàn (WAN Outage) kéo dài 2340 giây (từ `t_rel = 945s` đến `3285s`). Hệ thống đã kích hoạt chế độ `CRITICAL` và tự động chuyển sang cơ chế store-and-forward thành công, không gây mất mát dữ liệu (`0% data loss`).\n\n## Dòng thời gian\n- **t_rel = 930s**: Phát hiện tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền.\n- **t_rel = 945s**: Controller mở incident ở mức `CRITICAL` với `queue_depth = 21.88 batch` ($z = 6.33$) và `flush_latency_ms = 8704.86 ms` ($\\ge 5000\\text{ ms}$).\n- **t_rel = 1125s - 2925s**: `queue_depth` tăng tuyến tính đều đặn từ `153.17 batch` lên đến đỉnh `1477.02 batch` tại `t_rel = 2925s`. `flush_latency_ms` duy trì ổn định ở mức timeout khoảng `8000–9500 ms`.\n- **t_rel = 2970s - 3105s**: WAN phục hồi, hàng đợi được xả nhanh chóng (`1162.02` $\\rightarrow$ `689.52` $\\rightarrow$ `217.02` $\\rightarrow$ `0.0 batch`).\n- **t_rel = 3285s**: Controller đóng incident, hệ thống trở lại mode `NORMAL`.\n\n## Nguyên nhân gốc\n**wan_outage** (Đứt kết nối WAN hoàn toàn): \n- Biểu hiện điển hình: `queue_depth` tăng tuyến tính liên tục với tốc độ xấp xỉ `0.73 batch/s` trong khi `flush_latency_ms` kẹt cứng ở mức timeout (~8000–9500 ms).\n- Các chỉ số `cloud_capacity` (dao động quanh nền ~0.05 - 0.079) và `cloud_fail_rate` (= 0) hoàn toàn bình thường, xác nhận nguyên nhân không xuất phát từ phía Cloud.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng từ `0.0 batch` lên đỉnh `1477.024 batch`, sau đó xả sạch hoàn toàn về `0.0 batch` lúc `t_rel = 3105s`.\n2. **Flush Latency**: Nhảy vọt lên mức timeout `8704.86 ms` tại thời điểm mở incident và duy trì quanh mức `8000–9500 ms` trong suốt thời gian đứt WAN, trước khi hạ về mức nền `787.3 ms` khi khôi phục.\n3. **Cloud Metrics**: `cloud_capacity` đỉnh chỉ đạt `0.079` (dưới ngưỡng cảnh báo `0.60`) và `cloud_fail_rate` giữ ở mức `0.0`.\n\n## Khuyến nghị\n1. Kiểm tra tình trạng đường truyền WAN, cáp mạng và thiết bị router biên tại các fog node.\n2. Kiểm tra cấu hình tường lửa hoặc các chính sách QoS có thể gây chặn gói tin MQTT đột ngột.\n3. Giám sát hệ thống đĩa lưu trữ batch của gateway để đảm bảo dung lượng đĩa không bị tràn trong các đợt WAN outage dài."
+ },
+ "base_case": "wan_outage_v19",
+ "repeat": 1
+}

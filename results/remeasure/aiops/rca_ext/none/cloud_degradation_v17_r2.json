@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v17_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261742,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-990-320",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25191,
+  "output_tokens": 1313,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.6,
+  "cost_usd": 0.0108
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức bình thường ~910.21 ms tại t=900 s lên đỉnh điểm 15081.19 ms tại t=4500 s",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong suốt toàn bộ phiên đo từ t=900 s đến t=4500 s",
+   "cloud_capacity duy trì ổn định ở mức thấp (dao động quanh 0.04 - 0.08, mean ~0.05)",
+   "cloud_fail_rate bằng 0.0 xuyên suốt không có lỗi tuple phía cloud"
+  ],
+  "impact": "Độ trễ xả dữ liệu (flush latency) tăng cao nghiêm trọng (đạt đỉnh >15 giây), đẩy hệ thống từ trạng thái NORMAL sang DEGRADED và lên CRITICAL, làm chậm quá trình đồng bộ dữ liệu lên cloud nhưng chưa gây mất dữ liệu hay nghẽn hàng đợi biên (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (băng thông, độ trễ mạng, jitter)",
+   "Kiểm tra cấu hình nén GZIP và điều chỉnh núm phân bố GZIP (tăng cấp độ nén hoặc điều chỉnh batching)",
+   "Theo dõi tài nguyên mạng trên các gateway biên (fog nodes) để phát hiện cổ chai truyền dẫn"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-990-320\n\n## 1. Tóm tắt\nIncident **INC-990-320** được mở lúc `t = 900 s` do tín hiệu `flush_latency_ms` vượt ngưỡng CUSUM (drift tích lũy vượt 8.0σ) và leo thang lên mức **CRITICAL** tại `t = 4500 s` với peak đạt **15081.19 ms**. Phiên đo kết thúc khi incident vẫn đang mở (`t = 4515 s`).\n\n## 2. Dòng thời gian\n- **t = 900 s**: `flush_latency_ms` ở mức **910.21 ms**, `queue_depth` = **0.0**, bắt đầu kích hoạt cảnh báo CUSUM, controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1620 s -> 3000 s**: `flush_latency_ms` tăng dần đều từ **1620.93 ms** lên **4498.10 ms**, trong khi `queue_depth` vẫn giữ nguyên **0.0** và `cloud_capacity` duy trì ở mức thấp (~0.04 - 0.06).\n- **t = 3120 s -> 4500 s**: `flush_latency_ms` tiếp tục leo thang vượt mốc cảnh báo WAN/Cloud, đạt **15081.19 ms** vào cuối phiên (`t = 4500 s`), kích hoạt chuyển sang mode `CRITICAL` tại `t = 4515 s`.\n\n## 3. Nguyên nhân gốc\n- **WAN Degradation (WAN suy thoái)**: Dữ liệu cho thấy `flush_latency_ms` tăng trôi dần đều theo thời gian lên tới hơn 15 giây, nhưng `queue_depth` vẫn bám sát ở mức **0.0** (không có dữ liệu bị ứ đọng trong hàng đợi đĩa) và `cloud_capacity` không hề tăng cao (duy trì quanh ~0.05). Điều này khẳng định đường truyền WAN vẫn duy trì kết nối (không đứt hẳn), nhưng chất lượng mạng bị suy giảm nghiêm trọng (băng thông hẹp, độ trễ đường truyền cao), khiến việc truyền tải các gói tin GZIP bị chậm trễ kéo dài.\n\n## 4. Bằng chứng\n- **flush_latency_ms**: Tăng tuyến tính từ **910.21 ms** (t=900 s) lên **15081.19 ms** (t=4500 s).\n- **queue_depth**: Duy trì hoàn toàn ở mức **0.0** trong suốt incident.\n- **cloud_capacity**: Ổn định ở mức thấp (mean ~0.05, peak **0.077**).\n- **cloud_fail_rate**: Bằng **0.0** xuyên suốt, loại trừ khả năng lỗi phía cloud.\n\n## 5. Khuyến nghị\n1. Kiểm tra băng thông và chất lượng kết nối WAN giữa các fog gateway và cloud (sử dụng công cụ `tc/netem` hoặc kiểm tra đường truyền vật lý).\n2. Xem xét điều chỉnh các núm phân bố (ví dụ: tăng cường độ nén GZIP hoặc điều chỉnh kích thước batch flush) để giảm tải lưu lượng qua mạng WAN đang suy thoái.\n3. Giám sát các thiết bị gateway biên để đảm bảo không có hiện tượng quá tải phần cứng cục bộ."
+ },
+ "base_case": "cloud_degradation_v17",
+ "repeat": 2
+}

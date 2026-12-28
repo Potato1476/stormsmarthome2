@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v23_r0",
+ "scenario": "benign_blip",
+ "seed": 20261748,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-3075-453",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 5884,
+  "output_tokens": 1190,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.2,
+  "cost_usd": 0.0047
+ },
+ "n_messages": 2,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "CUSUM detector kích hoạt cảnh báo WARNING tại t=3075 s do drift tích lũy vượt 8.0σ của queue_depth (giá trị đo tại thời điểm đó là 0.0, các điểm spike lẻ tẻ đạt 22.77 batch tại t=3060, 3165, 3285 s)",
+   "flush_latency_ms dao động ổn định trong khoảng bình thường [606.92 ms, 960.71 ms], nền trung bình ~770.58 ms",
+   "cloud_capacity duy trì ổn định ở mức rất thấp [0.02, 0.07], trung bình ~0.048",
+   "cloud_fail_rate bằng 0.0 tuyệt đối trong toàn bộ khoảng thời gian khảo sát [3000, 3600] s",
+   "Không có sự cố thực tế về WAN hay Cloud; các spike ngắn hạn của queue_depth là nhiễu thống kê/dao động biên độ nhỏ quanh baseline"
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu vận hành; đây là dương tính giả (false positive) do thuật toán CUSUM nhạy cảm với các biến động nhỏ.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng độ nhạy của thuật toán CUSUM đối với tín hiệu queue_depth để giảm thiểu các cảnh báo dương tính giả do dao động nhỏ.",
+   "Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ số vận hành hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-3075-453\n\n## Tóm tắt\nIncident `INC-3075-453` được ghi nhận từ giây thứ `3075` đến `3585` với mức đỉnh `DEGRADED`. Tuy nhiên, qua phân tích chi tiết dữ liệu thời gian thực và baseline, đây là một **dương tính giả (false positive)** do thuật toán CUSUM kích hoạt nhầm trước các dao động biên độ nhỏ. Hệ thống hoàn toàn ổn định, không có sự cố WAN hay Cloud.\n\n## Dòng thời gian\n- **t = 3000 – 3600 s**: Các chỉ số vận hành duy trì ổn định. `flush_latency_ms` dao động bình thường từ `606.92 ms` đến `960.71 ms` (nền trung bình `770.58 ms`). `cloud_capacity` duy trì thấp từ `0.02` đến `0.07`, và `cloud_fail_rate` bằng `0.0` tuyệt đối.\n- **t = 3075 s**: Controller ghi nhận sự kiện chuyển mode sang `DEGRADED` dựa trên cảnh báo từ detector CUSUM (`queue_depth` drift tích lũy vượt `8.0σ`).\n\n## Nguyên nhân gốc\n`no_incident` — Không có sự cố hạ tầng thực tế. Cảnh báo phát sinh do thuật toán CUSUM quá nhạy cảm với các biến động/spike ngắn hạn lẻ tẻ của `queue_depth` (ghi nhận các giá trị spike `22.77` batch tại các thời điểm `3060`, `3165`, và `3285` s, trong khi phần lớn thời gian queue bằng `0.0`).\n\n## Bằng chứng\n- `queue_depth` phần lớn bằng `0.0` ngoại trừ các điểm spike ngắn hạn đạt `22.77` batch (thấp hơn nhiều so với ngưỡng WARNING `30` và CRIT `300`).\n- `flush_latency_ms` ổn định quanh mức nền (`770.58 ms`), không có hiện tượng tăng vọt hay timeout `10000 ms` (chứng tỏ WAN hoàn toàn bình thường).\n- `cloud_fail_rate` = `0.0` và `cloud_capacity` ổn định (`~0.048`), chứng tỏ Cloud không gặp vấn đề quá tải hay suy thoái.\n\n## Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Điều chỉnh cấu hình độ nhạy của thuật toán CUSUM cho tín hiệu `queue_depth` để tránh các cảnh báo dương tính giả do dao động nhỏ.\n2. **Vận hành**: Không cần thực hiện hành động can thiệp phần cứng hay mạng vì hệ thống đang hoạt động bình thường."
+ },
+ "base_case": "benign_blip_v23",
+ "repeat": 0
+}

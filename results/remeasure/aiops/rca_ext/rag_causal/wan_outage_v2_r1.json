@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v2_r1",
+ "scenario": "wan_outage",
+ "seed": 20261727,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-705-135",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 30500,
+  "output_tokens": 1455,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.2,
+  "cost_usd": 0.0128
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 690, cả queue_depth và flush_latency_ms đồng thời lệch khỏi nền (onset_rel = 690).",
+   "Queue depth tăng tuyến tính từ 0 lên đỉnh 2441.78 batch tại t_rel = 3060 (tốc độ tăng ~0.8 batch/s trong suốt thời gian gián đoạn).",
+   "Flush latency nhảy vọt lên mức publish timeout xấp xỉ 10000 - 11474 ms (đỉnh 11474.28 ms) ngay khi sự cố bắt đầu và duy trì suốt sự cố.",
+   "Cloud capacity dao động bình thường quanh 0.02 - 0.08 và cloud_fail_rate duy trì bằng 0.0 tuyệt đối.",
+   "Incident được đóng hoàn toàn về NORMAL tại t_rel = 3525 sau khi queue được xả sạch về 0.0 batch."
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 2441.78 batch do mất kết nối WAN hoàn toàn trong khoảng thời gian từ t_rel = 690 đến t_rel = 3120; không mất dữ liệu IoT nhờ cơ chế store-and-forward trên đĩa.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa các gateway biên và cloud (cáp quang, thiết bị router/switch biên).",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc quy tắc định routing mạng trong khoảng thời gian t_rel 690 đến 3120.",
+   "Theo dõi dung lượng lưu trữ đĩa trên gateway biên để đảm bảo chịu được lượng queue tích lũy lớn khi xảy ra sự cố WAN kéo dài."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố INC-705-135\n\n## Tóm tắt\nSự cố **INC-705-135** xảy ra từ **t_rel = 690** đến **t_rel = 3525** (tổng thời gian ~41 phút). Hệ thống chuyển sang trạng thái **CRITICAL** do mất kết nối WAN hoàn toàn (wan_outage), khiến dữ liệu không thể flush lên cloud và phải lưu trữ tạm thời tại hàng đợi đĩa (store-and-forward). Sau khi WAN hồi phục ở khoảng t_rel = 3120, hàng đợi đã được xả sạch và hệ thống trở lại trạng thái **NORMAL** vào lúc **t_rel = 3525**.\n\n## Dòng thời gian\n- **t_rel = 690**: Cả hai tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi ngưỡng nền.\n- **t_rel = 705**: Controller phát hiện vi phạm ngưỡng, mở incident (`CRITICAL`), với `queue_depth` = 30.33 batch và `flush_latency_ms` = 9494.17 ms.\n- **t_rel = 720 - 3060**: `queue_depth` tăng tuyến tính đều đặn từ 45.5 batch lên đỉnh **2441.78 batch**, trong khi `flush_latency_ms` duy trì ở mức timeout ~10000 - 11474 ms.\n- **t_rel = 3120**: Kết nối WAN hồi phục; `flush_latency_ms` giảm đột ngột về mức nền ~861.54 ms và `queue_depth` bắt đầu giảm nhanh (xả hàng đợi với tốc độ ~10.5 batch/s).\n- **t_rel = 3360**: Hàng đợi `queue_depth` về mức 0.0 batch tuyệt đối.\n- **t_rel = 3525**: Controller hạ thang và đóng incident, đưa hệ thống về mode `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN Outage (Mất kết nối WAN hoàn toàn)**: Các gateway biên hoàn toàn không thể liên lạc với cloud (gây timeout publish 10s), buộc hệ thống phải kích hoạt cơ chế store-and-forward ghi batch vào đĩa cục bộ.\n\n## Bằng chứng\n1. **Đồng thời khởi phát**: Cả `queue_depth` và `flush_latency_ms` cùng khởi phát lệch nền tại **t_rel = 690**.\n2. **Hành vi hàng đợi**: `queue_depth` tăng tuyến tính ổn định từ 0 lên **2441.78 batch** (tốc độ ~0.8 batch/s), sau đó xả sạch về **0.0 batch** sau khi kết nối phục hồi.\n3. **Độ trễ flush**: `flush_latency_ms` nhảy vọt và ghim chặt ở mức timeout (~10000 - 11474 ms, đỉnh **11474.28 ms**) trong suốt thời gian gián đoạn WAN.\n4. **Yếu tố cloud khỏe mạnh**: `cloud_capacity` dao động bình thường thấp (0.02 - 0.08) và `cloud_fail_rate` giữ nguyên ở mức **0.0**, xác nhận hoàn toàn không có sự cố từ phía Cloud.\n\n## Khuyến nghị\n1. Kiểm tra tình trạng vật lý và thiết bị mạng WAN tại các gateway biên.\n2. Kiểm tra log của router/switch trung gian trong khoảng thời gian từ t_rel = 690 đến 3120.\n3. Đảm bảo dung lượng đĩa cục bộ trên gateway biên luôn đủ sức chứa lượng queue lớn khi sự cố WAN kéo dài."
+ },
+ "base_case": "wan_outage_v2",
+ "repeat": 1
+}

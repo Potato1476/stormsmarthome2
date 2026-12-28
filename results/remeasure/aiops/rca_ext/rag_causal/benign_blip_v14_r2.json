@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v14_r2",
+ "scenario": "benign_blip",
+ "seed": 20261739,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1260-424",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 27184,
+  "output_tokens": 1225,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth ghi nhận một đỉnh giá trị nhỏ 19.08 tại t_rel = 1245-1260 s, sau đó lập tức về 0.0 tuyệt đối trong suốt thời gian còn lại",
+   "flush_latency_ms dao động ổn định quanh mức nền (mean ~811.2 ms), không vượt ngưỡng cảnh báo (dao động từ 586.56 ms đến 948.45 ms)",
+   "cloud_capacity duy trì ổn định ở mức thấp (mean ~0.052, dao động 0.02 - 0.06)",
+   "cloud_fail_rate giữ nguyên ở mức 0.0 tuyệt đối xuyên suốt incident",
+   "Incident tự giải quyết và đóng lại tại t_rel = 1680 s mà không có sự suy giảm thực sự nào về hạ tầng WAN hay Cloud"
+  ],
+  "impact": "Không ảnh hưởng thực tế đến hệ thống. Đây là một sự cố giả/nhiễu thống kê thoáng qua (blip) kích hoạt CUSUM do drift tích lũy nhỏ, hệ thống tự phục hồi ngay lập tức về NORMAL.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý phần cứng hay mạng vì đây là hiện tượng nhiễu thống kê lành tính (no_incident).",
+   "Theo dõi độ nhạy của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả tương tự trong tương lai."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1260-424\n\n## Tóm tắt\nIncident `INC-1260-424` được mở lúc `t_rel = 1260` s do bộ phát hiện CUSUM kích hoạt cảnh báo `WARNING` trên tín hiệu `queue_depth` (đạt `19.08`), dẫn đến việc chuyển mode từ `NORMAL` sang `DEGRADED`. Tuy nhiên, việc điều tra toàn diện cho thấy đây là một hiện tượng nhiễu thống kê thoáng qua (blip), không có sự cố hạ tầng thực tế nào xảy ra. Incident tự đóng lại tại `t_rel = 1680` s khi hệ thống chuyển về mode `NORMAL`.\n\n## Dòng thời gian\n- **t_rel = 1110 - 1230 s**: Các chỉ số vận hành hoàn toàn bình thường (`queue_depth = 0.0`, `flush_latency_ms` dao động quanh nền `~811.2 ms`, `cloud_capacity ~0.05`).\n- **t_rel = 1245 - 1260 s**: `queue_depth` xuất hiện một giá trị đột biến nhỏ đạt `19.08` (z-score = 3.0), kích hoạt CUSUM (\"drift tích luỹ vượt 8.0σ\") và controller chuyển mode sang `DEGRADED` tại `t_rel = 1260` s.\n- **t_rel = 1275 s trở đi**: `queue_depth` lập tức trở về `0.0` tuyệt đối và duy trì ổn định.\n- **t_rel = 1680 s**: Controller hạ thang, chuyển mode từ `DEGRADED` về `NORMAL` khi kết thúc incident.\n\n## Nguyên nhân gốc\n**no_incident** (Sự cố giả / Nhiễu thống kê thoáng qua). Không có sự suy giảm WAN hay Cloud nào diễn ra; hệ thống hoạt động hoàn toàn bình thường ngoài một dao động nhỏ mang tính ngẫu nhiên của bộ tích lũy CUSUM.\n\n## Bằng chứng\n- `queue_depth` chỉ ghi nhận 2 điểm dữ liệu khác 0 là `19.08` tại `t_rel = 1245` và `1260` s, sau đó phẳng tuyệt đối ở `0.0`.\n- `flush_latency_ms` duy trì trong khoảng bình thường từ `586.56 ms` đến `948.45 ms` (không vượt ngưỡng cảnh báo 5000 ms).\n- `cloud_fail_rate` giữ mức `0.0` tuyệt đối xuyên suốt.\n- `cloud_capacity` dao động ổn định trong khoảng `0.02 - 0.06` (dưới ngưỡng 0.60).\n\n## Khuyến nghị\n1. Không cần thực hiện thao tác kỹ thuật hay cấu hình lại mạng.\n2. Tinh chỉnh độ nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` nếu hiện tượng báo động giả lặp lại."
+ },
+ "base_case": "benign_blip_v14",
+ "repeat": 2
+}

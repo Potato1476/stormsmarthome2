@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v5_r0",
+ "scenario": "benign_blip",
+ "seed": 20261730,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1650-374",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 8124,
+  "output_tokens": 1422,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.6,
+  "cost_usd": 0.006
+ },
+ "n_messages": 2,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1650-374 kéo dài từ t_rel=1650 đến t_rel=2100 (được mở do CUSUM drift tích lũy của queue_depth vượt 8.0σ với z = -0.33, giá trị thực tế queue_depth = 0.0)",
+   "Tất cả các tín hiệu vận hành khác trong suốt thời gian diễn ra incident đều ổn định bình thường: flush_latency_ms dao động quanh mức nền trung bình 777.77 ms (dao động thực tế từ 662.72 ms đến 945.32 ms, hoàn toàn dưới ngưỡng cảnh báo 5000 ms), cloud_capacity duy trì ổn định ở mức nền rất thấp ~0.05 (dao động từ 0.02 đến 0.08, cách rất xa ngưỡng 0.60), và cloud_fail_rate hoàn toàn bằng 0.0",
+   "Không có sự cố phần cứng hay nghẽn mạng thực tế nào xảy ra; hiện tượng kích hoạt chế độ DEGRADED chỉ là một tín hiệu cảnh báo giả do thuật toán CUSUM tích lũy drift thống kê nhạy cảm khi queue_depth thực tế hoàn toàn bằng 0.0 (baseline mean = 0.022)"
+  ],
+  "impact": "Không có gián đoạn dịch vụ hay mất dữ liệu thực tế nào xảy ra đối với hệ thống Fog-Cloud; hệ thống chỉ tạm thời chuyển sang mode DEGRADED không cần thiết trong khoảng thời gian từ t_rel=1650 đến t_rel=2100.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại độ nhạy của thuật toán CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả (false positive) khi hàng đợi thực tế bằng 0.",
+   "Xem xét điều chỉnh ngưỡng hysteresis hoặc trọng số phiếu bầu của vòng điều khiển MAPE-K đối với các biến động CUSUM nhỏ.",
+   "Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ số phần cứng đều hoạt động hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1650-374\n\n## 1. Tóm tắt\nIncident **INC-1650-374** được hệ thống MAPE-K ghi nhận và mở ở thời điểm $t_{rel} = 1650$ s và tự động đóng lại ở $t_{rel} = 2100$ s với mức đỉnh `peak_mode` là `DEGRADED`. Sau khi kiểm tra toàn diện qua các công cụ truy vấn dữ liệu vận hành, xác định đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM của tín hiệu `queue_depth` nhạy cảm với drift tích lũy trong khi toàn bộ hệ thống thực tế hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1650$ s**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` do bằng chứng CUSUM ghi nhận drift tích lũy vượt $8.0\\sigma$ ($z = -0.33$, `queue_depth` = 0.0).\n- **Từ $t_{rel} = 1650$ s đến $2100$ s**: Hệ thống duy trì trạng thái `DEGRADED` trong khi các chỉ số thực tế không có bất kỳ dấu hiệu suy thoái nào.\n- **$t_{rel} = 2100$ s**: Controller hạ thang và chuyển trạng thái trở lại `NORMAL` (sau đó có một, đợt kích hoạt ngắn tương tự tại $t_{rel} = 2160$ s).\n\n## 3. Nguyên nhân gốc\n- **`no_incident`**: Không có sự cố thực tế về WAN, Cloud hay Edge. Hiện tượng kích hoạt incident hoàn toàn do độ nhạy của bộ phát hiện CUSUM trên tín hiệu `queue_depth` khi giá trị thực tế bằng 0.0.\n\n## 4. Bằng chứng\n- **`queue_depth`**: Giá trị thực tế đo được trong suốt incident luôn ở mức **0.0** (baseline mean = 0.022), nhưng thuật toán CUSUM vẫn kích hoạt cảnh báo `WARNING` với chi tiết *\"drift tích luỹ vượt 8.0σ\"*.\n- **`flush_latency_ms`**: Dao động ổn định trong khoảng **662.72 ms đến 945.32 ms** (trung bình nền là 777.77 ms), hoàn toàn nằm dưới ngưỡng cảnh báo `WARN` ($\\ge 5000$ ms).\n- **`cloud_capacity`**: Duy trì ở mức nền rất thấp từ **0.02 đến 0.08** (trung bình 0.05), cách rất xa ngưỡng cảnh báo ($\\ge 0.60$).\n- **`cloud_fail_rate`**: Bằng **0.0** tuyệt đối trong toàn bộ khoảng thời gian.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh lại độ nhạy của bộ phát hiện CUSUM đối với tín hiệu `queue_depth` để loại bỏ các trường hợp kích hoạt giả khi hàng đợi thực tế bằng 0.\n2. Kiểm tra lại cấu hình ngưỡng hysteresis của vòng điều khiển MAPE-K.\n3. Không cần thực hiện bất kỳ can thiệp hạ tầng nào vì hệ thống vẫn hoạt động hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v5",
+ "repeat": 0
+}

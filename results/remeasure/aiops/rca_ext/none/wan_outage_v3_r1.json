@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v3_r1",
+ "scenario": "wan_outage",
+ "seed": 20261728,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1245-127",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 13480,
+  "output_tokens": 1363,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 12.4,
+  "cost_usd": 0.0075
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.733,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 batch lúc t_rel = 1200 lên đỉnh 1897.27 batch (đạt max tại t_rel = 3045) với tốc độ ~1,02 batch/s trong suốt thời gian gián đoạn",
+   "flush_latency_ms duy trì ở mức publish timeout khoảng 10.000 đến 11.320 ms (nền bình thường ~800 ms) từ t_rel = 1245 đến t_rel = 3045",
+   "Hệ thống bắt đầu xả hàng đợi từ t_rel = 3090 với tốc độ cao (~10,5 batch/s) và queue_depth về 0 lúc t_rel = 3270, khôi phục trạng thái NORMAL lúc t_rel = 3465"
+  ],
+  "impact": "Sự cố gián đoạn kết nối WAN kéo dài khoảng 30 phút (từ t_rel = 1245 đến t_rel = 3270), khiến dữ liệu phải lưu trữ tạm thời trên đĩa (store-and-forward) đạt đỉnh gần 1900 batch nhưng không bị mất mát dữ liệu nhờ cơ chế đệm.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa fog gateway và cloud (cáp quang, thiết bị định tuyến, nhà mạng) trong khoảng thời gian t_rel 1245 - 3270.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc security group có thể gây gián đoạn kết nối MQTT đột xuất.",
+   "Giám sát các thông số QoS và heartbeat của MQTT client trên gateway biên."
+  ],
+  "report_vi": "# Báo cáo Sự cố INC-1245-127\n\n## Tóm tắt\nSự cố **INC-1245-127** xảy ra từ thời điểm `t_rel = 1245` đến `t_rel = 3465` (được giải quyết hoàn toàn). Hệ thống ghi nhận trạng thái chuyển lên **CRITICAL** do mất kết nối WAN hoàn toàn (WAN outage), khiến các gói tin không thể gửi lên cloud và phải lưu trữ trên đĩa (store-and-forward). Sau khi đường truyền phục hồi, hàng đợi được xả thành công và hệ thống trở về trạng thái `NORMAL`.\n\n## Dòng thời gian\n- **t_rel = 1110 – 1200**: Hệ thống hoạt động bình thường (`queue_depth = 0`, `flush_latency_ms ~ 720–789 ms`).\n- **t_rel = 1245**: Phát hiện sự cố, hệ thống chuyển từ `NORMAL` sang `CRITICAL`. `queue_depth` đạt 30.6 batch, `flush_latency_ms` nhảy vọt lên 10,283.9 ms (chạm ngưỡng timeout).\n- **t_rel = 1245 – 3045**: WAN đứt hoàn toàn. `queue_depth` tăng đều đặn tuyến tính từ 30.6 batch lên đỉnh **1,897.27 batch** tại `t_rel = 3045`. `flush_latency_ms` duy trì ổn định ở mức timeout cao (10,000 – 11,320 ms).\n- **t_rel = 3090**: WAN hồi phục. Hàng đợi bắt đầu được xả nhanh chóng với tốc độ cao (~10.5 batch/s).\n- **t_rel = 3270**: `queue_depth` giảm về `0` tuyệt đối.\n- **t_rel = 3465**: Controller hạ thang qua `DEGRADED` và chính thức trở về `NORMAL`.\n\n## Nguyên nhân gốc\n**wan_outage** (Đứt kết nối WAN hoàn toàn). \n*Lý do:* Sự kết hợp giữa `queue_depth` tăng tuyến tính đều đặn trong suốt thời gian sự cố và `flush_latency_ms` bị kẹt ở mức timeout (~10,000 ms) là dấu hiệu đặc trưng của việc WAN bị đứt hoàn toàn chứ không phải suy thoái cloud hay suy thoái WAN.\n\n## Bằng chứng\n- `queue_depth` tăng từ 0 batch lên đỉnh **1,897.27 batch** (tốc độ ~1.02 batch/s).\n- `flush_latency_ms` đạt giá trị peak **11,320.03 ms** và duy trì ở mức ~10,000 ms trong suốt thời gian gián đoạn (so với nền bình thường là ~799.55 ms).\n- Nhật ký quyết định ghi nhận chuyển sang `CRITICAL` lúc `t_rel = 1245` với tín hiệu `queue_depth = 30.6` và `flush_latency_ms = 10,283.9 ms`.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và đường truyền cáp giữa gateway biên và cloud trong khoảng thời gian tương ứng.\n2. Kiểm tra cấu hình kết nối MQTT (keep-alive, timeout) để đảm bảo phát hiện và xử lý sự cố mạng nhanh hơn nếu tái diễn.\n3. Đảm bảo dung lượng đĩa lưu trữ cho cơ chế store-and-forward đáp ứng được các sự cố kéo dài trên 30 phút (đỉnh ~1900 batch)."
+ },
+ "base_case": "wan_outage_v3",
+ "repeat": 1
+}

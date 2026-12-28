@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v19_r0",
+ "scenario": "wan_outage",
+ "seed": 20261744,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-945-174",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20244,
+  "output_tokens": 1408,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0 lên đỉnh 1466.08 batch tại t=2925s (tốc độ tăng ~0.8 batch/s trong suốt thời gian gián đoạn), sau đó xả về 0 tại t=3105s",
+   "flush_latency_ms kẹt ở mức publish timeout ~8500-9457 ms (vượt ngưỡng cảnh báo 5000 ms) từ t=945s đến t=2925s, rồi trở lại bình thường ~743-941 ms khi hồi phục",
+   "cloud_capacity ổn định ở mức thấp (~0.03 - 0.07, trung bình baseline 0.051) trong toàn bộ sự cố",
+   "Controller chuyển trạng thái sang CRITICAL tại t=945s và duy trì/hạ thang linh hoạt trước khi đóng incident về NORMAL tại t=3285s"
+  ],
+  "impact": "Mất khả năng đẩy dữ liệu lên Cloud trong ~33 phút; toàn bộ dữ liệu 40 nhà smart-plug được store-and-forward an toàn vào hàng đợi đĩa (đạt đỉnh 1466 batch) và được xả thành công hoàn toàn sau khi WAN hồi phục (0% mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN kết nối giữa fog gateway và cloud (cáp quang, thiết bị định tuyến, nhà mạng ISP).",
+   "Kiểm tra trạng thái cấu hình firewall/NAT hoặc quy tắc tc/netem trên gateway biên nếu đây là môi trường thử nghiệm/mô phỏng sự cố mạng.",
+   "Theo dõi hiệu suất xả hàng đợi (drain rate) khi WAN phục hồi để đảm bảo store-and-forward hoạt động ổn định."
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-945-174\n\n### 1. Tóm tắt\nIncident **INC-945-174** xảy ra từ giây thứ **945** đến giây thứ **3285** (tổng thời gian ~39 phút). Hệ thống ghi nhận hiện tượng đứt kết nối WAN hoàn toàn giữa fog gateway và cloud, dẫn đến việc dữ liệu phải store-and-forward vào hàng đợi đĩa. Sau khi đường truyền WAN được khôi phục tại ~t=2925s, hàng đợi đã được xả thành công về 0.\n\n### 2. Dòng thời gian (Timeline)\n- **t = 810s – 900s**: Hệ thống hoạt động bình thường ở mode `NORMAL` (`queue_depth` = 0, `flush_latency_ms` ~700–780 ms).\n- **t = 945s**: Controller phát hiện bất thường và chuyển sang mode `CRITICAL` do `queue_depth` tăng lên **21.88 batch** (z=6.3) và `flush_latency_ms` chạm **8704.86 ms** (vượt ngưỡng WARN >= 5000 ms).\n- **t = 1125s – 2925s**: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh **1466.08 batch** tại t=2925s. Trong khi đó, `flush_latency_ms` liên tục kẹt ở mức timeout từ **8033 ms đến 9457 ms**. `cloud_capacity` vẫn duy trì ổn định ở mức thấp (~0.03–0.07).\n- **t = 2970s – 3105s**: WAN hồi phục, hàng đợi xả nhanh về **0 batch** (`flush_latency_ms` trở về nền bình thường ~734–927 ms).\n- **t = 3285s**: Incident chính thức được đóng, hệ thống trở về trạng thái `NORMAL`.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- **`wan_outage` (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính chuẩn xác theo tốc độ sinh dữ liệu (~0.8 batch/s) kết hợp với `flush_latency_ms` kẹt cứng ở mức timeout (~9000 ms), trong khi phía cloud hoàn toàn khỏe mạnh (`cloud_capacity` không có dấu hiệu suy thoái).\n\n### 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ 0 (t=900s) lên đỉnh **1466.08 batch** (t=2925s) trước khi xả về 0.\n- `flush_latency_ms` tăng vọt và duy trì ở mức **8033.54 ms đến 9457.32 ms** trong suốt thời gian gián đoạn.\n- `cloud_capacity` duy trì ổn định quanh mức **0.03 – 0.07** (gần sát mức baseline **0.051**).\n\n### 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra hạ tầng mạng WAN (đường truyền cáp quang, router, thiết bị định tuyến hoặc ISP).\n2. Kiểm tra cấu hình mạng hoặc các rule `tc / netem` nếu sự cố diễn ra trong môi trường kiểm thử/mô phỏng.\n3. Giám sát chặt chẽ các metric xả hàng đợi (`queue_depth` drain rate) để đảm bảo không có nghẽn cổ chai thứ cấp sau khi kết nối phục hồi."
+ },
+ "base_case": "wan_outage_v19",
+ "repeat": 0
+}

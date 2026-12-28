@@ -72,9 +72,41 @@ SCENARIOS = {
 }
 
 
-def gen_trace(name, seed):
-    """Trace kịch bản, tín hiệu phân biệt được giữa các lớp lỗi."""
+def scenario_params(name, seed, vary=False):
+    """Tham số kịch bản. vary=False: đúng bộ gốc 11 case (tái lập được).
+    vary=True: rút ngẫu nhiên theo seed quanh giá trị đo thật (±~30%), thời điểm
+    và độ dài sự cố cũng đổi — case cùng loại không còn gần như trùng nhau."""
     _, total, fault = SCENARIOS[name]
+    p = {"total": total, "fault": fault, "q_rate": 0.8, "flush_mu": 9800,
+         "deg_q": 0.25, "deg_lo": 1500, "deg_hi": 3500, "growth": 1.015,
+         "blips": (1200, 2400), "blip_q": 20.0}
+    if not vary:
+        return p
+    r = random.Random(seed * 7919 + len(name))
+    if name in ("wan_outage", "wan_degradation"):
+        start = r.randrange(600, 1260, POLL)
+        p["fault"] = (start, start + r.randrange(900, 2460, POLL))
+        p["total"] = max(3600, p["fault"][1] + 900)
+    elif name == "cloud_degradation":
+        start = r.randrange(600, 1260, POLL)
+        p["total"] = start + r.randrange(3600, 5460, POLL)
+        p["fault"] = (start, p["total"])
+    p["q_rate"] = r.uniform(0.5, 1.1)
+    p["flush_mu"] = r.uniform(8500, 11000)
+    p["deg_q"] = r.uniform(0.15, 0.4)
+    p["deg_lo"] = r.uniform(1200, 1800)
+    p["deg_hi"] = r.uniform(3000, 4500)
+    p["growth"] = r.uniform(1.010, 1.020)
+    n = r.choice((2, 3))
+    p["blips"] = tuple(sorted(r.sample(range(900, 3300, POLL), n)))
+    p["blip_q"] = r.uniform(12, 30)
+    return p
+
+
+def gen_trace(name, seed, vary=False):
+    """Trace kịch bản, tín hiệu phân biệt được giữa các lớp lỗi."""
+    P = scenario_params(name, seed, vary)
+    total, fault = P["total"], P["fault"]
     rng = random.Random(seed)
     rows, queue = [], 0.0
     for i in range(total // POLL):
@@ -84,22 +116,22 @@ def gen_trace(name, seed):
         in_fault = fault and fault[0] <= t < fault[1]
         if name == "wan_outage":
             if in_fault:
-                queue += 0.8 * POLL                      # KB2: +0,8 batch/s
-                flush = rng.gauss(9800, 400)             # publish timeout ~10 s
+                queue += P["q_rate"] * POLL              # KB2: +0,8 batch/s
+                flush = rng.gauss(P["flush_mu"], 400)    # publish timeout ~10 s
             elif fault and t >= fault[1]:
                 queue = max(0.0, queue - 10.5 * POLL)    # KB2: drain 10,5/s
         elif name == "wan_degradation":
             if in_fault:
-                queue += 0.25 * POLL                     # rò rỉ chậm
-                flush = rng.uniform(1500, 3500)          # loss/delay, chưa chết
+                queue += P["deg_q"] * POLL               # rò rỉ chậm
+                flush = rng.uniform(P["deg_lo"], P["deg_hi"])  # loss/delay, chưa chết
             elif fault and t >= fault[1]:
                 queue = max(0.0, queue - 10.5 * POLL)
         elif name == "cloud_degradation" and in_fault:
             k = (t - fault[0]) / POLL
-            flush = min(20000, 800 * (1.015 ** k)) * rng.uniform(0.95, 1.05)
+            flush = min(20000, 800 * (P["growth"] ** k)) * rng.uniform(0.95, 1.05)
         elif name == "benign_blip":
-            if t in (1200, 2400):
-                queue = 20.0                             # hiccup WAN 30 s
+            if t in P["blips"]:
+                queue = P["blip_q"]                      # hiccup WAN 30 s
             else:
                 queue = max(0.0, queue - 10.5 * POLL)
         rows.append({"t": t, "queue_depth": queue, "flush_latency_ms": flush,
@@ -107,9 +139,9 @@ def gen_trace(name, seed):
     return rows
 
 
-def build_case(name, seed):
+def build_case(name, seed, vary=False):
     """Chạy pipeline engine THẬT trên trace → (incidents, decisions, baselines, trace)."""
-    trace = gen_trace(name, seed)
+    trace = gen_trace(name, seed, vary)
     analyzer = Analyzer(OPS_SIGNALS, warmup=12, horizon=8)
     planner = Planner()
     mgr = IncidentManager()
@@ -197,14 +229,15 @@ def build_kb(cases, baseline_dir):
     return ks
 
 
-def run_case(case_id, name, seed, dry_run, context="none", kb=None, exclude=None, out_dir=OUT_DIR):
+def run_case(case_id, name, seed, dry_run, context="none", kb=None, exclude=None, out_dir=OUT_DIR,
+             vary=False):
     label = SCENARIOS[name][0]
     path = os.path.join(out_dir, f"{case_id}.json")
     if os.path.exists(path):
         print(f"[{case_id}] đã có — bỏ qua (resume)")
         return json.load(open(path))
 
-    incidents, decisions, baselines, trace = build_case(name, seed)
+    incidents, decisions, baselines, trace = build_case(name, seed, vary)
     if not incidents:
         print(f"[{case_id}] ⚠ pipeline không sinh incident nào — bỏ qua")
         return None
@@ -234,7 +267,7 @@ def run_case(case_id, name, seed, dry_run, context="none", kb=None, exclude=None
     print(f"[{case_id}] nhãn={label} ctx={context} — gọi agent ({incident['id']})...", flush=True)
     diagnosis, usage, n_msg = diagnose(incident, source, decisions, baselines, extra_context=extra)
 
-    result = {"case": case_id, "scenario": name, "seed": seed, "label": label,
+    result = {"case": case_id, "scenario": name, "seed": seed, "label": label, "vary": vary,
               "incident_id": incident["id"], "context": context,
               "rag_excluded": sorted(exclude or []), "usage": usage, "n_messages": n_msg}
     if diagnosis is None:
@@ -306,6 +339,121 @@ def summarize(results):
     print(f"📁 {OUT_DIR}/BAO_CAO_RCA.md")
 
 
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return (0.0, 0.0)
+    ph = k / n
+    d = 1 + z * z / n
+    c = (ph + z * z / (2 * n)) / d
+    h = z * ((ph * (1 - ph) / n + z * z / (4 * n * n)) ** 0.5) / d
+    return (max(0.0, c - h), min(1.0, c + h))
+
+
+def summarize_ext(results, n_seeds, repeats, context, skipped):
+    """Báo cáo bộ mở rộng: nhiều seed tham số ngẫu nhiên × nhiều lần lặp."""
+    done = [r for r in results if r and r.get("predicted") is not None]
+    failed = [r for r in results if r and r.get("predicted") is None]
+    allr = done + failed                       # không chốt được = tính là SAI
+    k = sum(r["correct"] for r in allr)
+    n = len(allr)
+    lo, hi = wilson(k, n)
+    cost = sum(r["usage"]["cost_usd"] for r in allr if r.get("usage"))
+    model = done[0]["usage"].get("model", "?") if done else "?"
+    g = [r["grounding_ratio"] for r in done]
+    wall = [r["usage"]["wall_sec"] for r in done]
+    L = [f"# ĐÁNH GIÁ RCA AGENT — BỘ MỞ RỘNG (model `{model}`, ngữ cảnh `{context}`)", "",
+         f"*{n_seeds} seed/kịch bản × 4 kịch bản, tham số kịch bản rút ngẫu nhiên theo seed "
+         f"(thời điểm, độ dài, tốc độ ±~30%), mỗi case chạy {repeats} lần. "
+         "Chấm tự động bởi aiops_rca_eval.py — không gõ tay số.*", "",
+         f"- **Đúng: {k}/{n} lượt = {k/n:.1%}** (khoảng tin cậy 95% Wilson: {lo:.1%}–{hi:.1%})",
+         f"- Lượt không chốt được chẩn đoán (tính là sai): {len(failed)}",
+         f"- Case bị bỏ vì engine không mở incident: {len(skipped)}"
+         + (f" ({', '.join(skipped)})" if skipped else ""),
+         f"- Grounding trung bình: {sum(g)/len(g):.1%} (min {min(g):.0%})" if g else "",
+         f"- Chi phí: tổng ${cost:.2f}, ${cost/max(n,1):.4f}/lượt; thời gian TB {sum(wall)/max(len(wall),1):.0f} s/lượt", ""]
+    L += ["## Theo kịch bản", "", "| Kịch bản (nhãn) | Đúng | Tỉ lệ | Nhầm thành |", "|---|---|---|---|"]
+    for name in SCENARIOS:
+        rs = [r for r in allr if r["scenario"] == name]
+        if not rs:
+            continue
+        kk = sum(r["correct"] for r in rs)
+        wrong = Counter(str(r["predicted"]) for r in rs if not r["correct"])
+        L.append(f"| {name} ({SCENARIOS[name][0]}) | {kk}/{len(rs)} | {kk/len(rs):.0%} | "
+                 + (", ".join(f"{a}×{b}" for a, b in wrong.items()) or "—") + " |")
+    L += ["", "## Theo lần lặp (độ ổn định của LLM)", "", "| Lần | Đúng |", "|---|---|"]
+    for j in range(repeats):
+        rs = [r for r in allr if r.get("repeat") == j]
+        if rs:
+            L.append(f"| {j+1} | {sum(r['correct'] for r in rs)}/{len(rs)} |")
+    by_case = {}
+    for r in allr:
+        by_case.setdefault(r["base_case"], []).append(r["correct"])
+    stable = sum(1 for v in by_case.values() if all(v) or not any(v))
+    allok = sum(1 for v in by_case.values() if all(v))
+    L += ["", f"- Case cho kết quả giống nhau ở mọi lần lặp: {stable}/{len(by_case)}; "
+          f"đúng ở mọi lần lặp: {allok}/{len(by_case)}", ""]
+    bad = [r for r in allr if not r["correct"]]
+    if bad:
+        L += ["## Các lượt sai", "", "| Lượt | Nhãn | Dự đoán | Conf |", "|---|---|---|---|"]
+        L += [f"| {r['case']} | {r['label']} | {r['predicted']} | {r.get('confidence','-')} |" for r in bad]
+        L.append("")
+    L += ["## Giới hạn", "",
+          "- Trace vẫn sinh tổng hợp theo cùng quy tắc mà system prompt mô tả; tham số được rút "
+          "ngẫu nhiên nhưng 4 lớp sự cố vẫn phân biệt được. Bộ này đo độ ổn định và độ phủ tham số, "
+          "chưa thay thế được incident thật có nhãn.",
+          "- Kho RAG chỉ gồm 11 case gốc, loại trừ mọi case cùng kịch bản (leave-one-scenario-out)."]
+    md = "\n".join(x for x in L) + "\n"
+    with open(os.path.join(OUT_DIR, "BAO_CAO_RCA_MO_RONG.md"), "w") as f:
+        f.write(md)
+    print("\n" + md)
+
+
+def main_ext(args):
+    global OUT_DIR
+    from concurrent.futures import ThreadPoolExecutor
+    context = args.context or "rag_causal"
+    OUT_DIR = os.path.join(ROOT, "results/remeasure/aiops/rca_ext", context)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    orig = [(f"{nm}_s{k}", nm, SEED + k) for nm in ("wan_outage", "wan_degradation", "cloud_degradation")
+            for k in range(3)] + [(f"benign_blip_s{k}", "benign_blip", SEED + k) for k in range(2)]
+    kb = build_kb(orig, os.path.join(ROOT, "results/remeasure/aiops/rca")) \
+        if context in ("rag", "rag_causal") else None
+    jobs, skipped = [], []
+    for name in SCENARIOS:
+        excl = {cid for cid, nm, _ in orig if nm == name}
+        for k in range(args.seeds):
+            seed = SEED + 1000 + k
+            base = f"{name}_v{k}"
+            if not build_case(name, seed, vary=True)[0]:
+                skipped.append(base)
+                continue
+            for j in range(args.repeats):
+                jobs.append((f"{base}_r{j}", base, j, name, seed, excl))
+    print(f"{len(jobs)} lượt ({len(skipped)} case bị bỏ vì không có incident)", flush=True)
+    if args.dry_run:
+        return
+
+    def one(job):
+        cid, base, j, name, seed, excl = job
+        try:
+            r = run_case(cid, name, seed, False, context=context, kb=kb, exclude=excl,
+                         out_dir=OUT_DIR, vary=True)
+        except Exception as e:  # lỗi API: ghi lại, tính là sai
+            print(f"[{cid}] ✗ lỗi {e!r}", flush=True)
+            r = {"case": cid, "scenario": name, "seed": seed, "label": SCENARIOS[name][0],
+                 "predicted": None, "correct": False, "error": repr(e)}
+        if r is not None:
+            r["base_case"], r["repeat"] = base, j
+            if "error" not in r:
+                with open(os.path.join(OUT_DIR, f"{cid}.json"), "w") as f:
+                    json.dump(r, f, ensure_ascii=False, indent=1)
+        return r
+
+    with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        results = list(ex.map(one, jobs))
+    summarize_ext(results, args.seeds, args.repeats, context, skipped)
+
+
 def main():
     global OUT_DIR
     ap = argparse.ArgumentParser()
@@ -313,7 +461,13 @@ def main():
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--context", choices=CONTEXT_MODES, default=None,
                     help="Phase P6: none | rag | rag_causal. Bỏ trống = đánh giá gốc, ghi vào rca/")
+    ap.add_argument("--seeds", type=int, default=None,
+                    help="Bộ MỞ RỘNG: số seed/kịch bản, tham số rút ngẫu nhiên (ghi vào rca_ext/)")
+    ap.add_argument("--repeats", type=int, default=1, help="Bộ mở rộng: số lần chạy mỗi case")
+    ap.add_argument("--workers", type=int, default=8, help="Bộ mở rộng: số lượt gọi song song")
     args = ap.parse_args()
+    if args.seeds:
+        return main_ext(args)
     if args.context is not None:
         # Mỗi cấu hình một thư mục riêng — không ghi đè kết quả đánh giá gốc
         OUT_DIR = os.path.join(ROOT, "results/remeasure/aiops/rca_p6", args.context)

@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v23_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261748,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1095-346",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 29813,
+  "output_tokens": 1622,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.6,
+  "cost_usd": 0.013
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.688,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800 ms lên đỉnh 20,921.14 ms tại t=5100s, vượt ngưỡng WARN (5000 ms) và CRIT (15000 ms)",
+   "queue_depth duy trì tuyệt đối ở mức 0.0 xuyên suốt toàn bộ thời gian đo từ t=0s đến t=5550s",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.04 - 0.07, không có dấu hiệu nghẽn cloud",
+   "Incident khởi phát ở t=1290s (flush_latency_ms), mở tại t=1095s do CUSUM drift, nâng lên CRITICAL tại t=4530s khi latency đạt 13,912.14 ms"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao kéo dài từ ~800 ms lên hơn 20 s, ảnh hưởng đến hiệu năng thời gian thực nhưng không gây mất mát dữ liệu (queue_depth = 0 do WAN vẫn hoạt động).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên (CPU/Memory/Network I/O) của dịch vụ nhận dữ liệu trên Cloud (EC2/Bolt merge)",
+   "Kiểm tra trạng thái đường truyền WAN/mạng giữa các gateway biên và cloud để phát hiện nghẽn cổ chai hoặc suy thoái băng thông tầng ứng dụng",
+   "Theo dõi sát các chỉ số flush_latency_ms và cấu hình lại ngưỡng cảnh báo CUSUM nếu hiện tượng trôi latency diễn ra từ từ"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1095-346\n\n## 1. Tóm tắt\nIncident **INC-1095-346** được ghi nhận từ thời điểm `t = 1095s` và bị đóng cưỡng bức lúc `t = 5595s`. Đỉnh điểm hệ thống đạt mức trạng thái `CRITICAL` với `flush_latency_ms` lên tới **20,921.14 ms**. Nguyên nhân gốc được xác định là **cloud_degradation** (suy thoái cloud).\n\n## 2. Dòng thời gian (Timeline)\n- **t = 0s - 1200s**: Hệ thống vận hành bình thường, `flush_latency_ms` dao động quanh mức nền **~800 ms**, `queue_depth` bằng **0.0**.\n- **t = 1095s**: Controller ghi nhận drift tích lũy của `flush_latency_ms` vượt 8.0σ (`value = 977.04 ms`), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t = 1290s**: Phát hiện chính thức tín hiệu `flush_latency_ms` lệch khỏi nền (`onset_rel = 1290s`).\n- **t = 3000s - 4500s**: `flush_latency_ms` tiếp tục leo thang vượt ngưỡng cảnh báo 5,000 ms (đạt 13,912.14 ms tại `t = 4530s`), kích hoạt chuyển sang mức `CRITICAL`.\n- **t = 5100s**: `flush_latency_ms` đạt đỉnh cao nhất **20,921.14 ms**.\n- **t = 5595s**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## 3. Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái cloud)**: `flush_latency_ms` tăng trôi dần từ mức nền ~800 ms lên hơn 20 s trong khi `queue_depth` vẫn giữ nguyên ở mức **0.0 tuyệt đối** và `cloud_capacity` ổn định ở mức thấp **~0.04 - 0.07**. \n- Theo quy tắc phân biệt: *Queue = 0 kết hợp flush trôi tăng dần* khẳng định WAN vẫn sống bình thường, vấn đề nằm ở phía xử lý bên phía Cloud (Cloud degradation).\n\n## 4. Bằng chứng (Evidence)\n- `flush_latency_ms` tăng liên tục từ ~800 ms lên đỉnh **20,921.14 ms** (tại `t = 5100s`), vượt xa ngưỡng WARN (5000 ms) và CRIT (15000 ms).\n- `queue_depth` giữ nguyên tuyệt đối ở mức **0.0** trong suốt toàn bộ phiên đo (0 đến 5550s).\n- `cloud_capacity` duy trì ổn định ở mức thấp (**0.04 - 0.07**).\n- Nhật ký controller ghi nhận chuyển `DEGRADED` tại `t = 1095s` (`value = 977.04 ms`) và `CRITICAL` tại `t = 4530s` (`value = 13,912.14 ms`).\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên hạ tầng Cloud (CPU, Memory, tiến trình xử lý Bolt merge trên các EC2 instance).\n2. Kiểm tra log ứng dụng phía Cloud để tìm điểm nghẽn xử lý request đến từ các gateway biên.\n3. Theo dõi sát xu hướng `flush_latency_ms` và đánh giá lại cấu hình timeout của hệ thống flush nếu hiện tượng trôi latency tái diễn."
+ },
+ "base_case": "cloud_degradation_v23",
+ "repeat": 0
+}

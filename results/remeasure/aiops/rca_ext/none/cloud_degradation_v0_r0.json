@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v0_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261725,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1320-267",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 16075,
+  "output_tokens": 1366,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.733,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục và trôi dần từ ~1,022.2 ms tại t_rel = 1320 lên đỉnh 20,982.6 ms tại t_rel = 3960",
+   "queue_depth luôn giữ ở mức tuyệt đối 0.0 xuyên suốt toàn bộ sự kiện từ t_rel = 1300 đến 3960",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1320 do flush_latency_ms vượt ngưỡng CUSUM drift tích lũy > 8.0σ, và leo thang lên CRITICAL tại t_rel = 3510 khi flush_latency_ms đạt 13,879.3 ms (vượt ngưỡng WARN 5000ms)"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh gần ~21 giây), dẫn đến hệ thống bị đẩy vào trạng thái CRITICAL. Tuy nhiên, hàng đợi queue_depth vẫn duy trì bằng 0, nghĩa là các gói tin vẫn được truyền đi thành công qua WAN mà không bị rớt dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra tải, tài nguyên (CPU, memory, bolt merge) và khả năng xử lý của các dịch vụ Cloud EC2",
+   "Theo dõi các chỉ số cloud_capacity và cloud_fail_rate để đánh giá mức độ suy thoái của tầng cloud",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc chu kỳ flush nếu hiện tượng nghẽn cloud tiếp tục kéo dài"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1320-267\n\n## 1. Tóm tắt\nIncident **INC-1320-267** được hệ thống giám sát phát hiện vào thời điểm $t_{rel} = 1320\\text{s}$ khi tín hiệu `flush_latency_ms` có hiện tượng trôi dần (drift) và vượt ngưỡng thống kê. Phiên đo kết thúc ở trạng thái CRITICAL với đỉnh `flush_latency_ms` đạt khoảng $20,982.6\\text{ ms}$.\n\n## 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 1320\\text{ s}$**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do `flush_latency_ms` đạt $1,022.24\\text{ ms}$ (CUSUM phát hiện drift tích lũy vượt $8.0\\sigma$).\n- **$t_{rel} = 1300 \\rightarrow 3500\\text{ s}$**: `flush_latency_ms` tăng tuyến tính và liên tục từ $\\sim 1,024\\text{ ms}$ lên $\\sim 13,879\\text{ ms}$. Trong khi đó, `queue_depth` vẫn giữ nguyên ở mức $0.0$.\n- **$t_{rel} = 3510\\text{ s}$**: Controller leo thang từ `DEGRADED` lên `CRITICAL` khi `flush_latency_ms` đạt $13,879.25\\text{ ms}$ (vượt ngưỡng cảnh báo $5000\\text{ ms}$).\n- **$t_{rel} = 3960\\text{ s}$**: `flush_latency_ms` đạt đỉnh cao nhất là $20,982.57\\text{ ms}$ trước khi phiên kết thúc (incident bị đóng cưỡng bức để phân tích).\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **cloud_degradation** (Cloud suy thoái): `flush_latency_ms` tăng trôi dần đều theo thời gian trong khi `queue_depth` vẫn hoàn toàn bằng $0$. Theo phân biệt then chốt của kiến trúc, hiện tượng này chứng tỏ kết nối WAN vẫn hoạt động tốt (không bị đứt hay nghẽn mạng cục bộ), nhưng phía Cloud đang bị chậm, nghẽn tài nguyên hoặc suy giảm năng lực xử lý khiến thời gian phản hồi/merge kéo dài.\n\n## 4. Bằng chứng (Evidence)\n- `flush_latency_ms` tăng liên tục từ mức nền ban đầu lên $1,022.24\\text{ ms}$ ($t_{rel} = 1320$) và đạt đỉnh $20,982.57\\text{ ms}$ ($t_{rel} = 3960$).\n- `queue_depth` duy trì ổn định tuyệt đối ở giá trị $0.0$ trong suốt thời gian diễn ra sự kiện.\n- Nhật ký quyết định (`read_decisions`) ghi nhận rõ ràng việc chuyển mode từ `NORMAL` sang `DEGRADED` và tiếp tục lên `CRITICAL` dựa trên các giá trị ngưỡng của `flush_latency_ms`.\n\n## 5. Khuyến nghị (Recommended Actions)\n- Kiểm tra trạng thái tài nguyên (CPU, RAM, Network I/O) và hiệu suất xử lý của các EC2 instance / dịch vụ phía Cloud.\n- Theo dõi sát các chỉ số công suất cloud (`cloud_capacity`) và tỷ lệ lỗi (`cloud_fail_rate`) để phát hiện kịp thời các bất ổn từ phía cloud.\n- Cân nhắc tối ưu hóa xử lý phía cloud hoặc điều chỉnh cấu hình flush nếu hiện tượng suy thoái tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v0",
+ "repeat": 0
+}

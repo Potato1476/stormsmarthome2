@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v20_r0",
+ "scenario": "benign_blip",
+ "seed": 20261745,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2235-438",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25393,
+  "output_tokens": 1405,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.81,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident ID: INC-2235-438, mở lúc t_rel = 2235 và đóng lúc t_rel = 2805 (thời gian kéo dài 570 giây).",
+   "queue_depth ghi nhận duy nhất 2 điểm đạt đỉnh nhỏ 13.33 batch (tại t_rel = 2220 và 2475), còn lại toàn bộ thời gian giữ mức 0.0 (hoàn toàn bình thường so với baseline mean = 0.0006).",
+   "flush_latency_ms dao động ổn định trong khoảng 535.82 ms đến 1019.04 ms (nền mean chuẩn ~768.69 ms), không có hiện tượng tăng trôi hay chạm ngưỡng timeout (rào WARN >= 5000 ms).",
+   "cloud_capacity dao động rất thấp quanh mức 0.03 - 0.07 (nền chuẩn ~0.049), ở rất xa rào cản cảnh báo (0.60).",
+   "cloud_fail_rate duy trì tuyệt đối ở mức 0.0 fail/s trong toàn bộ cửa sổ thời gian.",
+   "Bộ phát hiện CUSUM kích hoạt cảnh báo WARNING do drift tích luỹ vượt 8.0σ dựa trên một biến động nhỏ thoáng qua, nhưng hệ thống không ghi nhận bất kỳ sự cố hạ tầng thực tế nào."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu (0% mất dữ liệu, hàng đợi queue_depth luôn bằng 0 ngoại trừ các điểm dao động thống kê rất nhỏ, không có sự cố hạ tầng).",
+  "recommended_actions": [
+   "Kiểm tra độ nhạy của thuật toán CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do biến động nhỏ ngẫu nhiên.",
+   "Giữ nguyên cấu hình hiện tại của hệ thống vì không phát hiện thấy suy thoái WAN hay Cloud."
+  ],
+  "report_vi": "### Báo cáo điều tra sự cố INC-2235-438\n\n#### 1. Tóm tắt\nIncident `INC-2235-438` được vòng điều khiển MAPE-K ghi nhận chuyển sang trạng thái `DEGRADED` tại thời điểm $t_{rel} = 2235$ s và tự động hồi phục về `NORMAL` tại $t_{rel} = 2805$ s (kéo dài 570 giây). Sau khi phân tích toàn diện các chuỗi thời gian, baselines và quyết định của controller, hệ thống **không ghi nhận bất kỳ bất thường thực sự nào** về hạ tầng WAN hay Cloud. Đây là một cảnh báo giả (false positive) do thuật toán CUSUM nhạy cảm với biến động thống kê nhỏ.\n\n#### 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 2220$ s**: Ghi nhận một điểm dao động nhẹ của `queue_depth` ở mức $13.33$ batch.\n- **$t_{rel} = 2235$ s**: CUSUM phát hiện drift tích luỹ vượt $8.0\\sigma$, controller chuyển mode từ `NORMAL` sang `DEGRADED` (phiếu WARNING).\n- **$t_{rel} = 2475$ s**: Ghi nhận thêm một điểm `queue_depth` đạt $13.33$ batch.\n- **$t_{rel} = 2805$ s**: Controller hạ thang và đóng incident, đưa hệ thống trở lại mode `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **No incident (Không có sự cố thực tế)**: Các chỉ số vận hành cốt lõi hoàn toàn ổn định trong suốt thời gian diễn ra incident. Cảnh báo được kích hoạt hoàn toàn do độ nhạy của thuật toán CUSUM trên tín hiệu `queue_depth`.\n\n#### 4. Bằng chứng (Evidence)\n- **Queue Depth**: Ngoại trừ 2 điểm đo đạt $13.33$ batch ($t_{rel} = 2220$ và $2475$), toàn bộ thời gian còn lại `queue_depth` giữ mức tuyệt đối `0.0` (khớp với baseline mean $= 0.0006$). Giá trị này cách rất xa ngưỡng cảnh báo (`WARN >= 30`).\n- **Flush Latency**: Dao động bình thường từ $535.82$ ms đến $1019.04$ ms, bám rất sát baseline mean ($\\sim 768.69$ ms) và không hề chạm mốc timeout hay ngưỡng WAN đứt / suy thoái (`WARN >= 5000 ms`).\n- **Cloud Capacity**: Duy trì ổn định trong khoảng $0.03 - 0.07$ (baseline mean $\\sim 0.049$), ở rất xa ngưỡng cảnh báo $0.60$.\n- **Cloud Fail Rate**: Duy trì hoàn toàn ở mức `0.0 fail/s`.\n\n#### 5. Khuyến nghị\n- Tinh chỉnh ngưỡng hoặc độ nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` để hạn chế các cảnh báo giả khi hệ thống xuất hiện các dao động thống kê biên độ nhỏ.\n- Không cần thực hiện can thiệp hạ tầng hay thay đổi núm phân bố vì hệ thống vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v20",
+ "repeat": 0
+}

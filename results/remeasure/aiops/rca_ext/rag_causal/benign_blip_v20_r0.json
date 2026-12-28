@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v20_r0",
+ "scenario": "benign_blip",
+ "seed": 20261745,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2235-446",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 20858,
+  "output_tokens": 1330,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.95,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2235-446 kéo dài từ giây 2235 đến giây 2805 với peak_mode là DEGRADED và ghi nhận 31 raw events.",
+   "Tín hiệu queue_depth xuất hiện một điểm dữ liệu duy nhất đạt 13.33 batch tại giây 2475 (z = -0.33, detector CUSUM báo drift tích lũy vượt 8.0σ), trong khi các thời điểm còn lại trong khoảng [2235, 2805] đều giữ mức 0.0 tuyệt đối.",
+   "Flush latency dao động bình thường quanh nền 768.69 ms (giá trị thực tế trong khoảng 535.82 ms đến 1019.04 ms, không vượt ngưỡng cảnh báo 5000 ms).",
+   "Cloud capacity duy trì ổn định ở mức nền thấp ~0.05 (dao động từ 0.04 đến 0.07) và cloud_fail_rate giữ nguyên mức 0.0 tuyệt đối.",
+   "Không có sự suy thoái WAN hay Cloud thực sự; đây là một biến động nhiễu ngắn hạn (blip) đơn lẻ của CUSUM trên queue_depth mà không gây ra tác động hệ thống đáng kể."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; hàng đợi store-and-forward giữ mức 0.0 và không có dữ liệu nào bị thất thoát hoặc kẹt lại.",
+  "recommended_actions": [
+   "Không cần can thiệp vận hành vì sự cố tự hồi phục ngay lập tức sau 1 điểm nhọn (blip).",
+   "Theo dõi thêm ngưỡng nhạy cảm của CUSUM detector trên queue_depth để tránh các cảnh báo giả (false positive) do biến động nhiễu nhỏ."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-2235-446\n\n## 1. Tóm tắt\nIncident **INC-2235-446** xảy ra trong khoảng thời gian từ $t = 2235\\text{s}$ đến $t = 2805\\text{s}$ (tổng thời gian 570 giây, ghi nhận 31 raw events) với đỉnh trạng thái là **DEGRADED**. Kết quả điều tra thực tế cho thấy đây là một **biến động nhiễu ngắn hạn (blip lành tính)** thoáng qua của bộ phát hiện CUSUM trên hàng đợi, không phải là sự cố hạ tầng.\n\n## 2. Dòng thời gian\n- **$t = 2235\\text{s}$**: Incident được kích hoạt (opening_evidence ghi nhận CUSUM báo drift tích lũy vượt $8.0\\sigma$ trên `queue_depth`, giá trị tức thời tại thời điểm mở là $0.0$).\n- **$t = 2475\\text{s}$**: `queue_depth` xuất hiện một điểm nhọn duy nhất đạt **13.33 batch** ($z = -0.33$), trước và sau thời điểm này hàng đợi đều ở mức $0.0$.\n- **$t = 2805\\text{s}$**: Incident được đóng hoàn toàn.\n\n## 3. Nguyên nhân gốc\n- **No Incident / False Positive (Blip ngắn hạn)**: `queue_depth` chỉ nhích nhẹ lên **13.33 batch** trong đúng 1 chu kỳ lấy mẫu ($t = 2475\\text{s}$) rồi lập tức trở về $0.0$, thấp hơn nhiều so với ngưỡng cảnh báo WAN đứt ($\\ge 30$). `flush_latency_ms` dao động ổn định quanh mức nền **768.69 ms** (từ 535.82 ms đến 1019.04 ms), không có dấu hiệu timeout hay nghẽn mạng WAN/Cloud. `cloud_capacity` ($\\sim 0.05$) và `cloud_fail_rate` ($0.0$) hoàn toàn bình thường.\n\n## 4. Bằng chứng\n- `queue_depth`: Đa phần giữ ở **0.0**, ngoại trừ 1 điểm duy nhất đạt **13.33 batch** tại giây 2475.\n- `flush_latency_ms`: Mean chuẩn là **768.69 ms**, trong incident dao động từ **535.82 ms** đến **1019.04 ms** (không vượt ngưỡng WARN 5000 ms).\n- `cloud_capacity`: Duy trì ổn định trong khoảng **0.04 – 0.07** (nền chuẩn ~0.05).\n- `cloud_fail_rate`: Tuyệt đối **0.0** trong toàn bộ thời gian diễn ra incident.\n\n## 5. Khuyến nghị\n- Không cần thực hiện thao tác xử lý nào do hệ thống tự động ổn định ngay lập tức.\n- Xem xét tinh chỉnh lại độ nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` để hạn chế các cảnh báo giả do biến động nhiễu nhỏ không ảnh hưởng đến dịch vụ."
+ },
+ "base_case": "benign_blip_v20",
+ "repeat": 0
+}

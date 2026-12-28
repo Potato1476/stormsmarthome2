@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v20_r1",
+ "scenario": "wan_outage",
+ "seed": 20261745,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-660-178",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 15452,
+  "output_tokens": 1403,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0 batch lúc t_rel=630 lên đỉnh 1240.27 batch lúc t_rel=2520 với tốc độ xấp xỉ 0.65 batch/s",
+   "flush_latency_ms nhảy vọt từ mức bình thường ~800 ms lên ~8954.34 ms tại t_rel=660 và duy trì liên tục ở mức publish timeout ~9000-10100 ms trong suốt thời gian sự cố (từ t_rel=660 đến t_rel=2520)",
+   "Quá trình hồi phục diễn ra từ t_rel=2550 đến t_rel=2640, hàng đợi được xả sạch về 0 tuyệt đối và flush_latency trở về mức nền ~760-820 ms"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy lớn (tối đa 1240.27 batch), flush latency bị kẹt ở mức timeout ~10 giây trong suốt thời gian sự cố (từ t_rel=660 đến t_rel=2835), kích hoạt chế độ CRITICAL. Tuy nhiên không mất mát dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN, cáp mạng, hoặc cấu hình routing giữa gateway biên và cloud",
+   "Kiểm tra trạng thái tường lửa (firewall), thiết bị định tuyến (router) hoặc dịch vụ mạng trung gian gây chặn gói tin MQTT",
+   "Giám sát log kết nối MQTT trên gateway để phát hiện các ngắt kết nối (disconnection) hoặc lỗi timeout định kỳ",
+   "Xác minh tải của các dịch vụ nhận dữ liệu trên Cloud (AWS/Broker) xem có bị nghẽn mạng hay từ chối kết nối không"
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-660-178\n\n## Tóm tắt\nSự cố **INC-660-178** xảy ra trong hệ thống Fog-Cloud IoT từ thời điểm `t_rel = 660` đến `t_rel = 2835` (tổng thời gian khoảng 35 phút). Nguyên nhân gốc được xác định là **wan_outage** (mất kết nối WAN hoàn toàn). Hệ thống đã tự động chuyển sang chế độ **CRITICAL** và kích hoạt cơ chế store-and-forward thành công mà không làm mất dữ liệu.\n\n## Dòng thời gian\n- **t_rel = 660s**: Hệ thống phát hiện bất thường, `queue_depth` đạt 19.69 batch ($z = 6.33$) và `flush_latency_ms` nhảy vọt lên 8954.34 ms. Controller chuyển trạng thái từ **NORMAL** sang **CRITICAL**.\n- **t_rel = 660s – 2520s**: Kết nối WAN bị đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ 19.69 batch lên đỉnh **1240.27 batch** (với tốc độ xấp xỉ 0.65 batch/s). Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức timeout khoảng **9000 – 10118 ms**.\n- **t_rel = 2550s – 2640s**: WAN phục hồi. Hàng đợi (`queue_depth`) được xả nhanh chóng về `0.0` batch và `flush_latency_ms` trở lại mức bình thường (~769 ms).\n- **t_rel = 2835s**: Controller hạ thang trạng thái từ **DEGRADED** về **NORMAL**, kết thúc hoàn toàn sự cố.\n\n## Nguyên nhân gốc\n**wan_outage** (Mất kết nối WAN). \n*Bằng chứng phân biệt:* `queue_depth` tăng tuyến tính ổn định với tốc độ đặc trưng của việc mất WAN, kết hợp với việc `flush_latency_ms` bị kẹt cứng ở mức timeout (~10,000 ms) trong toàn bộ thời gian sự cố chứ không trôi dần (loại trừ cloud degradation).\n\n## Bằng chứng số liệu\n1. **Queue Depth:** Tăng từ `0.0` batch (`t_rel = 630`) lên đỉnh `1240.27` batch (`t_rel = 2520`), sau đó xả sạch về `0.0` batch (`t_rel = 2640`).\n2. **Flush Latency:** Từ mức nền trung bình `801.7 ms` (baseline), chỉ số này nhảy lên `8954.34 ms` tại `t_rel = 660` và dao động liên tục ở mức cao `9000 - 10118 ms` trước khi sụt về bình thường (`769.24 ms`) lúc `t_rel = 2550`.\n3. **Quyết định Controller:** Chuyển sang `CRITICAL` ngay tại `t_rel = 660` và duy trì các bước hạ thang qua `DEGRADED` trước khi về `NORMAL` tại `t_rel = 2835`.\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra đường truyền WAN, cáp mạng hoặc thiết bị gateway tại biên.\n2. Kiểm tra cấu hình tường lửa (firewall) hoặc thiết bị định tuyến xem có bị nghẽn hoặc chặn cổng MQTT không.\n3. Xem xét lại log kết nối MQTT trên các gateway để tìm nguyên nhân mất kết nối mạng đột ngột."
+ },
+ "base_case": "wan_outage_v20",
+ "repeat": 1
+}

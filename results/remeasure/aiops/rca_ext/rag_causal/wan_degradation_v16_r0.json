@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v16_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261741,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-630-251",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31419,
+  "output_tokens": 1626,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0135
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng từ 0.0 batch tại t=600s lên đỉnh 428.75 batch tại t=2760s rồi xả về 0.0 batch lúc t=2805s",
+   "flush_latency_ms tăng cao dao động trong khoảng 1.5s - 4.1s (đỉnh 4228.7 ms), thấp hơn ngưỡng timeout 10s của wan_outage",
+   "cloud_capacity giữ nguyên ở nền thấp ~0.05 và cloud_fail_rate = 0.0 xuyên suốt sự cố",
+   "Controller chuyển mode sang DEGRADED tại t=630s, CRITICAL tại t=2010s (queue_depth=279.9 batch), và trở về NORMAL tại t=3000s"
+  ],
+  "impact": "Hàng đợi store-and-forward tích tụ tối đa 428.75 batch do băng thông WAN bị bóp nghẽn/suy thoái tạm thời; hệ thống tự động xả hàng đợi thành công về 0 mà không mất dữ liệu, tự phục hồi hoàn toàn lúc t=3000s.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, thiết bị mạng biên hoặc cấu hình traffic shaping (tc/netem) giữa fog gateway và cloud.",
+   "Giám sát log kết nối MQTT và dung lượng băng thông WAN trong các khung giờ cao điểm.",
+   "Tinh chỉnh các thông số phân bố flush/GZIP của vòng điều khiển nếu hiện tượng suy thoái WAN lặp lại."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-630-251\n\n## Tóm tắt\nIncident **INC-630-251** xảy ra từ thời điểm `t = 630s` đến `t = 3000s`, đạt đỉnh ở mức độ `CRITICAL`. Nguyên nhân gốc rễ là **wan_degradation** (WAN suy thoái/nghẽn mạng), khiến dữ liệu tích tụ dần trong hàng đợi store-and-forward nhưng kết nối vẫn duy trì được ở mức chậm thay vì bị đứt hoàn toàn. Hệ thống đã tự động xử lý và phục hồi hoàn toàn.\n\n## Dòng thời gian\n- **t = 600s - 615s**: Các tín hiệu `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi ngưỡng nền.\n- **t = 630s**: Controller ghi nhận bất thường và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 2010s**: `queue_depth` đạt `279.88 batch`, vượt ngưỡng WARNING, controller leo thang lên `CRITICAL`.\n- **t = 2760s - 2805s**: `queue_depth` đạt đỉnh `428.75 batch` tại `t = 2760s`, sau đó xả sạch về `0.0 batch` lúc `t = 2805s`.\n- **t = 3000s**: Hàng đợi hoàn toàn trống, controller hạ thang và đóng incident, đưa hệ thống về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n- **wan_degradation**: Phân biệt với `wan_outage` (đứt hẳn - queue tăng nhanh ~0.8/s và latency đạt timeout 10,000ms), trong sự cố này `flush_latency_ms` dao động ở mức vừa phải từ `1.5s` đến `4.1s` (đỉnh `4228.7 ms`) và `queue_depth` tăng chậm hơn (tổng tích lũy 428.75 batch trong ~37 phút). \n- `cloud_capacity` ổn định ở mức nền thấp (~`0.05`) và `cloud_fail_rate` = `0.0`, loại trừ khả năng suy thoái từ phía Cloud.\n\n## Bằng chứng\n1. `queue_depth`: Tăng đều từ `0.0 batch` (t = 600s) lên đỉnh `428.75 batch` (t = 2760s), sau đó xả toàn bộ về `0.0 batch` lúc `t = 2805s`.\n2. `flush_latency_ms`: Tăng cao và dao động trong khoảng `1.5s - 4.1s` (đỉnh `4228.7 ms`), thấp hơn đáng kể mức timeout `10000 ms` của sự cố đứt WAN.\n3. `cloud_capacity` duy trì ổn định ở giá trị trung bình ~`0.05` và `cloud_fail_rate` giữ nguyên ở mức `0.0`.\n4. `read_decisions`: Chuyển mode `DEGRADED` tại `t = 630s`, `CRITICAL` tại `t = 2010s` (khi queue đạt `279.9 batch`), và hồi phục về `NORMAL` lúc `t = 3000s`.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, thiết bị mạng biên hoặc cấu hình traffic shaping (`tc/netem`) giữa fog gateway và cloud.\n2. Giám sát băng thông WAN và log kết nối MQTT để phát hiện sớm các hiện tượng bóp băng thông.\n3. Xem xét điều chỉnh các núm phân bố của vòng điều khiển MAPE-K nếu hiện tượng suy thoái WAN tiếp diễn."
+ },
+ "base_case": "wan_degradation_v16",
+ "repeat": 0
+}

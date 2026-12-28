@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v22_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261747,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-345",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25252,
+  "output_tokens": 2571,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.3,
+  "cost_usd": 0.014
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi từ mức nền ~834.8ms bắt đầu từ t_rel = 1350, đạt đỉnh 20981.9ms tại t_rel = 5145",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 trong toàn bộ thời gian diễn ra sự cố (từ t_rel = 1000 đến 5325)",
+   "cloud_capacity và cloud_fail_rate không có bất kỳ hiện tượng lệch nền nào (no_onset)",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1215 và leo thang lên CRITICAL tại t_rel = 3825 khi flush_latency vượt ngưỡng cảnh báo (13246.1ms >= 5000ms)"
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao liên tục từ ~800ms lên tới gần 21 giây, ảnh hưởng đến hiệu năng truyền tải thời gian thực nhưng không gây mất dữ liệu (queue_depth giữ nguyên ở 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên phía Cloud EC2 (CPU, memory, bolt merge capacity) vì WAN vẫn hoạt động bình thường nhưng thời gian xử lý flush bị trôi tăng dần.",
+   "Kiểm tra kết nối mạng và tài nguyên của các gateway biên xem có tình trạng nghẽn cổ chai xử lý nén GZIP hoặc serialize dữ liệu không.",
+   "Theo dõi sát các chỉ số cloud_capacity và flush_latency_ms sau khi tối ưu hóa phía Cloud."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1215-345\n\n## Tóm tắt\nIncident `INC-1215-345` được kích hoạt lúc `t_rel = 1215` do hiện tượng trôi tích lũy của tín hiệu `flush_latency_ms`. Phiên đo kéo dài đến `t_rel = 5340` với mức đỉnh đạt `CRITICAL`. Dựa trên dữ liệu thu thập từ các công cụ giám sát, nguyên nhân gốc rễ của sự cố này là **cloud_degradation** (Cloud suy thoái/nghẽn xử lý).\n\n## Dòng thời gian (Timeline)\n- **t_rel = 1215**: Controller ghi nhận cảnh báo CUSUM trên `flush_latency_ms` (giá trị 1,052.5 ms, z = 1.38) và chuyển mode hệ thống từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1350**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền (`baseline_mean = 834.8 ms`), bắt đầu xu hướng tăng trôi liên tục.\n- **t_rel = 3825**: `flush_latency_ms` đạt 13,246.1 ms (vượt ngưỡng cảnh báo 5,000 ms), controller leo thang trạng thái hệ thống lên `CRITICAL`.\n- **t_rel = 5145**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20,981.9 ms**.\n- **t_rel = 5340**: Kết thúc phiên đo và đóng cưỡng bức incident.\n\n## Nguyên nhân gốc (Root Cause)\n**Cloud Degradation (Cloud suy thoái)**. \nPhân biệt theo tài liệu kiến trúc:\n1. `flush_latency_ms` tăng trôi dần từ ~834.8 ms lên tới ~21,000 ms.\n2. `queue_depth` duy trì hoàn toàn ở mức **0.0** trong suốt toàn bộ sự cố (không có hiện tượng đứt WAN, dữ liệu vẫn được đẩy đi trực tiếp mà không phải dồn vào hàng đợi đĩa).\n3. Các tín hiệu liên quan đến cloud khác (`cloud_capacity`, `cloud_fail_rate`) không có bất kỳ onset bất thường nào.\n\n## Bằng chứng cụ thể\n- **flush_latency_ms**: Nền trung bình là `834.825 ms` (sd `89.366`), bắt đầu khởi phát lúc `t_rel = 1350` và leo thang đạt đỉnh `20,981.945 ms`.\n- **queue_depth**: Duy trì ổn định tuyệt đối ở `0.0` qua 73 điểm đo từ `t_rel = 1000` đến `5325`.\n- **Decision logs**: Controller chuyển `NORMAL -> DEGRADED` tại `t_rel = 1215` do CUSUM drift tích luỹ vượt `8.0σ`, và chuyển `DEGRADED -> CRITICAL` tại `t_rel = 3825` do `13246.1ms >= warn 5000`.\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra tài nguyên hạ tầng Cloud EC2 (CPU, I/O, bolt merge capacity) để xử lý tình trạng nghẽn làm trôi thời gian flush.\n2. Kiểm tra tiến trình giải nén và tiếp nhận dữ liệu phía Cloud xem có bị nghẽn cổ chai hay không.\n3. Xem xét điều chỉnh hoặc tối ưu hóa các tham số nén GZIP nếu cần thiết để giảm tải cho khâu tiếp nhận trên Cloud."
+ },
+ "base_case": "cloud_degradation_v22",
+ "repeat": 2
+}

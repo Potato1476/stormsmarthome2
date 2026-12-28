@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v12_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261737,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1245-303",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13541,
+  "output_tokens": 1216,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0071
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~791.31 ms lúc t=1005s lên mức đỉnh 20941.86 ms vào cuối phiên",
+   "queue_depth duy trì ở mức 0.0 xuyên suốt toàn bộ sự cố từ t=1005s đến t=5670s",
+   "Controller ghi nhận chuyển mode DEGRADED lúc t=1245s khi flush_latency_ms đạt 1014.45 ms (z=1.27) và leo thang lên CRITICAL lúc t=4155s khi flush_latency_ms đạt 14625.46 ms vượt ngưỡng warning 5000 ms"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục (đạt đỉnh gần 21 giây), làm chậm quá trình đồng bộ định kỳ của gateway biên nhưng chưa gây rớt gói hay tồn đọng hàng đợi store-and-forward (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra tải, tài nguyên CPU/Memory và băng thông của các Cloud EC2 / dịch vụ Cloud Merge Bolt",
+   "Theo dõi log của dịch vụ nhận dữ liệu phía cloud để phát hiện điểm nghẽn xử lý (bottleneck)",
+   "Tinh chỉnh các núm phân bố nén GZIP hoặc chu kỳ flush nếu cần thiết để giảm tải cho cloud đang bị suy thoái"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1245-303\n\n### Tóm tắt\nIncident `INC-1245-303` được kích hoạt lúc `t = 1245s` do tín hiệu `flush_latency_ms` có hiện tượng drift tích lũy vượt ngưỡng CUSUM (`8.0σ`). Sự cố leo thang lên mức `CRITICAL` và duy trì đến cuối phiên đo (`t = 5670s`), đạt đỉnh `flush_latency_ms` là `20941.86 ms`. `queue_depth` duy trì hoàn toàn ở mức `0.0` trong suốt sự cố.\n\n### Dòng thời gian\n- **t = 1005s - 1245s**: `flush_latency_ms` bắt đầu trôi tăng dần từ `791.31 ms` lên `1014.45 ms`.\n- **t = 1245s**: Controller phát hiện drift (`z = 1.27`), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 3045s - 4155s**: `flush_latency_ms` vượt ngưỡng cảnh báo 5000 ms (đạt `5255.90 ms` rồi tăng tiếp đến `14625.46 ms` lúc `t = 4155s`).\n- **t = 4155s**: Controller chuyển mode từ `DEGRADED` sang `CRITICAL`.\n- **t = 4305s - 5670s**: `flush_latency_ms` tiếp tục dao động ở mức cao, chạm đỉnh `20941.86 ms` vào cuối phiên.\n\n### Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái)**: Theo quy tắc phân biệt tín hiệu, `queue_depth` luôn giữ bằng `0` chứng tỏ kết nối WAN hoàn toàn bình thường và ổn định; tuy nhiên `flush_latency_ms` trôi tăng dần liên tục từ dưới 1 giây lên trên 20 giây. Điều này chỉ ra phía Cloud (Cloud Merge Bolt / dịch vụ thu nhận) bị quá tải hoặc suy giảm năng lực xử lý, làm chậm thời gian phản hồi các request flush từ gateway biên.\n\n### Bằng chứng\n- `flush_latency_ms` tăng từ `791.31 ms` (t=1005s) lên mức đỉnh `20941.86 ms`.\n- `queue_depth` = `0.0` xuyên suốt từ t=1005s đến t=5670s.\n- Quyết định controller: Chuyển sang `DEGRADED` tại `t = 1245s` (`flush_latency_ms = 1014.45 ms`) và `CRITICAL` tại `t = 4155s` (`flush_latency_ms = 14625.46 ms`).\n\n### Khuyến nghị\n1. Kiểm tra tải tài nguyên (CPU, I/O, Memory) của các node Cloud EC2 / dịch vụ nhận dữ liệu.\n2. Kiểm tra log phía Cloud Merge Bolt để xác định điểm nghẽn xử lý.\n3. Cân nhắc điều chỉnh núm phân bố tăng mức nén GZIP hoặc giãn chu kỳ flush nếu cần giảm áp lực tức thời lên cloud."
+ },
+ "base_case": "cloud_degradation_v12",
+ "repeat": 0
+}

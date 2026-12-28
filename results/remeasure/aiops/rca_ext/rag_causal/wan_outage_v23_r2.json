@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v23_r2",
+ "scenario": "wan_outage",
+ "seed": 20261748,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1095-200",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 16419,
+  "output_tokens": 1359,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.0083
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đồng thời với flush_latency_ms lúc t_rel = 1080 (queue_depth từ 0.0 lên 8.85 batch, flush_latency_ms nhảy vọt từ ~800ms lên 9974.01ms).",
+   "Đỉnh queue_depth đạt 893.40 batch và flush_latency_ms duy trì ở mức publish timeout ~10000ms (đỉnh 10356.48ms) trong suốt thời gian sự cố.",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn không có onset bất thường (giữ nguyên ở mức nền lần lượt ~0.05 và 0.0), loại trừ nguyên nhân từ phía cloud.",
+   "Incident kéo dài từ t_rel = 1095 đến t_rel = 2865 (tổng thời gian 1770 giây) trước khi hồi phục hoàn toàn về trạng thái NORMAL."
+  ],
+  "impact": "Hàng đợi store-and-forward tại các fog gateway tăng cao (đỉnh 893.40 batch) do lỗi kết nối WAN, flush latency kẹt ở mức timeout ~10000 ms, gây ra trạng thái CRITICAL cho hệ thống phân tích dữ liệu IoT trong 1770 giây. Không mất mát dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN, đường truyền mạng giữa Fog gateway và Cloud.",
+   "Kiểm tra trạng thái cấu hình mạng, tường lửa hoặc thiết bị định tuyến (router/switch) tại biên.",
+   "Kiểm tra log của MQTT broker và dịch vụ mạng liên quan nếu sự cố lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1095-200\n\n## 1. Tóm tắt\nIncident `INC-1095-200` được hệ thống MAPE-K ghi nhận chuyển sang trạng thái `CRITICAL` vào thời điểm $t_{rel} = 1095$ s và được giải quyết hoàn toàn lúc $t_{rel} = 2865$ s (tổng thời gian kéo dài 1770 giây). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc dữ liệu không thể flush lên cloud và phải dồn vào hàng đợi store-and-forward tại biên.\n\n## 2. Dòng thời gian sự cố\n- **$t_{rel} = 1080$ s:** Khởi phát đồng thời (`simultaneous`) của 2 tín hiệu:\n  - `queue_depth` tăng từ mức nền $0.0$ lên $8.85$ batch.\n  - `flush_latency_ms` nhảy vọt từ mức nền $\\sim 827$ ms lên $9974.01$ ms.\n- **$t_{rel} = 1095$ s:** Controller phát hiện bất thường, chuyển mode từ `NORMAL` sang `CRITICAL` (`queue_depth = 17.69` batch, `flush_latency_ms = 8659.73` ms).\n- **Trong suốt sự cố:** `queue_depth` tiếp tục tăng tuyến tính đạt đỉnh $893.40$ batch, trong khi `flush_latency_ms` kẹt ở ngưỡng publish timeout ($\\sim 10000$ ms, đỉnh $10356.48$ ms).\n- **$t_{rel} = 2745 - 2865$ s:** Hệ thống hạ dần mức độ cảnh báo và chính thức hồi phục về trạng thái `NORMAL` tại $t_{rel} = 2865$ s khi WAN phục hồi và hàng đợi được xả xong.\n\n## 3. Nguyên nhân gốc rễ\n- **wan_outage (WAN đứt hẳn):** Đặc trưng bởi việc `queue_depth` tăng liên tục kết hợp với `flush_latency_ms` chạm trần timeout ($\\sim 10$ s), trong khi các chỉ số phía cloud (`cloud_capacity` $\\sim 0.05$ và `cloud_fail_rate` $= 0.0$) hoàn toàn ổn định và không ghi nhận onset bất thường nào.\n\n## 4. Bằng chứng cụ thể\n- **Onset đồng thời:** Tại $t_{rel} = 1080$ s, `queue_depth` bắt đầu tăng lên $8.85$ batch và `flush_latency_ms` tăng lên $9974.01$ ms.\n- **Giá trị đỉnh (Peaks):**\n  - `queue_depth`: đạt đỉnh $893.40$ batch.\n  - `flush_latency_ms`: đạt đỉnh $10356.48$ ms (nằm ở mức timeout).\n- **Tín hiệu Cloud:** `cloud_capacity` và `cloud_fail_rate` ghi nhận `no_onset`, khẳng định hạ tầng cloud hoàn toàn bình thường.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra đường truyền WAN, cáp kết nối và thiết bị mạng (router/switch) tại các gateway biên.\n2. Kiểm tra log mạng và cấu hình tường lửa/routing table nếu hiện tượng mất kết nối lặp lại.\n3. Xác thực cơ chế tự động xả hàng đợi (drain) sau khi WAN hồi phục hoạt động bình thường (không có thất thoát dữ liệu nhờ store-and-forward)."
+ },
+ "base_case": "wan_outage_v23",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v1_r0",
+ "scenario": "wan_outage",
+ "seed": 20261726,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1200-120",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 26354,
+  "output_tokens": 1489,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 12.6,
+  "cost_usd": 0.0116
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.824,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch lúc t_rel=1050 lên đỉnh 1192.12 batch lúc t_rel=3120 (tốc độ tăng ~0.57 batch/s), sau đó xả về 0.0 batch vào t_rel=3255",
+   "flush_latency_ms nhảy vọt từ mức bình thường ~759-803 ms lên khoảng 9000-10745 ms (duy trì ở mức timeout ~10s) trong suốt thời gian từ t_rel=1185 đến t_rel=3120",
+   "cloud_capacity ổn định ở mức thấp ~0.03-0.07 và cloud_fail_rate = 0.0 trong suốt toàn bộ incident"
+  ],
+  "impact": "Hàng đợi Store-and-Forward tại gateway tích lũy lớn (đạt đỉnh 1192.12 batch) do kết nối WAN bị gián đoạn hoàn toàn (mất kết nối / đứt WAN), các lần flush bị timeout ở mức ~10.000 ms. Tuy nhiên hệ thống không mất dữ liệu nhờ cơ chế store-and-forward và đã tự động xả toàn bộ hàng đợi về 0 sau khi WAN hồi phục lúc t_rel=3255.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, thiết bị định tuyến (router) và cấu hình Netem/tc tại các gateway biên",
+   "Kiểm tra trạng thái dịch vụ MQTT Broker trên Cloud và tường lửa mạng WAN",
+   "Theo dõi log controller MAPE-K và biểu đồ queue_depth để đảm bảo tốc độ drain hàng đợi ổn định sau sự cố"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-1200-120)\n\n### 1. Tóm tắt\nIncident `INC-1200-120` bắt đầu lúc `t_rel = 1200 s` và được giải quyết hoàn toàn lúc `t_rel = 3435 s` (tổng thời gian khoảng 37 phút). Hệ thống ghi nhận trạng thái **CRITICAL** do hàng đợi (`queue_depth`) tăng cao kết hợp với độ trễ flush (`flush_latency_ms`) đạt mức timeout. Nguyên nhân gốc xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n### 2. Dòng thời gian\n- **t_rel = 1005 - 1140 s:** Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms` duy trì nền ~759–901 ms).\n- **t_rel = 1185 - 1200 s:** Phát hiện sự cố. `queue_depth` tăng lên 9.17 - 18.34 batch, `flush_latency_ms` nhảy vọt lên 9431.24 - 10111.13 ms. Controller chuyển từ `NORMAL` sang `CRITICAL`.\n- **t_rel = 1230 - 3120 s:** `queue_depth` tăng tuyến tính đều đặn từ 36.68 batch lên đỉnh **1192.12 batch** (tốc độ ~0.57 batch/s). `flush_latency_ms` kẹt ổn định ở mức timeout ~9000 - 10745 ms.\n- **t_rel = 3165 - 3255 s:** WAN hồi phục, hàng đợi được xả nhanh chóng về `0.0 batch`. `flush_latency_ms` trở lại mức bình thường (~739 ms).\n- **t_rel = 3315 - 3435 s:** Controller hạ thang trạng thái từ `CRITICAL` -> `DEGRADED` -> `NORMAL` khi hệ thống ổn định hoàn toàn.\n\n### 3. Nguyên nhân gốc\n**wan_outage** (Đứt/mất kết nối WAN hoàn toàn): \n- Biểu hiện điển hình của đứt WAN là `queue_depth` tăng tuyến tính đều đặn (~0.57 batch/s) và `flush_latency_ms` nằm sát mức timeout (~10.000 ms).\n- Trong khi đó, các chỉ số phía cloud hoàn toàn khỏe mạnh (`cloud_capacity` duy trì ở mức thấp 0.03 - 0.07, `cloud_fail_rate = 0.0`), loại trừ khả năng suy thoái cloud.\n\n### 4. Bằng chứng số liệu\n- **Queue Depth:** Tăng từ `0.0` batch (t_rel=1050) lên đỉnh `1192.12` batch (t_rel=3120), sau đó xả sạch về `0.0` batch (t_rel=3255).\n- **Flush Latency:** Tăng vọt từ nền ~`800` ms lên ngưỡng timeout `10,745.55` ms và duy trì suốt sự cố.\n- **Cloud Metrics:** `cloud_capacity` ổn định ở mức ~`0.05` và `cloud_fail_rate` giữ nguyên ở `0.0`.\n\n### 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) kết nối giữa Fog gateway và Cloud.\n2. Kiểm tra log thiết bị mạng hoặc cấu hình giả lập lỗi (tc/netem) nếu đây là môi trường thử nghiệm.\n3. Giám sát cơ chế Store-and-Forward và đảm bảo dung lượng lưu trữ đệm tại biên đủ lớn cho các sự cố WAN kéo dài tương tự."
+ },
+ "base_case": "wan_outage_v1",
+ "repeat": 0
+}

@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v9_r1",
+ "scenario": "benign_blip",
+ "seed": 20261734,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1455-394",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26028,
+  "output_tokens": 1376,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.895,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1455-394 kéo dài từ t_rel=1455 đến t_rel=1905 (được kích hoạt do CUSUM của queue_depth báo drift tích lũy vượt 8.0σ dù giá trị thực tế tại thời điểm mở là 0.0)",
+   "Các chỉ số vận hành trong suốt sự cố đều hoàn toàn bình thường: queue_depth dao động quanh 0.0 (chỉ có 2 điểm chớp nhẹ đạt 13.93 tại t_rel=1440 và t_rel=1920, rất xa ngưỡng WARNING >= 30), flush_latency_ms dao động ổn định trong khoảng 592.82 ms đến 938.06 ms (gần sát baseline trung bình 786.4 ms, không có hiện tượng tăng trôi hay chạm timeout)",
+   "cloud_capacity duy trì ổn định ở mức 0.03 - 0.07 (rất thấp so với ngưỡng 0.60) và cloud_fail_rate giữ mức tuyệt đối 0.0 fail/s",
+   "Bảng bằng chứng khởi phát ghi nhận không có tín hiệu nào lệch khỏi nền thực sự (no_onset), cho thấy đây là một cảnh báo giả do CUSUM nhạy cảm với nhiễu thống kê nhỏ"
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu; các dịch vụ và luồng dữ liệu Fog-Cloud hoạt động bình thường ở trạng thái ổn định.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại độ nhạy của bộ dò CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do drift tích lũy nhỏ khi hệ thống đang ở trạng thái bình thường",
+   "Không cần thực hiện can thiệp hạ tầng hay thay đổi cấu hình núm phân bố vì các thông số WAN và cloud hoàn toàn khỏe mạnh"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1455-394\n\n## 1. Tóm tắt\nIncident **INC-1455-394** được vòng điều khiển MAPE-K kích hoạt ở chế độ **DEGRADED** vào lúc `t_rel = 1455` và tự động khôi phục về **NORMAL** lúc `t_rel = 1905` (tổng thời gian kéo dài 450 giây). Sau khi kiểm tra toàn bộ dữ liệu thời gian thực và log quyết định, xác định đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM trên tín hiệu `queue_depth` tích lũy drift vượt ngưỡng 8.0σ trong khi hệ thống hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **t_rel = 1410 - 1440:** Các tín hiệu vận hành ổn định (`queue_depth` ghi nhận 1 điểm nhỏ 13.93 lúc 1440, sau đó về 0).\n- **t_rel = 1455:** Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo drift tích lũy `queue_depth` vượt 8.0σ (dù giá trị thực tế lúc này là `0.0`).\n- **t_rel = 1455 - 1905:** Hệ thống duy trì ở trạng thái `DEGRADED` trong khi toàn bộ metrics đo đạc đều bình thường.\n- **t_rel = 1905:** Controller hạ thang về `NORMAL` khi điều kiện kích hoạt không còn duy trì.\n\n## 3. Nguyên nhân gốc\n- **no_incident:** Không có sự cố hạ tầng, mạng WAN hay cloud nào xảy ra. Incident xuất hiện hoàn toàn do độ nhạy của bộ phát hiện thống kê (CUSUM) trên tín hiệu `queue_depth`.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth:** Giá trị thực tế dao động quanh `0.0` (tuyệt đối ổn định), chỉ có 2 thời điểm xuất hiện giá trị nhỏ `13.93` (tại `t_rel = 1440` và `1920`), thấp hơn rất nhiều so với ngưỡng cảnh báo WARNING (`>= 30`).\n- **Flush Latency:** Dao động trong khoảng `592.82 ms` đến `938.06 ms`, bám rất sát baseline trung bình (`786.4 ms`), không có hiện tượng trôi latency hay timeout.\n- **Cloud Capacity & Fail Rate:** `cloud_capacity` duy trì ổn định ở mức thấp (`0.03 - 0.07`, dưới xa ngưỡng 0.60); `cloud_fail_rate` giữ nguyên mức `0.0 fail/s`.\n- **Onset Analysis:** Bảng bằng chứng khởi phát xác nhận không có tín hiệu nào thực sự lệch khỏi nền (`no_onset`).\n\n## 5. Khuyến nghị\n1. Tinh chỉnh ngưỡng hoặc trọng số của bộ dò CUSUM đối với tín hiệu `queue_depth` để hạn chế các cảnh báo giả do nhiễu thống kê nhỏ trong điều kiện vận hành bình thường.\n2. Không cần thực hiện thao tác can thiệp phần cứng hay thay đổi cấu hình hệ thống."
+ },
+ "base_case": "benign_blip_v9",
+ "repeat": 1
+}

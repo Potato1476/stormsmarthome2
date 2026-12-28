@@ -1,0 +1,48 @@
+{
+ "case": "benign_blip_v4_r2",
+ "scenario": "benign_blip",
+ "seed": 20261729,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-990-372",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25760,
+  "output_tokens": 1368,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.895,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-990-372 mở lúc t=990s và đóng lúc t=1440s (kéo dài 450s), đạt đỉnh mode DEGRADED.",
+   "CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ trên queue_depth (giá trị ghi nhận z = -0.33, giá trị thực tế quanh 0.0).",
+   "Tín hiệu queue_depth duy trì ở mức 0.0 tuyệt đối trong suốt incident (ngoại trừ một điểm đột biến nhẹ 14.74 tại t=975s, không vượt rào WARN >= 30).",
+   "Flush latency dao động bình thường quanh nền (~700 - 981 ms so với baseline mean ~786.19 ms), không có hiện tượng timeout hay tăng trôi dần.",
+   "Cloud capacity duy trì ở mức thấp ổn định (~0.03 - 0.07, nền ~0.047) và cloud_fail_rate hoàn toàn bằng 0.0.",
+   "Không có bất kỳ tín hiệu vận hành nào thực sự suy thoái hay vượt ngưỡng cảnh báo thực tế, cho thấy đây là một báo động giả do nhiễu CUSUM."
+  ],
+  "impact": "Hệ thống không bị ảnh hưởng thực tế; controller tự chuyển sang mode DEGRADED rồi tự hồi phục về NORMAL sau 450s mà không có gián đoạn dữ liệu hay tích luỹ hàng đợi.",
+  "recommended_actions": [
+   "Kiểm tra độ nhạy và cấu hình ngưỡng CUSUM của thuật toán phát hiện drift để tránh các cảnh báo giả do nhiễu thống kê nhỏ.",
+   "Giữ nguyên cấu hình 4 núm phân bố hiện tại vì hệ thống hoạt động ổn định ở trạng thái NORMAL.",
+   "Theo dõi log controller MAPE-K để rà soát các điều kiện kích hoạt chuyển mode."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-990-372\n\n## Tóm tắt\nIncident **INC-990-372** được ghi nhận từ giây thứ **990** đến giây thứ **1440** (tổng thời gian 450 giây), đạt đỉnh mode **DEGRADED**. Tuy nhiên, qua kiểm tra toàn bộ chuỗi thời gian các tín hiệu vận hành, hệ thống **không ghi nhận bất kỳ sự cố thực tế nào** (WAN, Cloud hay Edge đều hoạt động hoàn toàn bình thường). Đây là một trường hợp báo động giả (false positive) do CUSUM kích hoạt nhầm.\n\n## Dòng thời gian\n- **t = 975s**: Xuất hiện một biến động nhỏ đơn lẻ trên `queue_depth` (đạt 14.74 batch, dưới ngưỡng WARN 30).\n- **t = 990s**: Vòng điều khiển MAPE-K kích hoạt mở incident, chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM của tín hiệu `queue_depth` (\"drift tích luỹ vượt 8.0σ\", $z = -0.33$).\n- **t = 990s - 1440s**: Các tín hiệu vận hành tiếp tục duy trì ổn định trong trạng thái bình thường.\n- **t = 1440s**: Incident đóng lại, controller tự động đưa hệ thống trở lại mode `NORMAL`.\n\n## Nguyên nhân gốc\n- **no_incident** (Báo động giả / False Positive): Thuật toán phát hiện CUSUM đã kích hoạt cảnh báo do drift tích luỹ trên `queue_depth` trong khi các giá trị thực tế hoàn toàn ổn định và không vượt ngưỡng nguy hiểm.\n\n## Bằng chứng\n1. **Queue Depth**: Duy trì tuyệt đối ở mức `0.0` trong suốt incident (ngoại trừ điểm `14.74` tại t=975s, hoàn toàn nằm dưới ngưỡng cảnh báo WARN $\\ge 30$). Baseline mean của queue_depth là `0.00012`.\n2. **Flush Latency**: Dao động hoàn toàn bình thường trong khoảng `621.97 ms` đến `981.97 ms` (gần sát baseline mean `786.19 ms`), không có hiện tượng timeout hay tăng cao.\n3. **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định quanh mức `0.03 - 0.07` (baseline mean `0.047`), và `cloud_fail_rate` duy trì phẳng ở mức `0.0` xuyên suốt.\n4. **Quyết định Controller**: Controller chuyển mode DEGRADED tại t=990s duy nhất dựa trên CUSUM drift của `queue_depth` và tự động hồi phục về NORMAL tại t=1440s.\n\n## Khuyến nghị\n1. Tinh chỉnh cấu hình và độ nhạy của thuật toán phát hiện CUSUM để giảm thiểu các cảnh báo giả do nhiễu thống kê biên độ nhỏ.\n2. Không cần can thiệp thay đổi 4 núm phân bố hệ thống vì các dịch vụ Fog-Cloud đang hoạt động ổn định.\n3. Giám sát các sự cố tương tự trong tương lai để đánh giá lại ngưỡng drift."
+ },
+ "base_case": "benign_blip_v4",
+ "repeat": 2
+}

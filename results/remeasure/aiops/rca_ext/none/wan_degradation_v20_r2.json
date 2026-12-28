@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v20_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261745,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-975-254",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 17337,
+  "output_tokens": 1377,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0086
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều từ 0 lên đỉnh 187.46 batch tại t=2100s với tốc độ ~0.08batch/s (tổng thời gian tích lũy từ t=960s đến t=2100s)",
+   "flush_latency_ms dao động liên tục trong khoảng 1400ms đến 3300ms (trung bình ~2300ms), cao hơn đáng kể so với mức nền ~821ms nhưng không đạt ngưỡng timeout ~10000ms",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.07, cách xa ngưỡng 0.60)",
+   "Incident bắt đầu tại t=975s (queue_depth z=6.33, flush_latency_ms CUSUM drift > 8.0σ) và kết thúc, hồi phục hoàn toàn queue về 0 tại t=2280s"
+  ],
+  "impact": "Hàng đợi store-and-forward tại gateway biên phải tích lũy tối đa 187.46 batch dữ liệu do kết nối WAN bị suy thoái, nhưng không có dữ liệu nào bị mất nhờ cơ chế lưu trữ đệm cục bộ.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa biên và cloud (packet loss, jitter, băng thông) bằng công cụ tc/netem",
+   "Theo dõi cấu hình QoS và băng thông mạng trên các gateway fog",
+   "Kiểm tra tải mạng trên đường truyền uplink WAN của hệ thống"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-975-254\n\n## Tóm tắt\nIncident **INC-975-254** bắt đầu lúc $t=975\\text{ s}$ và kết thúc lúc $t=2280\\text{ s}$ với tổng thời gian kéo dài 1305 giây. Trạng thái đỉnh đạt mức `DEGRADED`, với lượng queue tích lũy tối đa 187.46 batch và độ trễ flush trung bình dao động khoảng 2300 ms. Nguyên nhân gốc được xác định là **WAN suy thoái (wan_degradation)**.\n\n## Dòng thời gian\n- **$t = 975\\text{ s}$**: Controller ghi nhận bất thường, chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên tín hiệu `queue_depth` ($z = 6.33$) và `flush_latency_ms` (CUSUM drift vượt $8.0\\sigma$).\n- **$t = 960\\text{ s} \\to 2100\\text{ s}$**: `queue_depth` tăng tuyến tính từ 0 lên đỉnh **187.46 batch**. `flush_latency_ms` dao động trong khoảng từ 1400 ms đến 3300 ms.\n- **$t = 2130\\text{ s}$**: Kết nối WAN hồi phục, hàng đợi bắt đầu xả nhanh về 0.\n- **$t = 2280\\text{ s}$**: `queue_depth` về 0 tuyệt đối, controller chuyển trạng thái về `NORMAL`, đóng incident.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**. \n- Phân biệt: Queue tăng đều (tích lũy chậm ~0.08 batch/s) và `flush_latency_ms` duy trì ở mức cao bất thường nhưng dao động (1.4s – 3.3s, thấp hơn nhiều mức timeout 10s của WAN đứt hẳn), đồng thời `cloud_capacity` hoàn toàn bình thường (~0.04 - 0.07). Điều này chứng tỏ đường truyền WAN vẫn còn sống và truyền dữ liệu được nhưng bị nghẽn/suy thoái nghiêm trọng.\n\n## Bằng chứng số liệu\n1. `queue_depth`: Tăng từ 0 lên đỉnh **187.46 batch** (tại $t=2100\\text{ s}$), vượt xa mức baseline mean ~0.005 batch.\n2. `flush_latency_ms`: Dao động trong khoảng **1426 ms đến 3388 ms** (đỉnh 3338.93 ms), cao hơn rõ rệt so với baseline mean **821.95 ms**.\n3. `cloud_capacity`: Duy trì ổn định ở mức trung bình **0.047**, hoàn toàn không có dấu hiệu quá tải ở cloud (ngưỡng cảnh báo $\\ge 0.60$).\n4. Quyết định controller: Chuyển sang `DEGRADED` tại $t=975\\text{ s}$ với `queue_depth` value = 4.86 ($z=6.33$) và `flush_latency_ms` value = 2812.8 ms (CUSUM drift > $8.0\\sigma$).\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (packet loss, độ trễ, băng thông) giữa các fog gateway và cloud bằng các công cụ mạng (`tc/netem`, `ping`, `iperf`).\n2. Kiểm tra cấu hình QoS và phân bổ băng thông WAN cho các luồng MQTT/GZIP.\n3. Giám sát các thiết bị định tuyến (router/switch) biên fog trong các khung giờ cao điểm."
+ },
+ "base_case": "wan_degradation_v20",
+ "repeat": 2
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v6_r2",
+ "scenario": "wan_outage",
+ "seed": 20261731,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1230-137",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14730,
+  "output_tokens": 1454,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Queue depth tăng đều đặn từ 0 batch lúc t=1200s lên đỉnh 1096.4 batch lúc t=3225s (tốc độ tăng ~0.54 batch/s).",
+   "Flush latency tăng vọt từ mức bình thường ~669-786 ms lên kẹt ở mức timeout ~10500 - 11600 ms trong suốt thời gian xảy ra sự cố (từ t=1245s đến t=3225s).",
+   "Hệ thống xả hàng đợi (drain) rất nhanh từ t=3270s (giảm từ 955.18 batch xuống 0 batch lúc t=3405s, tốc độ xả ~10.5 batch/s) khi kết nối WAN phục hồi.",
+   "Incident kéo dài từ t_rel = 1230s đến t_rel = 3570s."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn giữa Fog và Cloud trong khoảng 36 phút, khiến dữ liệu phải dồn vào hàng đợi đĩa (store-and-forward đạt đỉnh gần 1100 batch). Tuy nhiên cơ chế store-and-forward hoạt động hoàn hảo, không mất dữ liệu, và tự động xả sạch hàng đợi khi WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa gateway biên và cloud.",
+   "Kiểm tra trạng thái tường lửa (firewall) hoặc các quy tắc QoS/netem có thể đã vô tình chặn hoặc drop gói tin MQTT lên cloud trong khoảng thời gian t=1230s đến t=3570s.",
+   "Giám sát log của MQTT broker trên gateway biên để đảm bảo không có hiện tượng nghẽn cục bộ."
+  ],
+  "report_vi": "# Báo cáo Sự cố INC-1230-137\n\n## Tóm tắt\nVào lúc $t = 1230\\text{s}$, hệ thống ghi nhận sự cố gián đoạn kết nối WAN hoàn toàn giữa các gateway biên (Fog) và Cloud, kéo dài đến $t = 3570\\text{s}$ (tổng thời gian 39 phút). Cơ chế store-and-forward đã hoạt động chính xác, lưu trữ toàn bộ dữ liệu vào hàng đợi đĩa và tự động xả sạch khi kết nối được khôi phục, đảm bảo không mất dữ liệu ($0\\%$ data loss).\n\n## Dòng thời gian (Timeline)\n- **$t = 1200\\text{s} - 1230\\text{s}$**: Hệ thống ở trạng thái bình thường (`NORMAL`), `queue_depth = 0`, `flush_latency_ms ~ 700 ms`.\n- **$t = 1230\\text{s}$**: Controller phát hiện bất thường (`CRITICAL`), `queue_depth` bắt đầu tăng và `flush_latency_ms` chạm mức publish timeout ($\\approx 10800\\text{ms}$).\n- **$t = 1245\\text{s} - 3225\\text{s}$**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính từ $24.37\\text{ batch lên đỉnh } 1096.44\\text{ batch}$. `flush_latency_ms` duy trì ổn định ở mức timeout cao ($\\approx 10500 - 11600\\text{ ms}$).\n- **$t = 3270\\text{s} - 3405\\text{s}$**: WAN phục hồi, cơ chế xả hàng đợi kích hoạt, đưa `queue_depth` về $0$ với tốc độ xả $\\approx 10.5\\text{ batch/s}$, `flush_latency_ms` trở lại mức bình thường ($\\sim 800\\text{ ms}$).\n- **$t = 3570\\text{s}$**: Controller hạ thang đo và đóng incident về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc (Root Cause)\n- **`wan_outage`** (Sự cố mất kết nối WAN hoàn toàn): Được chứng minh rõ ràng qua đặc trưng tín hiệu: `flush_latency` kẹt cứng ở ngưỡng publish timeout ($\\sim 11\\text{s}$) đồng thời `queue_depth` tăng tuyến tính đều đặn (~0.54 batch/s) do không thể flush dữ liệu lên cloud.\n\n## Bằng chứng cụ thể\n1. `flush_latency_ms` tăng vọt từ mức nền $\\sim 700\\text{ ms}$ lên $10806.9\\text{ ms}$ tại $t = 1245\\text{s}$ và duy trì suốt sự cố.\n2. `queue_depth` tăng từ $0$ (tại $t=1200\\text{s}$) lên đỉnh $1096.44\\text{ batch}$ (tại $t=3225\\text{s}$).\n3. Tốc độ xả hàng đợi đạt $\\approx 10.5\\text{ batch/s}$ từ $t=3270\\text{s}$ đến $t=3405\\text{s}$, đúng với mô hình chuẩn khi WAN phục hồi.\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra đường truyền WAN, thiết bị định tuyến (router) tại các gateway biên trong khoảng thời gian từ $t=1230\\text{s}$ đến $t=3570\\text{s}$.\n2. Kiểm tra log của tường lửa (firewall) hoặc các quy tắc mạng (như `netem`) xem có sự cố rớt gói hoặc chặn cổng MQTT đột xuất hay không.\n3. Không cần can thiệp xử lý dữ liệu vì cơ chế store-and-forward đã tự động phục hồi hoàn toàn."
+ },
+ "base_case": "wan_outage_v6",
+ "repeat": 2
+}

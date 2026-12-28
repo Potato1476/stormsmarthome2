@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v23_r1",
+ "scenario": "wan_outage",
+ "seed": 20261748,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1095-199",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20111,
+  "output_tokens": 1314,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=1065s lên đỉnh 893.4 batch lúc t=2565s, tốc độ tăng ~0.56 batch/s tương ứng với tình trạng mất kết nối WAN",
+   "flush_latency_ms nhảy vọt từ mức nền ~828 ms lên khoảng 8659.73 ms ở t=1095s và duy trì ở mức ~8500-10190 ms (tiệm cận mức publish timeout ~10000 ms) trong suốt thời gian sự cố",
+   "Incident bắt đầu ở t_rel=1095 và được giải quyết hoàn toàn về 0 at t_rel=2865, hàng đợi xả sạch sau khi kết nối WAN phục hồi"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến 893.4 batch, thời gian flush kẹt ở mức timeout ~10 giây, gây gián đoạn đường truyền dữ liệu thời gian thực từ biên lên cloud nhưng không mất dữ liệu nhờ cơ chế store-and-forward",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa các gateway biên và cloud",
+   "Kiểm tra trạng thái kết nối MQTT và các quy tắc tường lửa (firewall) hoặc thiết lập tc/netem gây rớt gói/độ trễ",
+   "Theo dõi metric queue_depth và flush_latency_ms để xác nhận hàng đợi đã xả hết và hệ thống ổn định trở lại"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1095-199\n\n## Tóm tắt\nIncident **INC-1095-199** xảy ra trong khoảng thời gian từ `t_rel = 1095s` đến `t_rel = 2865s` (tổng thời gian kéo dài 1770 giây). Hệ thống ghi nhận mức độ nghiêm trọng đạt **CRITICAL** do đường truyền WAN gặp sự cố đứt kết nối hoàn toàn, buộc dữ liệu phải lưu trữ tạm thời trên đĩa (store-and-forward).\n\n## Dòng thời gian\n- **t = 1065s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0, `flush_latency_ms` quanh mức nền ~893 ms.\n- **t = 1095s**: Incident chính thức mở (`CRITICAL`). `queue_depth` tăng lên 17.69 batch, `flush_latency_ms` nhảy vọt lên 8659.73 ms.\n- **t = 1125s - 2535s**: `queue_depth` tăng tuyến tính đều đặn lên đỉnh **893.40 batch** tại `t = 2565s`. `flush_latency_ms` dao động liên tục quanh mức **8500 ms - 10190 ms** (tiệm cận timeout).\n- **t = 2595s - 2685s**: Kết nối WAN phục hồi, hàng đợi bắt đầu được xả nhanh chóng về 0.0 batch.\n- **t = 2865s**: Incident được đóng hoàn toàn, hệ thống trở về trạng thái **NORMAL**.\n\n## Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng liên tục tuyến tính (tốc độ ~0.56 batch/s) kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout cao (~10000 ms). Đồng thời các tín hiệu phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường, xác nhận lỗi nằm ở đường truyền WAN chứ không phải do phía cloud.\n\n## Bằng chứng\n1. `queue_depth` tăng từ 0.0 batch (`t=1065s`) lên đỉnh **893.40 batch** (`t=2565s`).\n2. `flush_latency_ms` tăng vọt từ nền ~828 ms lên **8659.73 ms** tại thời điểm mở incident và duy trì ở mức cao (~8600 - 10190 ms) trong suốt thời gian sự cố.\n3. Nhật ký quyết định controller ghi nhận chuyển trạng thái `NORMAL` -> `CRITICAL` tại `t=1095s` với `queue_depth` = 17.69 và `flush_latency_ms` = 8659.73 ms.\n4. Hàng đợi xả hoàn toàn về 0.0 batch tại `t=2685s` và hệ thống hạ thang về `NORMAL` thành công lúc `t=2865s`.\n\n## Khuyến nghị\n1. Kiểm tra phần cứng mạng, thiết bị router WAN tại các gateway biên.\n2. Kiểm tra cấu hình tường lửa (firewall), đường ống MQTT và các thiết lập mạng (như `tc/netem`) có thể gây ra hiện tượng ngắt kết nối đột ngột.\n3. Giám sát chặt chẽ các chỉ số `queue_depth` và `flush_latency_ms` để đảm bảo không có sự cố lặp lại."
+ },
+ "base_case": "wan_outage_v23",
+ "repeat": 1
+}

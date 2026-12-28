@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v18_r1",
+ "scenario": "benign_blip",
+ "seed": 20261743,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1170-431",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 19377,
+  "output_tokens": 1311,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.684,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth dao động quanh 0.0 hầu hết thời gian, chỉ có 2 điểm ghi nhận 13.98 batch ở t_rel=1155s và t_rel=1485s (dưới ngưỡng cảnh báo CRIT >= 300 và WARN >= 30).",
+   "Tín hiệu flush_latency_ms dao động bình thường quanh nền ~789.28 ms (mean chuẩn ~789 ms), đỉnh cao nhất đạt 1062.01 ms ở t_rel=1665s (rất thấp so với ngưỡng WARN >= 5000 ms).",
+   "Tín hiệu cloud_capacity duy trì ổn định ở mức ~0.04 - 0.07, cách xa ngưỡng cảnh báo (0.60/0.85).",
+   "Tín hiệu cloud_fail_rate bằng 0 (mean = 0.0).",
+   "Cảm biến CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ nhưng thực tế các giá trị đo đạc đều nằm trong biên độ dao động ngẫu nhiên bình thường, không có sự cố thực tế xảy ra."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; dịch vụ hoạt động hoàn toàn bình thường (được phân loại là false positive do CUSUM nhạy cảm với dao động nhỏ).",
+  "recommended_actions": [
+   "Không cần hành động can thiệp khẩn cấp (no_incident).",
+   "Theo dõi và tinh chỉnh lại độ nhạy của thuật toán CUSUM để tránh các cảnh báo giả (false positive) do dao động thống kê nhỏ."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1170-431\n\n## Tóm tắt\nIncident **INC-1170-431** ghi nhận trạng thái đỉnh **DEGRADED** từ thời điểm `t_rel = 1170s` đến `t_rel = 1800s` với tổng số 36 sự kiện thô. Tuy nhiên, qua quá trình kiểm tra các chỉ số vận hành và baseline, đây là một cảnh báo giả (**false positive**) do thuật toán CUSUM phát hiện drift tích luỹ vượt 8.0σ từ các dao động ngẫu nhiên rất nhỏ trong biên độ bình thường của hệ thống.\n\n## Dòng thời gian\n- **t_rel = 1155s**: `queue_depth` ghi nhận một điểm 13.98 batch (sau đó nhanh chóng về 0.0).\n- **t_rel = 1170s**: Controller chuyển mode từ **NORMAL** sang **DEGRADED** dựa trên cảnh báo CUSUM của `queue_depth`.\n- **t_rel = 1485s**: `queue_depth` ghi nhận thêm một điểm 13.98 batch trước khi quay về 0.0.\n- **t_rel = 1665s**: `flush_latency_ms` đạt đỉnh nhỏ 1062.01 ms (nằm hoàn toàn trong biên độ cho phép).\n- **t_rel = 1800s**: Controller hạ thang thái thái, chuyển mode từ **DEGRADED** về **NORMAL**.\n\n## Nguyên nhân gốc\n**Không có sự cố thực tế (no_incident)**. Hệ thống giám sát (CUSUM) kích hoạt cảnh báo do drift tích luỹ vượt ngưỡng 8.0σ từ các biến động thống kê nhỏ, trong khi các giá trị thực tế của các tín hiệu đều nằm sâu bên dưới các ngưỡng cảnh báo chuẩn.\n\n## Bằng chứng từ dữ liệu\n- **queue_depth**: Duy trì ở mức `0.0` tuyệt đối trong hầu hết phiên đo, ngoại trừ 2 điểm rời rạc đạt `13.98` batch (tại `t_rel = 1155s` và `1485s`), thấp hơn rất nhiều so với ngưỡng WARN (`>= 30`) và CRIT (`>= 300`). Baseline mean = `0.0034`.\n- **flush_latency_ms**: Dao động quanh mức trung bình nền `789.28 ms` (baseline mean `789.27 ms`), đỉnh cao nhất đạt `1062.01 ms` (tại `t_rel = 1665s`), thấp hơn rất nhiều so với ngưỡng WARN (`>= 5000 ms`).\n- **cloud_capacity**: Duy trì ổn định từ `0.02` đến `0.07` (baseline mean `0.0488`), thấp hơn rất nhiều so với ngưỡng `0.60`.\n- **cloud_fail_rate**: Bằng `0.0` tuyệt đối xuyên suốt thời gian đo.\n\n## Khuyến nghị\n1. Không cần thực hiện bất kỳ can thiệp hạ tầng hay cấu hình nào vì đây là incident giả (`no_incident`).\n2. Xem xét tinh chỉnh tham số của thuật toán CUSUM trong vòng điều khiển để giảm độ nhạy với các biến động thống kê ngẫu nhiên nhỏ, hạn chế tình trạng báo động giả."
+ },
+ "base_case": "benign_blip_v18",
+ "repeat": 1
+}

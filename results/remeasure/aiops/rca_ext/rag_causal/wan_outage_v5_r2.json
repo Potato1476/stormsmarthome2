@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v5_r2",
+ "scenario": "wan_outage",
+ "seed": 20261730,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-146",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 17826,
+  "output_tokens": 1324,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0087
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.909,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1155-146 bắt đầu lúc t_rel = 1140 s khi queue_depth và flush_latency_ms đồng thời lệch khỏi nền.",
+   "flush_latency_ms tăng vọt lên mức publish timeout xấp xỉ ~8600-9500 ms (đỉnh 9538.95 ms, vượt ngưỡng cảnh báo 5000 ms).",
+   "queue_depth tăng liên tục từ 0 lên đỉnh 1313.35 batch do lỗi truyền tải WAN.",
+   "Controller ghi nhận trạng thái CRITICAL lúc t_rel = 1155 s và duy trì đến t_rel = 2985 s khi hệ thống hồi phục."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy tới đỉnh 1313.35 batch do sự cố đứt kết nối WAN, làm gián đoạn việc flush dữ liệu thời gian thực lên cloud trong 1830 giây (từ t_rel = 1155 đến t_rel = 2985). Không có dữ liệu bị mất mát nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng quang và cấu hình routing giữa gateway biên và cloud.",
+   "Kiểm tra trạng thái interface mạng trên các gateway biên (sử dụng lệnh ip link hoặc kiểm tra log netem/tc nếu có giả lập mạng).",
+   "Theo dõi tốc độ xả hàng đợi (drain rate) sau khi WAN hồi phục để đảm bảo hệ thống trở về trạng thái bình thường (queue_depth = 0)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1155-146\n\n## 1. Tóm tắt\nIncident **INC-1155-146** xảy ra từ thời điểm `t_rel = 1155` đến `t_rel = 2985` (tổng thời gian 1830 giây). Hệ thống ghi nhận trạng thái đỉnh là **CRITICAL** với độ sâu hàng đợi (`queue_depth`) đạt đỉnh `1313.35` batch và thời gian trễ flush (`flush_latency_ms`) đạt đỉnh `9538.95` ms. Nguyên nhân gốc được xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## 2. Dòng thời gian sự kiện\n- **`t_rel = 1140`**: `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **`t_rel = 1155`**: Controller ghi nhận sự cố, chuyển trạng thái từ `NORMAL` sang `CRITICAL` (với `queue_depth = 25.75` batch và `flush_latency_ms = 8672.14` ms).\n- **`t_rel = 1155 – 2865`**: Hệ thống duy trì trạng thái cao tải/sự cố, hàng đợi tích lũy tăng tuyến tính lên trên 1300 batch do WAN bị đứt, các lần flush gặp timeout ~9000 ms.\n- **`t_rel = 2985`**: Sự cố được giải quyết, hệ thống hạ mức cảnh báo về `NORMAL` sau khi hàng đợi được xả xong.\n\n## 3. Nguyên nhân gốc\n**`wan_outage` (Mất kết nối WAN)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng liên tục từ 0 lên hơn 1300 batch kết hợp với `flush_latency_ms` nhảy vọt và kẹt ở mức thời gian timeout publish xấp xỉ ~9000 ms (vượt ngưỡng cảnh báo 5000 ms). Đồng thời, các tín hiệu về cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường, khẳng định cloud không gặp vấn đề mà sự cố xuất phát hoàn toàn từ đường truyền WAN giữa biên và cloud.\n\n## 4. Bằng chứng định lượng\n- **`queue_depth`**: Từ mức nền `0.0` batch, tăng vọt bắt đầu từ `t_rel = 1140` lên đỉnh `1313.35` batch.\n- **`flush_latency_ms`**: Từ mức nền trung bình `782.57` ms, tăng lên mức `8806.60` ms tại `t_rel = 1140` và duy trì quanh mức 8000–9500 ms (đỉnh `9538.95` ms).\n- **Trạng thái Controller**: Chuyển `CRITICAL` ngay tại `t_rel = 1155` với độ tin cậy cao.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tình trạng đường truyền WAN, thiết bị định tuyến (router) và cáp kết nối giữa gateway fog và cloud.\n2. Kiểm tra log hệ thống mạng tại các gateway biên để phát hiện sự cố rớt gói tin hoặc đứt link vật lý.\n3. Giám sát quá trình xả hàng đợi (drain rate) sau khi kết nối phục hồi để đảm bảo store-and-forward hoạt động ổn định và `queue_depth` quay về mức `0`."
+ },
+ "base_case": "wan_outage_v5",
+ "repeat": 2
+}

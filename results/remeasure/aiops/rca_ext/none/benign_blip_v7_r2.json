@@ -1,0 +1,44 @@
+{
+ "case": "benign_blip_v7_r2",
+ "scenario": "benign_blip",
+ "seed": 20261732,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1980-380",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 22796,
+  "output_tokens": 1530,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.2,
+  "cost_usd": 0.0107
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.84,
+ "grounded_numbers_checked": 25,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1980-380 được kích hoạt tại t_rel = 1980 s do queue_depth xuất hiện điểm bất thường đơn lẻ đạt 20.18 batch (z = -0.33, CUSUM drift tích luỹ vượt 8.0σ), đồng thời xuất hiện một điểm tương tự tại t_rel = 2295 s (20.18 batch).",
+   "Trong suốt thời gian incident kéo dài từ t_rel = 1980 s đến t_rel = 2610 s, các tín hiệu khác duy trì hoàn toàn bình thường: flush_latency_ms dao động ổn định quanh mức nền (mean ~800.23 ms, dao động thực tế từ 600.4 ms đến 1042.32 ms, không có hiện tượng tăng vọt lên mức timeout 10000 ms hay trôi dần), cloud_capacity duy trì ổn định ở mức nền rất thấp (~0.04 - 0.07, cách xa ngưỡng cảnh báo 0.60), và cloud_fail_rate luôn bằng 0.0 tuple fail/s.",
+   "Các giá trị queue_depth = 20.18 batch chỉ xuất hiện chớp nhoáng tại đúng 2 thời điểm (t_rel = 1965/1980 và t_rel = 2295) rồi lập tức trở về 0.0 tuyệt đối ở các chu kỳ tiếp theo, không có xu hướng tăng tuyến tính ~0.8 batch/s đặc trưng của sự cố đứt WAN hay tích lũy hàng đợi thực sự."
+  ],
+  "impact": "Không có tác động tiêu cực thực tế đến hệ thống; đây là một cảnh báo giả (false positive) do thuật toán CUSUM nhạy cảm với dao động thống kê nhỏ, hệ thống vận hành hoàn toàn bình thường trong suốt thời gian diễn ra incident.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng độ nhạy hoặc trọng số của thuật toán CUSUM/detector trên controller để giảm thiểu các cảnh báo giả (false positive) khi queue_depth xuất hiện các biến động nhỏ thoáng qua.",
+   "Giữ nguyên trạng thái vận hành của các gateway biên, kết nối WAN và hạ tầng Cloud vì không phát hiện lỗi phần cứng hay nghẽn mạng thực sự."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1980-380\n\n## 1. Tóm tắt\nIncident **INC-1980-380** được vòng điều khiển MAPE-K phát hiện và ghi nhận ở mode cao nhất là **DEGRADED**, bắt đầu từ giây thứ **1980** và được đóng lại tại giây thứ **2610** (tổng thời gian 630 giây, gồm 35 raw events). Sau khi kiểm tra toàn bộ chuỗi thời gian và baseline, kết luận đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM trên tín hiệu `queue_depth`.\n\n## 2. Dòng thời gian\n- **t = 1965 s - 1980 s**: `queue_depth` ghi nhận một giá trị chớp nhoáng là `20.18` batch. Detector CUSUM kích hoạt cảnh báo WARNING do drift tích luỹ vượt `8.0σ`. Controller chuyển mode từ `NORMAL` sang `DEGRADED` tại `t = 1980 s`.\n- **t = 1995 s - 2280 s**: `queue_depth` ngay lập tức trở về `0.0` tuyệt đối. Các tín hiệu khác (`flush_latency_ms`, `cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường.\n- **t = 2295 s**: `queue_depth` xuất hiện một điểm số liệu `20.18` batch thoáng qua rồi lại về `0.0` ngay ở chu kỳ sau.\n- **t = 2610 s**: Incident được đóng lại, controller hạ thang và đưa hệ thống về mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **no_incident**: Không có sự cố hạ tầng, mạng WAN hay Cloud nào xảy ra. Các biến động nhỏ thoáng qua của `queue_depth` đạt `20.18` batch (vẫn nằm dưới ngưỡng cảnh báo rào WARN >= 30) đã kích hoạt nhầm thuật toán CUSUM.\n\n## 4. Bằng chứng\n- **Queue Depth**: Chỉ có 2 điểm dữ liệu đạt `20.18` batch tại `t = 1965` và `t = 2295`, còn lại trong suốt 54 mốc đo (từ `1905` đến `2700`), `queue_depth` đều ở mức `0.0` tuyệt đối (khớp với baseline mean `0.000257`).\n- **Flush Latency**: Duy trì ổn định quanh mức nền (mean `800.23 ms`, dao động từ `600.4 ms` đến `1042.32 ms`), hoàn toàn không có hiện tượng tăng vọt lên mức timeout `10000 ms` (dấu hiệu WAN đứt) hay trôi tăng dần (dấu hiệu cloud degradation).\n- **Cloud Metrics**: `cloud_capacity` dao động rất thấp từ `0.03` đến `0.07` (nền `0.0469`, cách xa ngưỡng rào `0.60`), và `cloud_fail_rate` bằng `0.0` tuyệt đối trong toàn bộ chuỗi thời gian.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh lại tham số độ nhạy của thuật toán CUSUM trên controller đối với tín hiệu `queue_depth` để tránh trigger nhầm các biến động nhỏ thoáng qua.\n2. Không cần thực hiện can thiệp phần cứng hay mạng vì hệ thống hoàn toàn ổn định."
+ },
+ "base_case": "benign_blip_v7",
+ "repeat": 2
+}

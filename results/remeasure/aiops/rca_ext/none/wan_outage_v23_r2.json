@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v23_r2",
+ "scenario": "wan_outage",
+ "seed": 20261748,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1095-188",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 16260,
+  "output_tokens": 1385,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0083
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1095-188 bắt đầu tại t_rel = 1095 s và kết thúc tại t_rel = 2865 s (tổng thời gian 1770 s).",
+   "queue_depth tăng liên tục với tốc độ đều đặn ~0.59 batch/s (từ 0.0 batch lúc t_rel=1050 lên đỉnh 893.4 batch) và được xả sạch về 0.0 khi WAN hồi phục.",
+   "flush_latency_ms nhảy vọt từ mức nền ~800 ms lên ngưỡng publish timeout ~8659-9974 ms ngay khi sự cố bắt đầu và duy trì ở mức này suốt sự cố.",
+   "Controller ghi nhận quyết định chuyển mode từ NORMAL sang CRITICAL tại t_rel = 1095 s với queue_depth = 17.69 và flush_latency_ms = 8659.7 ms."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy lên tới 893.4 batch do WAN bị đứt hoàn toàn trong 1770 giây; tuy nhiên dữ liệu không bị mất và được xả thành công sau khi kết nối WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN vật lý, đường truyền cáp quang hoặc cấu hình giao diện mạng tại các gateway biên.",
+   "Kiểm tra trạng thái service MQTT broker trung gian trên đường truyền WAN.",
+   "Theo dõi log của bộ điều khiển MAPE-K và cấu hình các núm phân bố store-and-forward (tốc độ xả drain, nén GZIP) để tối ưu thời gian khôi phục hàng đợi khi mạng kết nối lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1095-188\n\n## Tóm tắt\nIncident **INC-1095-188** xảy ra trong khoảng thời gian từ `t_rel = 1095` đến `t_rel = 2865` giây (tổng thời gian kéo dài 1770 giây). Hệ thống ghi nhận tình trạng đứt kết nối WAN hoàn toàn, dẫn đến việc các gói tin dữ liệu phải lưu trữ tạm thời trong hàng đợi store-and-forward trước khi được xả thành công hoàn toàn sau khi WAN hồi phục.\n\n## Dòng thời gian\n- **t_rel = 1005 - 1065 s**: Hệ thống vận hành ở trạng thái `NORMAL`, `queue_depth` = 0.0 batch, `flush_latency_ms` dao động bình thường quanh mức ~795 - 893 ms.\n- **t_rel = 1095 s**: Sự cố khởi phát. `flush_latency_ms` nhảy vọt lên `8659.73 ms` và `queue_depth` đạt `17.69 batch`. Vòng điều khiển chuyển trạng thái từ `NORMAL` sang `CRITICAL`.\n- **t_rel = 1110 - 1200 s**: `queue_depth` tăng tuyến tính đều đặn (~0.59 batch/s) lên `79.61 batch`, trong khi `flush_latency_ms` duy trì ở mức timeout cao từ `8787` đến `9966 ms`.\n- **t_rel = 2745 - 2865 s**: Kết nối WAN hồi phục, hàng đợi được xả sạch hoàn toàn về `0.0 batch`, hệ thống hạ thang trạng thái từ `CRITICAL` xuống `DEGRADED` và cuối cùng trở về `NORMAL` lúc `t_rel = 2865 s`.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt kết nối WAN hoàn toàn): Tín hiệu `flush_latency_ms` chạm ngưỡng timeout kết nối (~8600 - 10000 ms) đồng thời `queue_depth` tăng tuyến tính rõ rệt là dấu hiệu đặc trưng của việc đường truyền WAN bị mất kết nối hoàn toàn, khiến các gateway không thể flush dữ liệu lên cloud mà phải dồn vào bộ nhớ đệm store-and-flight.\n\n## Bằng chứng\n- Peak `queue_depth`: `893.40 batch`.\n- Peak `flush_latency_ms`: `10356.48 ms`.\n- Thời điểm mở incident (`t_rel = 1095`): `flush_latency_ms = 8659.73 ms` (vượt ngưỡng WARN 5000 ms), `queue_depth = 17.69 batch` (vượt mức baseline 0.9 batch).\n- Dữ liệu đo đạc cho thấy độ trễ flush kẹt ở mức timeout ~10 giây trong suốt thời gian xảy ra sự cố, trong khi hàng đợi tăng đều đặn và được xả sạch về 0 sau khi sự cố kết thúc (0% mất dữ liệu nhờ cơ chế store-and-forward).\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp và thiết bị định tuyến tại các biên (fog gateway).\n2. Kiểm tra log của MQTT broker và tường lửa (firewall) trung gian xem có hiện tượng ngắt kết nối đột ngột hay không.\n3. Giám sát các núm phân bố xả hàng đợi (drain) để đảm bảo tốc độ xả tối ưu sau khi mạng kết nối lại."
+ },
+ "base_case": "wan_outage_v23",
+ "repeat": 2
+}

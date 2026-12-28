@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v5_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261730,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-900-283",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18029,
+  "output_tokens": 1493,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.533,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~800 ms lên đỉnh 20,981.7 ms (vượt ngưỡng CRIT 15,000 ms) từ t=3,150s trở đi",
+   "queue_depth luôn giữ bằng 0.0 tuyệt đối trong suốt toàn bộ phiên đo [0, 5000s]",
+   "cloud_capacity dao động ổn định ở mức thấp ~0.03 - 0.09 (bình thường, << ngưỡng WARN 0.60)",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t=900s do CUSUM phát hiện drift flush_latency_ms, và lên CRITICAL tại t=2,820s khi flush_latency_ms đạt 13,130.9 ms"
+  ],
+  "impact": "Độ trễ gửi dữ liệu (flush latency) tăng cao nghiêm trọng lên tới ~21 giây, gây chậm trễ trong việc cập nhật dữ liệu từ biên lên cloud nhưng không làm mất dữ liệu (queue_depth = 0 do WAN vẫn sống và xử lý kịp thời mặc dù hiệu năng kém).",
+  "recommended_actions": [
+   "Kiểm tra băng thông và tình trạng kết nối WAN giữa gateway biên và cloud",
+   "Kiểm tra tải mạng, các quy tắc QoS hoặc tường lửa (firewall/traffic shaper) trên đường truyền WAN",
+   "Theo dõi hiệu năng mạng và tài nguyên hạ tầng mạng trung gian (router/switch biên)"
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-900-283\n\n## 1. Tóm tắt\nIncident **INC-900-283** được hệ thống MAPE-K phát hiện bắt đầu từ giây thứ `900` (`DEGRADED`) và leo thang lên mức `CRITICAL` tại giây thứ `2820`, kéo dài cho đến khi phiên đo kết thúc (được đóng cưỡng bức tại giây `4965`). Nguyên nhân gốc rễ được xác định là **Cloud Degradation** (hoặc hiện tượng suy thoái dịch vụ phía cloud/đường truyền làm chậm thời gian xử lý flush).\n\n## 2. Dòng thời gian (Timeline)\n- **t = 0s - 825s:** Hệ thống hoạt động bình thường, `flush_latency_ms` dao động ổn định quanh mức nền ~750 - 950 ms, `queue_depth = 0.0`, `cloud_capacity ~ 0.05`.\n- **t = 900s:** Bộ phát hiện CUSUM ghi nhận drift tích luỹ vượt 8.0σ của `flush_latency_ms` (giá trị 1008.3 ms). Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 975s - 2775s:** `flush_latency_ms` tăng dần đều từ 1188.6 ms lên 12,370.6 ms. `queue_depth` vẫn giữ nguyên ở mức `0.0`.\n- **t = 2820s:** `flush_latency_ms` đạt 13,130.8 ms, vượt ngưỡng cảnh báo `5000 ms`. Controller chuyển mode lên `CRITICAL`.\n- **t = 3150s đến cuối phiên:** `flush_latency_ms` đạt đỉnh lên tới ~20,981.7 ms và duy trì ổn định ở mức cao (khoảng 19,000 - 21,000 ms).\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **Cloud Degradation:** \n  - `flush_latency_ms` tăng trôi dần từ mức nền ~800 ms lên đến ~21,000 ms trong khi `queue_depth` duy trì hoàn toàn bằng `0.0` xuyên suốt sự cố. \n  - Theo tài liệu phân biệt sự cố, hiện tượng *queue = 0 kết hợp với flush latency trôi tăng dần lên mức cao* (vượt timeout 10s) chính là dấu hiệu điển hình của **Cloud/WAN degradation** (ở đây WAN vẫn duy trì kết nối truyền dữ liệu được nhưng hiệu năng bị nghẽn/suy thoái nặng, không phải đứt hẳn WAN vì nếu đứt hẳn queue phải tăng tuyến tính ~0.8 batch/s).\n  - Đồng thời, `cloud_capacity` vẫn duy trì rất thấp (~0.03 - 0.09, dưới xa ngưỡng 0.60), cho thấy phía bolt merge cloud không bị quá tải tính toán, mà nghẽn chủ yếu nằm ở đường truyền mạng/kết nối endpoint phía cloud.\n\n## 4. Bằng chứng (Evidence)\n- **Flush Latency:** Tăng từ mức nền ~800 ms lên đỉnh `20,981.7 ms` (vượt xa ngưỡng CRIT `15,000 ms`).\n- **Queue Depth:** Duy trì tuyệt đối ở mức `0.0` trong suốt toàn bộ sự cố từ `t = 0s` đến `t = 4965s`.\n- **Cloud Capacity:** Dao động ổn định ở mức thấp (`0.03 - 0.09`).\n- **Decision Logs:** Controller ghi nhận sự kiện chuyển mode tại `t = 900s` (DEGRADED) và `t = 2820s` (CRITICAL) dựa trên tín hiệu `flush_latency_ms`.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra chất lượng đường truyền mạng WAN, độ trễ mạng (RTT) giữa gateway biên và cloud endpoint.\n2. Kiểm tra các thiết bị mạng trung gian (router, switch) hoặc cấu hình QoS/traffic shaping có thể đang giới hạn băng thông.\n3. Kiểm tra tình trạng hạ tầng mạng phía Cloud (load balancer, firewall) xem có hiện tượng nghẽn cổ chai hoặc tăng độ trễ mạng đột ngột hay không."
+ },
+ "base_case": "cloud_degradation_v5",
+ "repeat": 1
+}

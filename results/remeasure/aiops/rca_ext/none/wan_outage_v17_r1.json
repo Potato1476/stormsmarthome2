@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v17_r1",
+ "scenario": "wan_outage",
+ "seed": 20261742,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-645-169",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 16315,
+  "output_tokens": 1285,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-645-169 bắt đầu tại t_rel = 645 s và kết thúc tại t_rel = 2520 s.",
+   "Queue depth tăng tuyến tính với tốc độ ~0,77 batch/s (từ 0 tại t=600 đến đỉnh 1225.89 batch), đạt ngưỡng cảnh báo CRITICAL.",
+   "Flush latency tăng vọt lên mức publish timeout xấp xỉ ~8694.56 ms - 9587.02 ms (vượt mốc cảnh báo WAN 5000 ms).",
+   "Khi sự cố chấm dứt, queue depth được xả sạch hoàn toàn về 0 tại t_rel = 2325 s với tốc độ xả cao đặc trưng của WAN phục hồi."
+  ],
+  "impact": "Hệ thống lưu trữ tạm thời store-and-forward trên đĩa biên hoạt động đúng thiết kế, dồn 1225.89 batch dữ liệu trong thời gian WAN mất kết nối hoàn toàn, không gây mất mát dữ liệu IoT thực tế.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và nhà cung cấp dịch vụ mạng tại các gateway biên.",
+   "Kiểm tra log mạng và các quy tắc tc/netem (nếu là môi trường lab/thực nghiệm).",
+   "Giám sát sự ổn định của kết nối MQTT tới broker trên cloud sau khi tuyến truyền thông được khôi phục."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-645-169\n\n## 1. Tóm tắt\nIncident **INC-645-169** xảy ra trong khoảng thời gian từ `t_rel = 645 s` đến `t_rel = 2520 s` (tổng thời gian kéo dài 1875 giây). Hệ thống ghi nhận sự cố mất kết nối mạng WAN hoàn toàn (WAN outage), khiến các gateway biên phải chuyển sang chế độ store-and-forward, dồn dữ liệu vào hàng đợi cục bộ trước khi phục hồi và xả toàn bộ queue về 0.\n\n## 2. Dòng thời gian (Timeline)\n- **`t_rel = 645 s`**: Controller phát hiện bất thường, chuyển mode từ `NORMAL` sang `CRITICAL`. Tại thời điểm này, `queue_depth` đạt `23.13 batch` ($z = 6.33$) và `flush_latency_ms` chạm mức `8694.56 ms` (vượt ngưỡng cảnh báo 5000 ms).\n- **`t_rel = 825 s - 900 s`**: Controller dao động qua lại giữa `DEGRADED` và `CRITICAL` do độ sâu hàng đợi tiếp tục tăng cao (đạt đỉnh `1225.89 batch`).\n- **`t_rel = 2310 s - 2325 s`**: WAN phục hồi, hàng đợi `queue_depth` giảm đột ngột từ `123.39 batch` về `0.0 batch`.\n- **`t_rel = 2520 s`**: Hệ thống hoàn tất việc xả queue, controller hạ thang đánh giá về lại trạng thái `NORMAL`, đóng incident.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **`wan_outage` (WAN mất kết nối hoàn toàn)**: Bằng chứng rõ ràng từ việc `flush_latency_ms` nhảy vọt lên mức publish timeout (~8700 ms - 9500 ms) kết hợp với việc `queue_depth` tăng tuyến tính đều đặn trong suốt thời gian sự cố (tốc độ tăng ổn định đặc trưng của cơ chế store-and-forward khi đường truyền bị cắt đứt hoàn toàn).\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ `0.0` tại `t=600 s` lên đỉnh `1225.89 batch`, sau đó được xả sạch về `0.0` tại `t=2325 s`.\n- `flush_latency_ms` tăng từ nền bình thường (~777 ms) lên `8694.56 ms` khi mở sự cố và đạt đỉnh `9587.02 ms` (vượt xa ngưỡng CRITICAL 15000 ms / WARN 5000 ms).\n- Nhật ký quyết định (Decisions log) ghi nhận hệ thống chuyển trạng thái `NORMAL -> CRITICAL` lúc `t=645 s` với các tín hiệu vi phạm hạn mức rõ ràng.\n\n## 5. Khuyến nghị\n1. Kiểm tra phần cứng mạng WAN, cáp kết nối và cấu hình định tuyến tại khu vực gateway biên.\n2. Kiểm tra log của MQTT broker và tường lửa/gateway trung gian ở phía cloud.\n3. Đảm bảo dung lượng đĩa lưu trữ cho cơ chế store-and-forward đủ đáp ứng cho các đợt gián đoạn WAN kéo dài tương tự."
+ },
+ "base_case": "wan_outage_v17",
+ "repeat": 1
+}

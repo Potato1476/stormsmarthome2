@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v2_r2",
+ "scenario": "wan_outage",
+ "seed": 20261727,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-705-125",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 24891,
+  "output_tokens": 1514,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.2,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 lên đỉnh 2441.78 batch tại t=3060s (tốc độ tích lũy ~0.8 batch/s trong suốt sự cố)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10000ms - 11474.28ms ngay tại t=720s và duy trì suốt sự cố (baseline trung bình là 833.25ms)",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.03 - 0.08 (baseline mean ~0.048) và cloud_fail_rate = 0.0 tuyệt đối suốt sự cố",
+   "Hệ thống tự động hồi phục hoàn toàn, hàng đợi xả hết về 0 và flush_latency trở về nền bình thường ~800ms tại t=3360s"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn (mất liên lạc Fog-Cloud) trong 2655 giây (từ t=705s đến t=3360s). Toàn bộ dữ liệu sinh ra tại 8 gateway biên được store-and-forward vào đĩa an toàn (đạt đỉnh 2441.78 batch), không mất dữ liệu, và được xả tự động hoàn toàn sau khi WAN khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa Fog gateway và Cloud giữa các thời điểm t=705s và t=3360s",
+   "Kiểm tra log của netem / traffic control (tc) nếu đây là môi trường thử nghiệm mô phỏng sự cố cắt mạng",
+   "Theo dõi biểu đồ flush_latency_ms và queue_depth để đảm bảo tính năng store-and-forward hoạt động ổn định khi xảy ra sự cố mạng tiếp theo"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-705-125\n\n### Tóm tắt\nIncident `INC-705-125` bắt đầu lúc `t = 705s`, khi vòng điều khiển MAPE-K chuyển mode từ `NORMAL` sang `CRITICAL` do hàng đợi (`queue_depth`) vượt ngưỡng Warning (`30.33 batch`) và độ trễ flush (`flush_latency_ms`) đạt `9494.17 ms`. Sự cố kéo dài đến `t = 3525s` thì hệ thống chính thức hạ thang và ổn định trở lại `NORMAL`. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn** giữa fog gateway và cloud.\n\n### Dòng thời gian\n- **t = 0s - 640s**: Hệ thống hoạt động bình thường, `queue_depth = 0`, `flush_latency_ms` dao động quanh nền `~800 ms`.\n- **t = 705s**: `queue_depth` đạt `30.33 batch` (vượt ngưỡng 30), `flush_latency_ms` nhảy lên `9494.17 ms`. Controller ghi nhận sự kiện chuyển từ `NORMAL` sang `CRITICAL`.\n- **t = 720s - 3060s**: `flush_latency_ms` kẹt ở mức publish timeout (`~10000ms - 11474.28ms`). `queue_depth` tăng tuyến tính đều đặn với tốc độ `~0.8 batch/s`, đạt đỉnh `2441.78 batch` vào lúc `t = 3060s`.\n- **t = 3120s - 3360s**: WAN hồi phục, hàng đợi được xả với tốc độ cao, `queue_depth` giảm dần về `0` và `flush_latency_ms` quay về mức nền `~826 ms`.\n- **t = 3405s - 3525s**: Controller hạ thang từ `CRITICAL` xuống `DEGRADED` rồi về `NORMAL` khi các chỉ số đã hoàn toàn ổn định.\n\n### Nguyên nhân gốc\n**wan_outage** (Đứt đường truyền WAN hoàn toàn). \n- Bằng chứng rõ ràng phân biệt với các lỗi khác: `queue_depth` tăng tuyến tính (`~0.8 batch/s`), `flush_latency_ms` kẹt cứng ở ngưỡng timeout `~10-11s`, trong khi các chỉ số phía cloud (`cloud_capacity` trung bình `~0.05` và `cloud_fail_rate = 0.0`) hoàn toàn bình thường, chứng tỏ phía Cloud không gặp sự cố mà do đường truyền WAN bị cắt đứt.\n\n### Bằng chứng định lượng\n- `queue_depth`: Đỉnh `2441.78 batch` (Baseline mean: `10.27 batch`, văng lên do tích lũy dồn).\n- `flush_latency_ms`: Đỉnh `11474.28 ms` (Baseline mean: `833.25 ms`, kẹt timeout).\n- `cloud_capacity`: Ổn định ở mức thấp `0.03 - 0.08` (Baseline mean: `0.048`).\n- `cloud_fail_rate`: `0.0` tuyệt đối xuyên suốt sự cố.\n\n### Khuyến nghị\n1. Kiểm tra phần cứng mạng WAN, đường cáp quang hoặc thiết bị định tuyến tại thời điểm `t = 705s` đến `t = 3360s`.\n2. Nếu đây là môi trường thử nghiệm, kiểm tra thiết lập `netem` / `iptables` mô phỏng ngắt kết nối mạng.\n3. Cơ chế Store-and-Forward đã hoạt động hoàn hảo, bảo toàn 100% dữ liệu (không mất mát dữ liệu). Không cần can thiệp xử lý dữ liệu thủ công."
+ },
+ "base_case": "wan_outage_v2",
+ "repeat": 2
+}

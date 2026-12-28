@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v0_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261725,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1320-278",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31792,
+  "output_tokens": 1472,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0132
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng từ mốc t_rel = 1455 s, tăng dần liên tục từ mức nền ~814 ms lên đỉnh 20982.57 ms mà không có sự kiện đứt WAN (queue_depth giữ nguyên tuyệt đối ở mức 0.0 batch trong toàn bộ phiên đo từ t_rel = 1200 đến 6075 s).",
+   "cloud_capacity dao động ổn định quanh mức nền thấp (~0.05) và cloud_fail_rate luôn bằng 0.0 fail/s, cho thấy phía cloud bolt merge không bị nghẽn tải.",
+   "Controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1320 s (do CUSUM drift tích lũy) và leo thang lên CRITICAL tại t_rel = 3510 s khi flush_latency_ms đạt 13879.25 ms (vượt ngưỡng cảnh báo 5000 ms)."
+  ],
+  "impact": "Độ trễ truyền dữ liệu (flush latency) tăng cao kéo dài lên tới ~21 giây, gây suy thoái hiệu năng hệ thống (đạt mode CRITICAL) nhưng không làm mất dữ liệu (queue_depth = 0 do WAN vẫn duy trì kết nối).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (xem xét băng thông, nhiễu mạng hoặc routing).",
+   "Kiểm tra tải và hiệu năng của các dịch vụ nhận dữ liệu trên Cloud (EC2/MQTT broker/ingress service) vì độ trễ tăng dần từ từ mà queue_depth vẫn bằng 0.",
+   "Điều chỉnh các núm phân bố GZIP hoặc flush interval nếu cần thiết để giảm tải cho đường truyền mạng."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1320-278\n\n## Tóm tắt\nIncident `INC-1320-278` được ghi nhận bắt đầu từ `t_rel = 1320 s` và đạt mức đỉnh `CRITICAL` với độ trễ flush (`flush_latency_ms`) lên tới `20982.57 ms`. Dựa trên việc phân tích toàn bộ tín hiệu vận hành, hệ thống gặp hiện tượng **suy thoái cloud/đường truyền WAN suy thoái (cloud degradation)** với đặc trưng độ trễ tăng dần từ từ trong khi hàng đợi store-and-forward hoàn toàn trống (`queue_depth = 0.0`).\n\n## Dòng thời gian\n- **t_rel = 1320 s**: Controller phát hiện CUSUM drift tích lũy trên `flush_latency_ms` (giá trị `1022.24 ms`, z = 1.24) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1455 s**: Tín hiệu `flush_latency_ms` chính thức vượt ngưỡng lệch khỏi nền (`baseline_mean = 814.22 ms`, tăng dần lên đỉnh `20982.57 ms`).\n- **t_rel = 3510 s**: Controller chuyển mode từ `DEGRADED` lên `CRITICAL` khi `flush_latency_ms` đạt `13879.25 ms` (vượt ngưỡng WARN 5000 ms).\n- **t_rel = 6105 s**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## Nguyên nhân gốc\nChẩn đoán: **cloud_degradation** (hoặc suy thoái kết nối WAN dạng trôi dần). \n- Do `queue_depth` giữ nguyên tuyệt đối ở mức `0.0 batch` trong toàn bộ thời gian sự cố, kết nối mạng (WAN) không bị đứt hẳn (nếu đứt hẳn queue phải tăng tuyến tính ~0.8 batch/s).\n- Tuy nhiên, `flush_latency_ms` tăng trôi liên tục từ nền ~800 ms lên ~21 000 ms, kết hợp với `cloud_fail_rate = 0.0` và `cloud_capacity` ổn định ở mức nền thấp (~0.05), cho thấy các gateway biên vẫn gửi được dữ liệu nhưng thời gian phản hồi/xử lý phía tiếp nhận bị kéo dài đáng kể.\n\n## Bằng chứng cụ thể\n1. **Flush Latency**: Tăng từ mốc nền ~814.22 ms (độ lệch chuẩn 88.83 ms) tại `t_rel = 1455 s` lên đỉnh `20982.57 ms`.\n2. **Queue Depth**: Duy trì hoàn toàn ở mức `0.0` xuyên suốt từ `t_rel = 1200 s` đến `6075 s`.\n3. **Cloud Metrics**: `cloud_capacity` dao động bình thường quanh `0.05` và `cloud_fail_rate` bằng `0.0 fail/s`.\n4. **Controller Decisions**: Ghi nhận 2 lần chuyển mode (`NORMAL` -> `DEGRADED` tại `1320 s`, `DEGRADED` -> `CRITICAL` tại `3510 s`).\n\n## Khuyến nghị\n1. Kiểm tra tài nguyên và hiệu năng xử lý của các dịch vụ ingress/MQTT broker phía Cloud.\n2. Kiểm tra chất lượng đường truyền mạng (WAN link) giữa các fog gateway và cloud xem có hiện tượng nghẽn băng thông hoặc trễ mạng cao su hay không.\n3. Theo dõi sát sao các chỉ số trễ flush sau khi khởi động lại hoặc tinh chỉnh lại cấu hình nén/gom batch nếu cần thiết."
+ },
+ "base_case": "cloud_degradation_v0",
+ "repeat": 1
+}

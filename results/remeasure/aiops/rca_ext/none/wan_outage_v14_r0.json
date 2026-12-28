@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v14_r0",
+ "scenario": "wan_outage",
+ "seed": 20261739,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-900-159",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14297,
+  "output_tokens": 1488,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.008
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident bắt đầu tại t_rel = 900 s khi queue_depth tăng lên 26.11 batch (z = 6.33 so với baseline 3.6 batch) và flush_latency_ms đạt 8337.41 ms (vượt ngưỡng cảnh báo 5000 ms).",
+   "Trong suốt thời gian sự cố từ t_rel = 900 s đến t_rel = 2640 s, queue_depth tăng đều đặn tuyến tính với tốc độ ~0.87 batch/s (từ 26.11 batch lên đỉnh 1540.3 batch tại t_rel = 2640 s), trong khi flush_latency_ms kẹt ổn định ở mức publish timeout khoảng 8500 - 10000 ms.",
+   "Hệ thống store-and-forward hoạt động chính xác: không mất dữ liệu, hàng đợi xả sạch về 0.0 batch vào t_rel = 2820 s khi WAN hồi phục, tốc độ xả đạt khoảng 10.5 batch/s.",
+   "Controller chuyển từ NORMAL sang CRITICAL tại t_rel = 900 s và hạ thang về NORMAL lúc t_rel = 3000 s sau khi sự cố chấm dứt."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn giữa fog gateway và cloud trong 1920 giây (từ t_rel = 900 đến t_rel = 2820), khiến dữ liệu smart-plug phải store-and-forward vào hàng đợi đĩa với độ sâu cực đại đạt 1540.3 batch trước khi được xả thành công sau khi kết nối WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router), và cấu hình netem/tc giữa gateway biên và cloud.",
+   "Kiểm tra log mạng và tình trạng kết nối MQTT/TCP trên các fog gateway trong khoảng thời gian t_rel 900 - 2820.",
+   "Giám sát dung lượng ổ đĩa lưu trữ hàng đợi store-and-forward nếu xảy ra sự cố WAN kéo dài trong tương lai."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-900-159\n\n## Tóm tắt\nIncident **INC-900-159** xảy ra do **mất kết nối WAN hoàn toàn (wan_outage)** giữa các gateway biên và cloud kéo dài từ giây thứ 900 đến giây thứ 2820 của phiên đo (tổng cộng 1920 giây). Cơ chế store-and-forward hoạt động hoàn hảo, dữ liệu được gom vào hàng đợi đĩa không bị mất và được xả toàn bộ về 0 khi đường truyền WAN hồi phục.\n\n## Dòng thời gian\n- **t = 810s - 870s**: Hệ thống hoạt động bình thường ở mode NORMAL (`queue_depth` = 0.0, `flush_latency_ms` ~800-910 ms).\n- **t = 900s**: Phát hiện bất thường, controller chuyển mode từ NORMAL sang CRITICAL. `queue_depth` = 26.11 batch (z = 6.33), `flush_latency_ms` = 8337.41 ms (vượt ngưỡng WARN 5000 ms).\n- **t = 900s - 2640s**: WAN đứt hẳn. `queue_depth` tăng tuyến tính đều đặn (~0.87 batch/s) đạt đỉnh 1540.3 batch vào t = 2640s. `flush_latency_ms` kẹt ở mức timeout (~8500 - 10000 ms).\n- **t = 2670s - 2820s**: WAN hồi phục. Hàng đợi xả nhanh với tốc độ ~10.5 batch/s và đưa `queue_depth` về 0.0 batch tại t = 2820s. Latency quay về nền bình thường (~800 ms).\n- **t = 2880s - 3000s**: Controller hạ thang trạng thái qua DEGRADED và trở về NORMAL lúc t = 3000s.\n\n## Nguyên nhân gốc\n**wan_outage** (Đứt kết nối WAN hoàn toàn). \n- Bằng chứng phân biệt: `queue_depth` tăng tuyến tính chuẩn ~0.8/s và `flush_latency_ms` kẹt ở mức timeout (~10s) trong suốt sự cố.\n\n## Bằng chứng số liệu\n1. **Queue depth**: Tăng từ 0.0 batch (t = 870s) lên 26.11 batch (t = 900s) và đạt đỉnh 1540.3 batch (t = 2640s) trước khi xả về 0.0 batch (t = 2820s).\n2. **Flush latency**: Tăng vọt từ ~806 ms lên 8337.41 ms tại t = 900s và duy trì ở mức timeout cao (8500 - 10000 ms) suốt thời gian đứt mạng, sau đó trở lại nền bình thường ~818 ms ở t = 2670s.\n3. **Quyết định controller**: Chuyển CRITICAL tại t = 900s, bắt đầu hạ thang tại t = 2880s và phục hồi NORMAL tại t = 3000s.\n\n## Khuyến nghị\n1. Kiểm tra trạng thái thiết bị mạng, đường truyền WAN và cấu hình mạng (tc/netem) nối gateway biên với cloud.\n2. Kiểm tra log của các fog gateway trong khoảng thời gian t = 900s đến t = 2820s.\n3. Đảm bảo dung lượng đĩa cục bộ đủ lớn để chịu đựng các đợt WAN outage kéo dài tương tự."
+ },
+ "base_case": "wan_outage_v14",
+ "repeat": 0
+}

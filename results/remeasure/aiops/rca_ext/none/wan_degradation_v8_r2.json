@@ -1,0 +1,48 @@
+{
+ "case": "wan_degradation_v8_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261733,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-615-218",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25626,
+  "output_tokens": 1562,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0116
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 25,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-615-218 bắt đầu lúc t=615s và kết thúc lúc t=2445s (kéo dài 1830 giây).",
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 410.12 batch (đạt đỉnh CRITICAL 277.21 batch lúc t=1680s và đạt tối đa 410.12 batch ở t=2190s), đúng với mô hình WAN suy thoái/nghẽn (queue tăng chậm, flush dao động cao từ 1.5s đến 4.35s, không phải đứt hoàn toàn 10s timeout và không phải cloud degradation vì queue khác 0).",
+   "flush_latency_ms dao động cao bất thường trong khoảng 1,833ms đến 4,357ms (so với baseline trung bình 791.6ms), nhưng không đạt mức publish timeout 10,000ms.",
+   "cloud_fail_rate duy trì ở mức 0.0 và cloud_capacity duy trì ổn định ở mức ~0.04 - 0.07 (dưới ngưỡng cảnh báo 0.60), chứng tỏ phía cloud hoàn toàn bình thường.",
+   "Sau khi sự cố WAN được khắc phục vào khoảng t=2220s, hàng đợi đã xả về 0.0 batch rất nhanh và các chỉ số trở về trạng thái NORMAL."
+  ],
+  "impact": "Hệ thống bị tích tụ hàng đợi store-and-forward lên tới 410.12 batch do tắc nghẽn đường truyền WAN, làm tăng độ trễ gửi dữ liệu lên cloud nhưng không gây mất mát dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (băng thông, độ suy hao tín hiệu mạng).",
+   "Kiểm tra cấu hình traffic shaping (tc/netem) trên các gateway biên.",
+   "Điều chỉnh các núm phân bố (ví dụ tăng tốc độ flush hoặc tăng mức nén GZIP) nếu tình trạng nghẽn mạng WAN diễn ra thường xuyên."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-615-218\n\n## 1. Tóm tắt\nIncident **INC-615-218** xảy ra trong hệ thống Fog-Cloud IoT, kéo dài từ **t = 615s** đến **t = 2445s** (tổng thời gian 1830 giây). Trạng thái cao nhất của vòng điều khiển đạt **CRITICAL**. Nguyên nhân gốc rễ được xác định là **WAN suy thoái (wan_degradation)**.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 615s**: Hệ thống chuyển từ `NORMAL` sang `DEGRADED`. Phát hiện `queue_depth` = 7.59 batch (z = 6.33) và `flush_latency_ms` = 3,963.14 ms (z = 6.61).\n- **t = 615s - 1680s**: `queue_depth` tăng đều đặn từ mức thấp lên ngưỡng cảnh báo (đạt 277.21 batch lúc t = 1680s).\n- **t = 1680s**: Hệ thống chuyển từ `DEGRADED` sang `CRITICAL` do `queue_depth` vượt ngưỡng cảnh báo (277.21 batch >= 30 batch).\n- **t = 2190s**: Đạt đỉnh `queue_depth` = 410.12 batch, `flush_latency_ms` = 4,357.51 ms.\n- **t = 2220s - 2325s**: Đường truyền WAN hồi phục, hàng đợi bắt đầu xả về 0.0 batch nhanh chóng. Controller hạ thang từ `CRITICAL` xuống `DEGRADED` rồi về `NORMAL` vào lúc **t = 2445s**.\n\n## 3. Nguyên nhân gốc\n- **WAN suy thoái (wan_degradation)**: `flush_latency_ms` dao động cao bất thường từ 1,500 ms đến 4,357 ms (vượt mức baseline 791.6 ms) nhưng chưa đạt ngưỡng timeout 10,000 ms của đứt WAN hoàn toàn. `queue_depth` tăng dần từ 0 lên 410.12 batch do tốc độ sinh dữ liệu tại biên vượt quá khả năng truyền tải của đường WAN đang bị nghẽn.\n- Phía Cloud hoàn toàn bình thường (`cloud_fail_rate` = 0.0, `cloud_capacity` dao động ổn định ở mức ~0.04 - 0.07).\n\n## 4. Bằng chứng cụ thể\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **410.12 batch** tại t = 2190s.\n- `flush_latency_ms` tăng lên mức cao dao động quanh **3,000 - 4,357.51 ms** (so với baseline trung bình **791.6 ms**).\n- `cloud_fail_rate` giữ nguyên ở mức **0.0** trong toàn bộ thời gian sự cố.\n- `cloud_capacity` duy trì ở mức **~0.04 - 0.07** (thấp hơn nhiều so với ngưỡng cảnh báo 0.60).\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ, packet loss) giữa các gateway biên và cloud.\n2. Kiểm tra cấu hình traffic shaping (`tc`/`netem`) trên các gateway biên.\n3. Xem xét điều chỉnh các núm phân bố của hệ thống (như tăng hệ số flush hoặc tăng mức nén GZIP) để tối ưu hóa việc truyền dữ liệu qua WAN khi có hiện tượng suy thoái mạng."
+ },
+ "base_case": "wan_degradation_v8",
+ "repeat": 2
+}

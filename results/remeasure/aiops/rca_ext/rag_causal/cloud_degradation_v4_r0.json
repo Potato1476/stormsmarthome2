@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v4_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261729,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1365-289",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 37541,
+  "output_tokens": 1637,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0154
+ },
+ "n_messages": 8,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.692,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi từ nền ~817.6 ms lên đỉnh 20,962.93 ms (vượt xa ngưỡng CRIT 15,000 ms)",
+   "queue_depth duy trì tuyệt đối ở mức 0.0 xuyên suốt phiên đo (không có hiện tượng tích lũy batch store-and-forward)",
+   "cloud_capacity dao động ổn định ở mức thấp ~0.04 - 0.08 và cloud_fail_rate = 0.0 (không có lỗi phía cloud hay nghẽn bolt merge)",
+   "Controller ghi nhận drift CUSUM tích lũy vượt 8.0σ tại t=1365 s (chuyển DEGRADED) và đạt 13,755.12 ms tại t=4365 s (chuyển CRITICAL)"
+  ],
+  "impact": "Độ trễ gửi dữ liệu (flush latency) tăng cao nghiêm trọng (đạt đỉnh ~20.96 s), làm chậm trễ quá trình đồng bộ dữ liệu lên cloud nhưng không làm mất dữ liệu và không gây tắc nghẽn hàng đợi biên nhờ WAN vẫn duy trì kết nối ở mức suy thoái.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (độ trễ mạng, băng thông, packet loss)",
+   "Kiểm tra cấu hình QoS hoặc các rule tc/netem trên tuyến WAN",
+   "Theo dõi xu hướng flush_latency_ms sau incident để đảm bảo latency quay về mức nền bình thường ~800 ms"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1365-289\n\n## 1. Tóm tắt\nIncident **INC-1365-289** được phát hiện lúc `t = 1365 s` khi vòng điều khiển MAPE-K ghi nhận độ trễ flush (`flush_latency_ms`) trôi dạt vượt ngưỡng. Phiên đo kết thúc cưỡng bức lúc `t = 5625 s` với mức đỉnh đạt `CRITICAL`. Nguyên nhân gốc được xác định là **wan_degradation** (suy thoái WAN).\n\n## 2. Dòng thời gian\n- **t = 1530 s**: `flush_latency_ms` bắt đầu lệch khỏi nền (baseline mean ~817.6 ms, SD ~77.4 ms) theo xu hướng tăng dần.\n- **t = 1365 s**: Controller ghi nhận drift CUSUM vượt 8.0σ, chuyển trạng thái từ `NORMAL` sang `DEGRADED` (giá trị lúc mở: `1029.02 ms`).\n- **t = 3240 s**: `flush_latency_ms` vượt ngưỡng cảnh báo WARNING (5,000 ms), đạt `5,328.63 ms`.\n- **t = 4365 s**: `flush_latency_ms` đạt `13,755.12 ms`, vượt ngưỡng CRIT và controller chuyển trạng thái lên `CRITICAL`.\n- **t = 4800 s**: `flush_latency_ms` đạt đỉnh cao nhất của phiên đo: `20,689.96 ms` (đỉnh ghi nhận trong raw events: `20,962.93 ms`).\n\n## 3. Nguyên nhân gốc\n**WAN Degradation (WAN suy thoái)**: \n- `flush_latency_ms` tăng trôi dạt liên tục từ mức nền ~800 ms lên đỉnh ~20.96 s.\n- `queue_depth` luôn giữ bằng `0.0` xuyên suốt toàn bộ sự cố, chứng tỏ các gói tin vẫn được đẩy thành công qua đường truyền WAN mà không bị kẹt hay dồn vào hàng đợi đĩa (Store-and-Forward). Điều này phân biệt rõ với sự cố đứt WAN hoàn toàn (`wan_outage`).\n- `cloud_capacity` duy trì ổn định ở mức thấp (~0.04 - 0.08) và `cloud_fail_rate` bằng `0.0`, loại trừ khả năng quá tải hoặc suy thoái từ phía Cloud.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Nền trung bình `817.62 ms`, tăng dần và đạt đỉnh `20,962.93 ms`.\n- **queue_depth**: 0.0 xuyên suốt từ `t = 1200 s` đến `t = 5580 s`.\n- **cloud_capacity & cloud_fail_rate**: Không có bất thường (`cloud_capacity` dao động 0.03 - 0.08, `cloud_fail_rate` = 0.0).\n- **Quyết định Controller**: Chuyển `DEGRADED` tại `t = 1365 s` (value `1029.02 ms`) và `CRITICAL` tại `t = 4365 s` (value `13,755.12 ms`).\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, độ trễ mạng (RTT) và hiện tượng nghẽn băng thông giữa gateway fog và cloud.\n2. Kiểm tra các thiết lập `tc/netem` hoặc thiết bị định tuyến mạng biên.\n3. Giám sát các núm phân bố của hệ thống và theo dõi `flush_latency_ms` để đảm bảo hệ thống hồi phục hoàn toàn về mức nền ~800 ms."
+ },
+ "base_case": "cloud_degradation_v4",
+ "repeat": 0
+}

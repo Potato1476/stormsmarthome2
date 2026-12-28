@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v16_r2",
+ "scenario": "wan_outage",
+ "seed": 20261741,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1050-167",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27306,
+  "output_tokens": 1660,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.2,
+  "cost_usd": 0.0123
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 lên đỉnh 1927.02 batch (tại t=3240s) với tốc độ ~0.8 batch/s trong suốt thời gian sự cố (từ t=1035s đến t=3240s)",
+   "flush_latency_ms nhảy vọt và duy trì ổn định ở mức publish timeout xấp xỉ 8000–9652.84 ms (trong khi nền là ~802 ms)",
+   "cloud_capacity dao động bình thường ở mức 0.03–0.07 và cloud_fail_rate giữ ở mức 0.0 tuyệt đối",
+   "Hệ thống hồi phục hoàn toàn vào khoảng t=3465s, hàng đợi xả về 0.0 batch với tốc độ xả ~10.5 batch/s"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy lớn (đỉnh 1927.02 batch) do mất kết nối WAN hoàn toàn trong ~38 phút (từ t=1050s đến t=3660s), nhưng không mất dữ liệu nhờ cơ chế lưu trữ đĩa và tự động xả thành công sau khi WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái kết nối mạng WAN, cáp quang hoặc thiết bị định tuyến (router/gateway) tại biên",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc quy tắc định routing mạng giữa fog gateway và cloud",
+   "Kiểm tra log mạng và dịch vụ MQTT broker phía cloud để xác định nguyên nhân mất kết nối WAN gián đoạn"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1050-167\n\n### 1. Tóm tắt\nIncident **INC-1050-167** bắt đầu lúc `t = 1050s` và được hệ thống tự động đóng lúc `t = 3660s` (tổng thời gian kéo dài 2610 giây / ~43.5 phút). Đỉnh mức độ sự cố đạt **CRITICAL** với queue_depth đạt đỉnh `1953.06` batch và flush_latency_ms đạt `9652.84` ms. Nguyên nhân gốc được xác định là **Mất kết nối WAN hoàn toàn (wan_outage)**.\n\n### 2. Dòng thời gian\n- **`t = 900s - 990s`**: Hệ thống hoạt động bình thường, `queue_depth = 0.0` batch, `flush_latency_ms` ở mức nền `~673 - 767` ms.\n- **`t = 1035s - 1050s`**: Sự cố khởi phát. `queue_depth` bắt đầu tăng lên `13.02` rồi `26.04` batch (`z = 6.33`), `flush_latency_ms` nhảy vọt lên `8383.12` ms (chạm ngưỡng timeout). Controller chuyển mode từ `NORMAL` sang `CRITICAL` tại `t = 1050s`.\n- **`t = 1080s - 3240s`**: Pha mất WAN kéo dài. `queue_depth` tăng tuyến tính đều đặn với tốc độ xấp xỉ `0.8 batch/s`, đạt đỉnh `1927.02` batch vào lúc `t = 3240s`. `flush_latency_ms` duy trì liên tục ở mức timeout cao (`8000 - 9652` ms).\n- **`t = 3285s - 3465s`**: WAN hồi phục. Hàng đợi được xả ngược về cloud với tốc độ xả `~10.5 batch/s` (`queue_depth` giảm từ `1795.56` về `0.0` batch vào lúc `t = 3465s`).\n- **`t = 3540s - 3660s`**: Controller hạ thang trạng thái dần qua `DEGRADED` và chính thức đóng incident, đưa hệ thống về `NORMAL` tại `t = 3660s`.\n\n### 3. Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**. Bằng chứng rõ ràng qua hai dấu hiệu đặc trưng của kiến trúc Fog-Cloud:\n  1. `queue_depth` tăng tuyến tính đều đặn (~0.8 batch/s) từ 0 lên gần 2000 batch.\n  2. `flush_latency_ms` lập tức kẹt cứng ở mức publish timeout (`~8000–9650 ms`, gần mức 10s).\n- Trong khi đó, các chỉ số về phía cloud hoàn toàn khỏe mạnh (`cloud_capacity` duy trì ở mức thấp `0.03 - 0.07`, `cloud_fail_rate = 0.0`), khẳng định sự cố nằm ở đường truyền WAN giữa biên và cloud chứ không phải do cloud quá tải hay suy thoái.\n\n### 4. Bằng chứng cụ thể\n- **Queue depth**: Tăng tuyến tính từ `0.0` batch (`t=900s`) lên đỉnh `1927.02` batch (`t=3240s`), sau đó xả về `0.0` batch (`t=3465s`).\n- **Flush latency**: Nền trung bình `~802.18 ms` (variance `113951`), tăng vọt lên vùng timeout `8383.12 - 9652.84 ms` trong suốt thời gian gián đoạn WAN.\n- **Cloud metrics**: `cloud_capacity` trung bình `0.048` (dao động `0.03 - 0.07`, dưới ngưỡng cảnh báo `0.60`), `cloud_fail_rate` bằng `0.0` tuyệt đối.\n\n### 5. Khuyến nghị\n1. Kiểm tra vật lý đường truyền cáp quang, thiết bị modem/router WAN tại trạm biên (fog gateway).\n2. Kiểm tra cấu hình routing mạng, tường lửa (firewall) hoặc trạng thái dịch vụ MQTT broker trung gian trên cloud.\n3. Giám sát hệ thống store-and-forward để đảm bảo cơ chế đệm đĩa hoạt động ổn định khi xảy ra các sự cố WAN tương tự trong tương lai."
+ },
+ "base_case": "wan_outage_v16",
+ "repeat": 2
+}

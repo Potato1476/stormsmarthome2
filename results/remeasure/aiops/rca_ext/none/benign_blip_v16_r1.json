@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v16_r1",
+ "scenario": "benign_blip",
+ "seed": 20261741,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1755-422",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23137,
+  "output_tokens": 1192,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.2,
+  "cost_usd": 0.0099
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1755-422 xảy ra trong khoảng t_rel từ 1755 đến 2205 giây",
+   "Tín hiệu queue_depth luôn bằng 0.0 (ngoại trừ một điểm nhẹ 21.74 tại t=1740 giây, không vượt ngưỡng WARN 30)",
+   "Flush latency duy trì ổn định quanh mức nền 700-900 ms (mean baseline ~818.6 ms), không có hiện tượng tăng cao hay timeout",
+   "Cloud capacity duy trì ở mức bình thường ~0.04 - 0.07 (mean baseline ~0.048) và cloud_fail_rate luôn bằng 0.0",
+   "Controller kích hoạt mode DEGRADED dựa trên cảnh báo CUSUM giả do drift tích lũy của queue_depth vượt 8.0σ dù giá trị thực tế bằng 0.0"
+  ],
+  "impact": "Hệ thống chuyển sang mode DEGRADED không cần thiết trong 450 giây (từ 1755 đến 2205) nhưng không gây ảnh hưởng đến hiệu năng hay mất mát dữ liệu vì các chỉ báo vận hành thực tế hoàn toàn bình thường.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng nhạy cảm của thuật toán CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do drift tích lũy nhỏ",
+   "Kiểm tra lại logic chuyển mode của vòng điều khiển MAPE-K khi gặp các biến động vi mô quanh giá trị 0 của queue_depth"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1755-422\n\n### 1. Tóm tắt\nIncident **INC-1755-422** ghi nhận hệ thống chuyển sang mode `DEGRADED` từ giây thứ **1755** đến giây thứ **2205** (tổng thời gian kéo dài 450 giây). Sau khi kiểm tra toàn bộ các tín hiệu vận hành, đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM trên tín hiệu `queue_depth` kích hoạt nhầm.\n\n### 2. Dòng thời gian\n- **t = 1740s**: Ghi nhận một điểm giá trị `queue_depth` nhỏ ở mức `21.74`.\n- **t = 1755s**: Vòng điều khiển kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên bằng chứng CUSUM (drift tích lũy vượt `8.0σ`).\n- **t = 1755s – 2205s**: Hệ thống vận hành ở trạng thái `DEGRADED`.\n- **t = 2205s**: Incident được đóng, hệ thống tự động hạ thang và trở về mode `NORMAL`.\n\n### 3. Nguyên nhân gốc\n**Không có sự cố thực tế trên hạ tầng (No Incident)**. Đây là hiện tượng CUSUM drift tích lũy gây cảnh báo giả (false positive) khi xử lý tín hiệu `queue_depth` dao động vi mô quanh giá trị 0 tuyệt đối.\n\n### 4. Bằng chứng\n- **Queue Depth**: Duy trì hoàn toàn ở mức `0.0` trong suốt incident (ngoại trừ điểm `21.74` ở t=1740s, nằm dưới ngưỡng cảnh báo WARN là 30). Mean baseline là `0.0017`.\n- **Flush Latency**: Duy trì ổn định trong khoảng `553 ms` đến `959 ms` (mean baseline ~`818.6 ms`), không có hiện tượng tăng cao hay timeout.\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định từ `0.02` đến `0.07` (rào cản bình thường là dưới 0.60), và `cloud_fail_rate` luôn bằng `0.0`.\n\n### 5. Khuyến nghị\n1. **Tinh chỉnh thuật toán CUSUM**: Điều chỉnh tham số drift tích lũy đối với tín hiệu `queue_depth` để giảm độ nhạy với các biến động nhỏ quanh 0.\n2. **Kiểm tra logic MAPE-K**: Xem xét bổ sung điều kiện lọc nhiễu trước khi kích hoạt chuyển mode `DEGRADED` khi các giá trị cốt lõi (như queue depth) thực tế vẫn nằm sâu dưới ngưỡng an toàn."
+ },
+ "base_case": "benign_blip_v16",
+ "repeat": 1
+}

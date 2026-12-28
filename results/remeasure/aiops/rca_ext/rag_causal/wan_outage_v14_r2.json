@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v14_r2",
+ "scenario": "wan_outage",
+ "seed": 20261739,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-900-173",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20509,
+  "output_tokens": 1623,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0102
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=870s lên đỉnh 1553.35 batch tại t=2640s (tốc độ tích lũy ~0.87 batch/s), sau đó xả về 0 ở t=2820s",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8337.4ms - 9997.7ms (dao động quanh 8.5s - 10s) trong suốt thời gian từ t=900s đến t=2640s trước khi hồi phục về mức nền ~820-860ms từ t=2670s",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có onset hay bất thường trong suốt sự cố"
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên tích lũy lên tới 1553.35 batch dữ liệu tổng hợp do kết nối WAN bị gián đoạn/đứt hẳn, gây kẹt toàn bộ quá trình flush dữ liệu lên cloud trong khoảng thời gian từ t=900s đến t=2820s (tổng thời gian sự cố ~1920 giây) trước khi mạng phục hồi và xả hàng đợi hoàn toàn.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và quy tắc QoS/firewall giữa các gateway fog biên và cloud",
+   "Kiểm tra các cấu hình tc/netem hoặc giả lập sự cố mạng nếu đây là môi trường thử nghiệm",
+   "Theo dõi nhật ký kết nối MQTT và băng thông mạng của các gateway biên",
+   "Xác nhận lại cơ chế Store-and-Forward hoạt động bình thường (đã xả hết 1553.35 batch khi WAN hồi phục mà không mất dữ liệu)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-900-173\n\n## Tóm tắt\nSự cố **INC-900-173** xảy ra trong khoảng thời gian tương đối từ $t = 900\\text{s}$ đến $t = 3000\\text{s}$ (đỉnh sự cố đạt mức **CRITICAL**). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)** giữa các gateway biên (fog) và cloud, khiến dữ liệu không thể flush lên cloud và phải lưu trữ tạm thời trong hàng đợi đĩa (store-and-forward) trước khi tự động xả sạch khi mạng hồi phục.\n\n## Dòng thời gian\n- **$t = 870\\text{s}$**: Hệ thống vận hành bình thường (`queue_depth` = 0.0 batch, `flush_latency_ms` = 806.58 ms).\n- **$t = 885\\text{s}$**: Phát hiện đồng thời hiện tượng lệch khỏi nền (`onset`) trên cả hai tín hiệu `queue_depth` và `flush_latency_ms`.\n- **$t = 900\\text{s}$**: Vòng điều khiển ghi nhận sự cố, chuyển trạng thái từ `NORMAL` sang `CRITICAL` do `queue_depth` = 26.11 batch ($z = 6.33$) và `flush_latency_ms` = 8337.41 ms ($\\ge$ ngưỡng cảnh báo 5000 ms).\n- **$t = 900\\text{s} \\to 2640\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ 26.11 batch lên đỉnh **1553.35 batch** (tốc độ tích lũy ~0.87 batch/s); `flush_latency_ms` duy trì ở mức timeout cao từ **8.3s đến 10.0s**.\n- **$t = 2670\\text{s} \\to 2820\\text{s}$**: WAN hồi phục, `flush_latency_ms` trở về mức nền (~818.6 ms), hàng đợi xả toàn bộ với tốc độ cao đưa `queue_depth` về 0.0 batch lúc $t = 2820\\text{s}$.\n- **$t = 2880\\text{s} \\to 3000\\text{s}$**: Hệ thống hạ thang từ `CRITICAL` $\\to$ `DEGRADED` $\\to$ `NORMAL` và đóng incident tại $t = 3000\\text{s}$.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**:\n- Đặc điểm nhận dạng đúng với tài liệu vận hành: Hàng đợi `queue_depth` tăng tuyến tính đều đặn (~0.87 batch/s) lên tới 1553.35 batch và `flush_latency_ms` kẹt cứng ở mức publish timeout cao (~8.3s - 10.0s).\n- Các tín hiệu phía cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường (không có onset), loại trừ khả năng quá tải hoặc suy thoái từ phía cloud.\n\n## Bằng chứng cụ thể từ dữ liệu\n1. **Queue Depth**: Tăng từ 0.0 batch ($t=870\\text{s}$) lên đỉnh **1553.35 batch** ($t=2640\\text{s}$) và xả về 0.0 batch ($t=2820\\text{s}$).\n2. **Flush Latency**: Nhảy vọt từ mức nền ~806.58 ms lên **8337.41 ms** tại $t=900\\text{s}$, dao động liên tục ở mức timeout cao (đỉnh **9997.74 ms** tại $t=2040\\text{s}$) trước khi hạ về ~818.6 ms khi hồi phục.\n3. **Cloud Metrics**: `cloud_capacity` và `cloud_fail_rate` duy trì ổn định ở mức nền, không ghi nhận bất kỳ sự thay đổi bất thường nào trong suốt incident.\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình tường lửa giữa các gateway fog biên và cloud.\n2. Kiểm tra các quy tắc mô phỏng mạng (như `tc/netem`) nếu đây là môi trường thử nghiệm/staging.\n3. Xác nhận tính toàn vẹn của cơ chế Store-and-Forward (toàn bộ 1553.35 batch đã được xả an toàn, không bị mất dữ liệu)."
+ },
+ "base_case": "wan_outage_v14",
+ "repeat": 2
+}

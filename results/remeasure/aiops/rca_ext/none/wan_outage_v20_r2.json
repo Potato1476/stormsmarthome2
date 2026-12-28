@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v20_r2",
+ "scenario": "wan_outage",
+ "seed": 20261745,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-660-179",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 12772,
+  "output_tokens": 1464,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0075
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.895,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-660-179 bắt đầu tại t_rel = 660s và kéo dài đến t_rel = 2835s (tổng thời gian 2175s).",
+   "queue_depth tăng tuyến tính từ 0 batch lúc t_rel = 630s lên đỉnh 1240.27 batch, với tốc độ tăng ~0.8 batch/s đặc trưng của sự cố đứt WAN.",
+   "flush_latency_ms nhảy vọt từ mức nền ~800 ms lên ~8954.34 ms (và đạt đỉnh 10325.23 ms) tại thời điểm mở incident, sát với mức publish timeout 10000 ms của WAN.",
+   "Controller ghi nhận quyết định chuyển mode từ NORMAL sang CRITICAL tại t_rel = 660s dựa trên queue_depth = 19.69 batch (z = 6.33) và flush_latency_ms = 8954.34 ms (>= 5000 ms).",
+   "Hệ thống tự động phục hồi và đóng incident về NORMAL tại t_rel = 2835s sau khi hàng đợi được xả xong."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy tối đa 1240.27 batch dữ liệu do không thể truyền lên cloud; độ trễ flush tăng cao lên ~10.3 giây. Không có dữ liệu bị mất mát nhờ cơ chế store-and-forward hoạt động chính xác.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa biên (fog) và cloud (cáp quang, thiết bị định tuyến, rules tường lửa).",
+   "Kiểm tra cấu hình netem / tc nếu sự cố do giả lập mạng.",
+   "Kiểm tra log của MQTT broker và dịch vụ mạng tại thời điểm t_rel = 660s đến 2835s."
+  ],
+  "report_vi": "## Báo cáo Điều tra Incident: INC-660-179\n\n### 1. Tóm tắt\nIncident **INC-660-179** xảy ra trên hệ thống Fog-Cloud vào lúc $t_{rel} = 660\\text{s}$ và kết thúc hồi phục lúc $t_{rel} = 2835\\text{s}$ (kéo dài trong 2175 giây). Hệ thống ghi nhận mức đỉnh `queue_depth` đạt **1240.27 batch** và `flush_latency_ms` đạt đỉnh **10325.23 ms**. Nguyên nhân gốc được xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n### 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 600\\text{s} - 630\\text{s}$**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` $\\approx 800\\text{ ms}$.\n- **$t_{rel} = 645\\text{s} - 660\\text{s}$**: `flush_latency_ms` tăng đột ngột lên **8954.34 ms** và `queue_depth` bắt đầu tăng lên **19.69 batch**.\n- **$t_{rel} = 660\\text{s}$**: Vòng điều khiển MAPE-K phát hiện bất thường, chuyển mode từ **NORMAL** sang **CRITICAL**.\n- **$t_{rel} = 660\\text{s} - 2715\\text{s}$**: WAN bị cắt đứt hoàn toàn, hàng đợi tăng tuyến tính với tốc độ ~0.8 batch/s đạt đỉnh **1240.27 batch**. Flush latency duy trì ở mức timeout ~9-10 giây.\n- **$t_{rel} = 2715\\text{s} - 2835\\text{s}$**: WAN hồi phục, hệ thống xả hàng đợi, chuyển mode dần qua **DEGRADED** và chính thức đóng incident về **NORMAL** tại $t_{rel} = 2835\\text{s}$.\n\n### 3. Nguyên nhân gốc\n- **wan_outage** (Đứt WAN hoàn toàn): \n  - `flush_latency_ms` nhảy vọt chạm ngưỡng publish timeout (~10,000 ms).\n  - `queue_depth` tăng tuyến tính đều đặn đúng với đặc tính store-and-forward khi đường truyền WAN bị đứt và không thể gửi dữ liệu lên cloud.\n\n### 4. Bằng chứng cụ thể\n- Giá trị mở đầu tại $t_{rel} = 660\\text{s}$: `queue_depth` = **19.69 batch** ($z = 6.33$), `flush_latency_ms` = **8954.34 ms** ($\\ge 5000\\text{ ms}$).\n- Đỉnh điểm trong incident: `queue_depth` = **1240.27 batch**, `flush_latency_ms` = **10325.23 ms**.\n- Nhật ký controller ghi nhận chuyển mode sang CRITICAL tại $t_{rel} = 660\\text{s}$ và hạ dần về NORMAL khi xả xong hàng đợi tại $t_{rel} = 2835\\text{s}$.\n\n### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra hạ tầng mạng WAN (đường truyền cáp quang, thiết bị gateway, switch/router biên).\n2. Kiểm tra log của MQTT broker / network interface trong khoảng thời gian từ $t = 660\\text{s}$ đến $2835\\text{s}$.\n3. Xác nhận cơ chế store-and-forward hoạt động tốt (đã bảo toàn 100% dữ liệu không bị mất)."
+ },
+ "base_case": "wan_outage_v20",
+ "repeat": 2
+}

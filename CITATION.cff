@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software or data, please cite it as below."
+title: "Fog + Cloud Stream Processing for Smart-Home Energy IoT on Apache Storm"
+type: software
+authors:
+  - family-names: "Nguyen"
+    given-names: "Gia Bao"
+    affiliation: "VNU University of Engineering and Technology (UET)"
+repository-code: "https://github.com/Potato1476/stormsmarthome2"
+keywords:
+  - fog computing
+  - Apache Storm
+  - IoT
+  - stream processing
+  - AIOps
+date-released: "2026-12-28"

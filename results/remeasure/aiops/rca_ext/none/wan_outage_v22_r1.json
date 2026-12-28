@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v22_r1",
+ "scenario": "wan_outage",
+ "seed": 20261747,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-990-184",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14632,
+  "output_tokens": 1610,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0084
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.864,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại thời điểm t=990s, queue_depth bắt đầu tăng tuyến tính với tốc độ ~0.61 batch/s (từ 18.33 batch lên đỉnh 705.81 batch tại t=2100s), phù hợp với mô hình WAN đứt hẳn (~0.8 batch/s).",
+   "Flush latency ngay lập tức nhảy vọt từ mức nền ~800ms lên ~9880ms - 11228ms (xấp xỉ 10 giây timeout) và duy trì phẳng ở mức này suốt thời gian sự cố (từ t=990s đến t=2100s).",
+   "Từ t=2130s, WAN hồi phục: flush latency lập tức sụt về mức bình thường (~917ms rồi về ~800ms) và queue_depth được xả sạch về 0.0 batch vào t=2190s với tốc độ xả ~21.6 batch/30s (~10.5 batch/s), khớp hoàn toàn đặc tính xả store-and-forward khi WAN hồi phục.",
+   "Controller ghi nhận chuyển mode sang CRITICAL tại t=990s và duy trì điều khiển cho đến khi hạ thang về NORMAL tại t=2385s."
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 705.81 batch dữ liệu do WAN bị đứt hoàn toàn trong khoảng thời gian từ t=990s đến t=2100s (1110 giây). Tuy nhiên, không có dữ liệu nào bị mất nhờ cơ chế store-and-forward, và hệ thống tự động xả toàn bộ hàng đợi về 0 sau khi WAN phục hồi vào t=2130s.",
+  "recommended_actions": [
+   "Kiểm tra kết nối mạng WAN, cáp quang hoặc thiết bị định tuyến giữa gateway fog và cloud.",
+   "Kiểm tra log của daemon mạng/firewall xem có hiện tượng rớt gói hoàn toàn hoặc chặn cổng MQTT trong khoảng t=990s đến t=2130s hay không.",
+   "Theo dõi biểu đồ queue_depth và flush_latency_ms để đảm bảo hệ thống duy trì ổn định sau khi tự động hồi phục."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-990-184\n\n## 1. Tóm tắt\nIncident **INC-990-184** xảy ra từ giây thứ `990` đến giây thứ `2385` của phiên đo (tổng thời gian tác động ~1395 giây, đỉnh điểm ở mức `CRITICAL`). Nguyên nhân gốc xác định là **WAN đứt hẳn** (wan_outage), khiến việc truyền dữ liệu lên cloud bị lỗi timeout hoàn toàn, dữ liệu phải dồn vào hàng đợi đĩa (store-and-forward) trước khi được xả sạch tự động sau khi mạng hồi phục.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 900s - 960s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms ~ 712 - 849ms`).\n- **t = 990s**: Incident mở (`CRITICAL`). `queue_depth` tăng lên `18.33` batch, `flush_latency_ms` nhảy vọt lên `9880.24ms`. Controller ghi nhận sự kiện chuyển mode.\n- **t = 990s - 2100s**: `queue_depth` tăng tuyến tính đều đặn từ `18.33` batch lên đỉnh `705.81` batch (tốc độ tích lũy ~0.61 batch/s). `flush_latency_ms` duy trì ổn định ở mức timeout khoảng `10000ms - 11228ms`.\n- **t = 2130s**: WAN hồi phục. `flush_latency_ms` giảm đột ngột về `917.41ms` và trở về nền bình thường (~800ms). `queue_depth` giảm mạnh từ `548.31` về `233.31` và chạm `0.0` vào **t = 2190s** (tốc độ xả ~10.5 batch/s).\n- **t = 2385s**: Controller hạ thang toàn bộ trạng thái về `NORMAL` sau khi hệ thống ổn định hoàn toàn.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính kết hợp với `flush_latency_ms` kẹt cứng ở ngưỡng timeout ~10 giây (`9880ms - 11228ms`), sau đó phục hồi tức thì và xả hàng đợi đúng tốc độ chuẩn (~10.5 batch/s).\n\n## 4. Bằng chứng định lượng (Evidence)\n- **Queue Depth**: Tăng từ `0.0` (t=960s) lên đỉnh `705.81` batch (t=2100s), sau đó xả về `0.0` (t=2190s).\n- **Flush Latency**: Nhảy vọt từ nền `~800ms` lên `9880.24ms` (t=990s) và duy trì quanh `10000 - 11228ms` trong suốt sự cố, trước khi sụt về `917.41ms` khi khôi phục mạng.\n- **Đặc tính xả**: Tốc độ xả hàng đợi đạt ~10.5 batch/s (giảm từ 548.31 xuống 0 trong vòng 60 giây từ t=2130s đến t=2190s), khớp hoàn toàn với mô hình chuẩn khi WAN hồi phục.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra đường truyền WAN, thiết bị gateway, và kết nối mạng vật lý/logical giữa biên và cloud trong khoảng thời gian t=990s đến t=2130s.\n2. Kiểm tra log hệ thống mạng/firewall xem có sự cố rớt kết nối MQTT hoặc cấu hình QoS/routing gây nghẽn tạm thời hay không.\n3. Không cần can thiệp thủ công xử lý dữ liệu vì cơ chế store-and-forward đã hoạt động chính xác tuyệt đối (0% mất dữ liệu)."
+ },
+ "base_case": "wan_outage_v22",
+ "repeat": 1
+}

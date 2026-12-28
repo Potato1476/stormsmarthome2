@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v17_r0",
+ "scenario": "benign_blip",
+ "seed": 20261742,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1860-434",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 17458,
+  "output_tokens": 1132,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.5,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth thỉnh thoảng có các điểm đột biến đơn lẻ đạt 29.71 batch (ví dụ tại t=1845, t=2295, t=2430), nhưng hầu hết thời gian ở mức 0.0 (baseline mean = 0.001).",
+   "flush_latency_ms dao động hoàn toàn ổn định quanh nền trung bình 797.7 ms (dao động từ 600 ms đến 964 ms), hoàn toàn không có dấu hiệu suy thoái cloud hay WAN đứt.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không ghi nhận bất thường.",
+   "Incident mở ở t_rel=1860 do cảnh báo CUSUM giả trên queue_depth (drift tích lũy vượt 8.0σ) và đóng lại ở t_rel=2700 sau khi hết thời gian duy trì."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống; đây là một cảnh báo giả (false positive) do thuật toán CUSUM nhạy cảm với các biến động nhỏ thoáng qua của queue_depth.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý hạ tầng WAN hay Cloud.",
+   "Xem xét tinh chỉnh ngưỡng nhạy cảm hoặc độ trễ của detector CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả tương tự trong tương lai."
+  ],
+  "report_vi": "### Báo cáo điều tra Incident INC-1860-434\n\n#### 1. Tóm tắt\nIncident **INC-1860-434** xảy ra từ thời điểm $t = 1860\\text{s}$ đến $t = 2700\\text{s}$, đạt peak mode là **DEGRADED**. Tuy nhiên, sau khi kiểm tra chi tiết các chuỗi thời gian và baseline, xác định đây là một **cảnh báo giả (false positive)** do CUSUM trigger nhầm. Hệ thống hoàn toàn khỏe mạnh, không có sự cố WAN hay Cloud nào xảy ra.\n\n#### 2. Dòng thời gian\n- **$t = 1845\\text{s}$**: Xuất hiện một spike đơn lẻ `queue_depth` đạt $29.71$ batch.\n- **$t = 1860\\text{s}$**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt $8.0\\sigma$ trên `queue_depth`.\n- **$t = 2295\\text{s}$ và $2430\\text{s}$**: Ghi nhận thêm hai điểm spike ngắn hạn $29.71$ batch của `queue_depth`.\n- **$t = 2700\\text{s}$**: Incident tự động đóng, controller chuyển lại trạng thái `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **No incident / False positive**: Các tín hiệu vận hành thực tế không phản ánh bất kỳ sự suy thoái hay đứt quãng nào của mạng (WAN) hay Cloud. Việc kích hoạt incident hoàn toàn do hiện tượng cộng dồn CUSUM trước các biến động thoáng qua nhỏ của hàng đợi.\n\n#### 4. Bằng chứng cụ thể\n- **Queue Depth**: Baseline trung bình là $0.001$ batch. Trong suốt sự kiện, `queue_depth` ở mức $0.0$ tuyệt đối, chỉ xuất hiện đúng 3 điểm spike đơn lẻ đạt $29.71$ batch (tại $t=1845, 2295, 2430$) rồi lập tức trở về $0.0$, không phải xu hướng tăng tuyến tính đặc trưng của đứt WAN ($\\sim 0.8\\text{ batch/s}$).\n- **Flush Latency**: Dao động hoàn toàn bình thường quanh giá trị trung bình nền là $797.7\\text{ ms}$ (biên độ từ $600\\text{ ms}$ đến $964\\text{ ms}$), không hề chạm ngưỡng cảnh báo WAN hay Cloud degradation.\n- **Cloud Metrics**: `cloud_capacity` và `cloud_fail_rate` hoàn toàn ổn định ở mức nền ($0.044$ và $0$).\n\n#### 5. Khuyến nghị\n1. Không cần thực hiện thao tác khôi phục hạ tầng.\n2. Tinh chỉnh bộ lọc CUSUM đối với tín hiệu `queue_depth` để giảm độ nhạy với các spike đơn lẻ ngắn hạn."
+ },
+ "base_case": "benign_blip_v17",
+ "repeat": 0
+}

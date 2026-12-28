@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v10_r2",
+ "scenario": "benign_blip",
+ "seed": 20261735,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1410-402",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 36196,
+  "output_tokens": 1389,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.6,
+  "cost_usd": 0.0143
+ },
+ "n_messages": 8,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.9,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1410-402 có peak_mode là DEGRADED với tổng số 38 raw events.",
+   "Tín hiệu queue_depth chỉ xuất hiện chớp nhoáng 1 điểm bất thường đơn lẻ đạt 13.797 batch tại t_rel = 1395 và t_rel = 1830 (trước đó và phần lớn thời gian giữ nguyên mức 0.0, nằm dưới ngưỡng cảnh báo WARN >= 30).",
+   "Các tín hiệu flush_latency_ms dao động ổn định quanh mức nền ~700-900 ms (mean baseline ~825.66 ms), không có hiện tượng tăng vọt hay trôi dần.",
+   "Các tín hiệu cloud_capacity dao động ổn định ở mức rất thấp ~0.02 - 0.07 (mean baseline ~0.049) và cloud_fail_rate duy trì tuyệt đối ở mức 0.0.",
+   "Bộ phát hiện CUSUM ghi nhận drift tích lũy giả vượt 8.0σ (z = -0.33) kích hoạt chuyển mode tạm thời từ NORMAL sang DEGRADED từ t_rel = 1410 đến t_rel = 2160, nhưng thực tế hệ thống không có sự cố hạ tầng hay suy thoái thực sự."
+  ],
+  "impact": "Không ảnh hưởng đến hiệu năng hệ thống hay mất mát dữ liệu; chỉ gây ra việc chuyển mode điều khiển giả (DEGRADED) trong 750 giây.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng cấu hình của bộ phát hiện CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả do biến động nhỏ.",
+   "Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ số vận hành hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1410-402\n\n## 1. Tóm tắt\nIncident **INC-1410-402** được ghi nhận mở ở thời điểm $t_{rel} = 1410$ s và đóng ở $t_{rel} = 2160$ s với đỉnh mode là `DEGRADED`. Tuy nhiên, qua kiểm tra chi tiết dữ liệu thời gian thực và baseline, đây là một **cảnh báo giả (false positive)** do bộ phát hiện CUSUM gây ra bởi một điểm dao động nhỏ đơn lẻ, hệ thống hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1395$ s**: Xuất hiện điểm dữ liệu `queue_depth` nhô lên mức $13.79$ batch (và lặp lại một lần tương tự tại $t_{rel} = 1830$ s), trong khi các thời điểm khác luôn ở mức $0.0$.\n- **$t_{rel} = 1410$ s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt $8.0\\sigma$ ($z = -0.33$).\n- **$t_{rel} = 2160$ s**: Controller hạ thang và đóng incident, đưa hệ thống trở lại mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **`no_incident`**: Không có sự cố WAN, Cloud hay quá tải biên nào xảy ra. Các chỉ số về độ trễ, dung lượng và tỉ lệ lỗi hoàn toàn ổn định trong ngưỡng bình thường. Hiện tượng chuyển mode xuất phát từ độ nhạy của thuật toán CUSUM trước biến động thống kê rất nhỏ.\n\n## 4. Bằng chứng\n- **`queue_depth`**: Duy trì ở mức $0.0$ tuyệt đối trong hầu hết phiên đo, ngoại trừ 2 điểm chớp nhoáng đạt $13.79$ batch (dưới ngưỡng cảnh báo WARN $\\ge 30$).\n- **`flush_latency_ms`**: Dao động ổn định trong khoảng $616$ ms đến $1022$ ms, bám sát mức nền chuẩn ($\\text{mean} \\approx 825.66$ ms).\n- **`cloud_capacity`**: Duy trì ổn định từ $0.02$ đến $0.07$ ($\\text{mean} \\approx 0.049$).\n- **`cloud_fail_rate`**: Giữ nguyên mức $0.0$ xuyên suốt thời gian diễn ra incident.\n- **Controller Decisions**: Ghi nhận chuyển mode `DEGRADED` tại $t_{rel} = 1410$ s chỉ dựa trên tín hiệu CUSUM giả lập với giá trị $z = -0.33$ và phục hồi về `NORMAL` tại $t_{rel} = 2160$ s.\n\n## 5. Khuyến nghị\n- Tinh chỉnh lại ngưỡng và độ nhạy của bộ phát hiện CUSUM trên tín hiệu `queue_depth` nhằm hạn chế tối đa các trường hợp chuyển mode giả khi hệ thống vận hành ổn định.\n- Không cần thực hiện bất kỳ thao tác can thiệp phần cứng hoặc mạng nào."
+ },
+ "base_case": "benign_blip_v10",
+ "repeat": 2
+}

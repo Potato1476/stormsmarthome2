@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v17_r0",
+ "scenario": "benign_blip",
+ "seed": 20261742,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1860-426",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 22655,
+  "output_tokens": 1224,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.0099
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth ghi nhận duy nhất một điểm dao động bất thường đạt 29.71 batch tại thời điểm t=2430s (trong khi toàn bộ các mốc thời gian còn lại từ 1500s đến 3000s đều giữ mức 0.0 tuyệt đối)",
+   "flush_latency_ms dao động ổn định quanh nền bình thường ~650–987 ms (mean baseline ~797.7 ms), không có hiện tượng timeout hay tăng trôi",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.02–0.07 (mean baseline ~0.044) và cloud_fail_rate luôn bằng 0.0",
+   "CUSUM trigger cảnh báo giả/blip nhỏ tại t=1860s do drift tích luỹ (giá trị thực tế lúc đó là 0.0), dẫn đến controller chuyển mode DEGRADED từ t=1860s đến t=2700s"
+  ],
+  "impact": "Hệ thống tạm thời chuyển sang mode DEGRADED trong khoảng thời gian từ t=1860s đến t=2700s do nhiễu thống kê ngắn hạn, không ảnh hưởng đến dữ liệu thực tế (queue_depth ngoại trừ 1 điểm nhiễu 29.71 batch tại t=2430s, toàn bộ thời gian còn lại không có sự cố mất mát hay tắc nghẽn).",
+  "recommended_actions": [
+   "Kiểm tra độ nhạy của thuật toán CUSUM detector để giảm thiểu các cảnh báo giả (false positive) do dao động biên độ nhỏ",
+   "Theo dõi thêm cấu hình ngưỡng drift tích luỹ trong vòng điều khiển MAPE-K"
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident INC-1860-426\n\n#### 1. Tóm tắt\nIncident `INC-1860-426` được ghi nhận từ giây thứ `1860` đến giây thứ `2700` với peak mode là `DEGRADED`. Tuy nhiên, qua quá trình kiểm tra các chuỗi thời gian vận hành và nhật ký quyết định, đây là một sự cố giả (false positive / blip thống kê) do bộ phát hiện CUSUM kích hoạt nhầm.\n\n#### 2. Dòng thời gian\n- **t = 1860s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do tín hiệu `queue_depth` kích hoạt cảnh báo từ detector CUSUM (drift tích luỹ vượt 8.0σ dù giá trị thực tế là `0.0`).\n- **t = 2430s**: Ghi nhận một điểm dữ liệu `queue_depth` đạt `29.71` batch (vượt ngưỡng cảnh báo `queue_depth` nhưng lập tức phục hồi về `0.0` ở các chu kỳ tiếp theo).\n- **t = 2700s**: Controller hạ thang và chuyển mode trở lại `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **`no_incident`**: Không có sự cố hạ tầng, mạng WAN hay Cloud thực sự xảy ra. Hiện tượng chuyển mode `DEGRADED` là do bộ phát hiện CUSUM nhạy cảm với nhiễu thống kê ngắn hạn.\n\n#### 4. Bằng chứng cụ thể\n- **Queue Depth**: Duy trì ở mức `0.0` tuyệt đối trong toàn bộ khoảng thời gian `1500s` đến `3000s`, ngoại trừ điểm blip ngắn `29.71` batch tại t=2430s.\n- **Flush Latency**: Dao động ổn định trong khoảng `650 ms` đến `987 ms`, hoàn toàn khớp với baseline (`mean = 797.73 ms`), không có hiện tượng tăng trôi hay timeout.\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định quanh mức `0.02 - 0.07` (baseline `0.044`), và `cloud_fail_rate` luôn bằng `0.0`.\n- **Controller Decisions**: Nhật ký ghi nhận chuyển mode `DEGRADED` tại t=1860s dựa trên cảnh báo CUSUM và phục hồi về `NORMAL` tại t=2700s.\n\n#### 5. Khuyến nghị\n- Tinh chỉnh lại ngưỡng nhạy cảm của CUSUM detector để tránh kích hoạt cảnh báo giả khi các tín hiệu vận hành vẫn nằm trong giới hạn bình thường.\n- Không cần can thiệp xử lý phần cứng hay mạng vì hệ thống hoàn toàn ổn định."
+ },
+ "base_case": "benign_blip_v17",
+ "repeat": 0
+}

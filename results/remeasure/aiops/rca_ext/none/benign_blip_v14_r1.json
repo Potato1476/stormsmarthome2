@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v14_r1",
+ "scenario": "benign_blip",
+ "seed": 20261739,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1260-415",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25041,
+  "output_tokens": 1391,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.011
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth đạt giá trị cực đại 19.08 tại t_rel = 1245-1260 giây, kích hoạt cảnh báo CUSUM (z = 3.0, drift tích lũy vượt 8.0σ) dẫn đến chuyển mode DEGRADED ở t_rel = 1260 s",
+   "flush_latency_ms dao động ổn định quanh mức nền bình thường từ 586.56 ms đến 948.45 ms (mean EWMA = 811.21 ms), không có hiện tượng timeout hay tăng trôi",
+   "cloud_capacity duy trì ổn định ở mức nền rất thấp từ 0.02 đến 0.06 (mean EWMA = 0.052)",
+   "cloud_fail_rate luôn bằng 0.0 suốt toàn bộ thời gian đo",
+   "queue_depth nhanh chóng trở về 0.0 tuyệt đối ngay từ t_rel = 1275 s và duy trì đến t_rel = 1800 s, incident tự đóng ở t_rel = 1680 s"
+  ],
+  "impact": "Incident nhẹ, chỉ kích hoạt mode DEGRADED trong khoảng thời gian từ t_rel = 1260 s đến t_rel = 1680 s do một biến động nhỏ (blip) ngắn hạn của queue_depth (19.08 batch). Không gây mất dữ liệu, không ảnh hưởng đến capacity hay fail rate của cloud.",
+  "recommended_actions": [
+   "Kiểm tra nhật ký hệ thống tại gateway biên quanh thời điểm t_rel = 1245 s để xác định nguyên nhân gây ra nhịp gom dữ liệu tạm thời (blip nhỏ).",
+   "Không cần can thiệp hạ tầng WAN hay Cloud vì các chỉ số latency, capacity và fail rate hoàn toàn bình thường.",
+   "Theo dõi thêm hoạt động của bộ lọc CUSUM nếu hiện tượng báo động giả tương tự lặp lại nhiều lần."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1260-415\n\n## Tóm tắt\nIncident `INC-1260-415` được ghi nhận từ giây thứ `1260` đến `1680` của phiên đo. Hệ thống phát hiện một biến động nhỏ (blip) ngắn hạn của tín hiệu `queue_depth`, kích hoạt bộ phát hiện CUSUM chuyển mode từ `NORMAL` sang `DEGRADED`. Tuy nhiên, đây chỉ là một biến động lành tính kéo dài rất ngắn và hệ thống đã tự hồi phục hoàn toàn.\n\n## Dòng thời gian\n- **t_rel = 1005 – 1230 s**: Hệ thống hoạt động hoàn toàn bình thường (`queue_depth = 0.0`, `flush_latency_ms` dao động quanh nền ~800 ms).\n- **t_rel = 1245 – 1260 s**: `queue_depth` nhích lên mức `19.08` batch. Bộ CUSUM ghi nhận drift tích lũy vượt `8.0σ` (`z = 3.0`, severity WARNING).\n- **t_rel = 1260 s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1275 s**: `queue_depth` ngay lập tức trở về `0.0` và duy trì ổn định tuyệt đối.\n- **t_rel = 1680 s**: Hết thời gian giữ trạng thái, controller hạ thang và chuyển mode trở lại `NORMAL`.\n\n## Nguyên nhân gốc\nĐây là một **blip lành tính ngắn hạn** (biến động thoáng qua) của hàng đợi biên (`queue_depth`), không phải sự cố WAN hay Cloud suy thoái. Do độ nhạy của bộ phát hiện CUSUM, một nhịp tích lũy nhỏ đạt `19.08` batch đã kích hoạt cảnh báo.\n\n## Bằng chứng số liệu\n- **Queue Depth**: Đạt đỉnh `19.08` tại t_rel = 1245–1260 s, sau đó lập tức giảm về `0.0` tại t_rel = 1275 s và duy trì `0.0` đến hết phiên.\n- **Flush Latency**: Duy trì ổn định trong khoảng `586.56 ms` đến `948.45 ms` (khớp với baseline mean `811.21 ms`), hoàn toàn không có hiện tượng tăng trôi hay timeout (`10 000 ms`).\n- **Cloud Capacity**: Dao động ở mức rất thấp từ `0.02` đến `0.06` (mean EWMA `0.052`).\n- **Cloud Fail Rate**: Bằng `0.0` trong toàn bộ thời gian ghi nhận.\n\n## Khuyến nghị\n1. **Kiểm tra gateway biên**: Rà soát log tại thời điểm t_rel = 1245 s để hiểu rõ nguyên nhân gây ra nhịp gom batch thoáng qua.\n2. **Không cần can thiệp xử lý hạ tầng**: Các chỉ số WAN và Cloud đều hoàn toàn khỏe mạnh.\n3. **Tinh chỉnh ngưỡng**: Cân nhắc tinh chỉnh lại tham số CUSUM nếu các cảnh báo với biên độ nhỏ tương tự xuất hiện thường xuyên gây chuyển mode không cần thiết."
+ },
+ "base_case": "benign_blip_v14",
+ "repeat": 1
+}

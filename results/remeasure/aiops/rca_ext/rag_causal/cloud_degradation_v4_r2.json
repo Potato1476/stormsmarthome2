@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v4_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261729,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1365-291",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19202,
+  "output_tokens": 1358,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền khoảng 817.6 ms tại t=1005s lên đỉnh 20,962.9 ms tại t=5625s.",
+   "queue_depth duy trì ổn định tuyệt đối ở mức 0.0 trong suốt toàn bộ phiên đo [1005s, 5625s].",
+   "cloud_capacity giữ nguyên ở mức bình thường ~0.048 và cloud_fail_rate bằng 0.0.",
+   "Incident mở lúc t=1365s khi flush_latency_ms đạt 1029.0 ms và leo thang lên CRITICAL lúc t=4365s khi flush_latency_ms đạt 13755.1 ms."
+  ],
+  "impact": "Độ trễ flush lên cloud tăng rất cao (đạt đỉnh ~20.9 giây), khiến việc đồng bộ dữ liệu thời gian thực bị chậm trễ nghiêm trọng nhưng không làm mất dữ liệu nhờ hệ thống store-and-forward (queue_depth giữ nguyên ở 0).",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên EC2 / service bolt merge phía Cloud (CPU, memory, disk I/O) để tìm nguyên nhân gây suy thoái hiệu năng xử lý.",
+   "Kiểm tra băng thông và trạng thái đường truyền WAN giữa các fog gateway và cloud.",
+   "Theo dõi chỉ số flush_latency_ms sau khi tối ưu Cloud để đảm bảo thời gian phản hồi quay về mức nền dưới 1000 ms."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident: INC-1365-291\n\n## Tóm tắt\nIncident `INC-1365-291` bắt đầu lúc `t=1365s` và kéo dài đến khi bị đóng cưỡng bức lúc `t=5625s` với đỉnh trạng thái `CRITICAL`. Nguyên nhân gốc của sự cố được xác định là **cloud_degradation** (Cloud suy thoái hiệu năng).\n\n## Dòng thời gian\n- **t = 1005s - 1305s**: `flush_latency_ms` dao động bình thường quanh mức ~718 ms - 913 ms; `queue_depth` = 0.0.\n- **t = 1365s**: Incident mở ở mức `DEGRADED` do `flush_latency_ms` đạt `1029.0 ms` (drift tích lũy vượt ngưỡng CUSUM).\n- **t = 1530s**: Phát hiện chính thức tín hiệu `flush_latency_ms` lệch khỏi nền (baseline mean ~817.6 ms, sd ~77.4 ms).\n- **t = 4365s**: Controller leo thang lên `CRITICAL` khi `flush_latency_ms` chạm mốc `13755.1 ms` (vượt ngưỡng cảnh báo 5000 ms).\n- **t = 5625s**: Phiên đo kết thúc, `flush_latency_ms` đạt đỉnh `20962.9 ms` trong khi `queue_depth` vẫn giữ nguyên ở `0.0`.\n\n## Nguyên nhân gốc\n**Cloud degradation (Cloud suy thoái)**: \n- Chỉ số `flush_latency_ms` tăng trôi dần đều từ dưới 1000 ms lên đến hơn 20.9 giây.\n- Đồng thời, `queue_depth` hoàn toàn phẳng ở mức `0.0`, `cloud_capacity` ổn định ở mức thấp (~0.048), và `cloud_fail_rate` bằng `0.0`. \n- Theo quy tắc phân biệt, việc `queue_depth = 0` loại trừ khả năng đứt WAN (`wan_outage`), và việc độ trễ flush tăng chậm, trôi dần liên tục trong khi kết nối WAN vẫn sống cho thấy tầng xử lý phía Cloud bị nghẽn/suy thoái hiệu năng.\n\n## Bằng chứng\n1. `flush_latency_ms`: Tăng liên tục từ `718.79 ms` (t=1005s) lên `20793.7 ms` (t=5625s), với đỉnh là `20962.93 ms`.\n2. `queue_depth`: Giữ nguyên tuyệt đối ở `0.0` trong suốt toàn bộ khoảng thời gian từ `t=1005s` đến `t=5625s`.\n3. `cloud_capacity`: Duy trì ổn định ở mức trung bình ~0.048 (variance rất nhỏ `7.09e-05`), không có hiện tượng quá tải capacity.\n4. Quyết định của Controller: Chuyển từ `NORMAL` sang `DEGRADED` tại `t=1365s` (flush latency `1029.0 ms`) và sang `CRITICAL` tại `t=4365s` (flush latency `13755.1 ms`).\n\n## Khuyến nghị\n1. Kiểm tra hiệu năng hệ thống Cloud (EC2 instances, container bolt merge, database/storage backend) để tìm bottleneck gây tăng độ trễ xử lý.\n2. Kiểm tra tải mạng và cấu hình băng thông phía nhận của Cloud.\n3. Theo dõi sát sao `flush_latency_ms` sau khi thực hiện scale-up hoặc tối ưu Cloud để đảm bảo thời gian flush quay lại mức nền chuẩn (~800 ms)."
+ },
+ "base_case": "cloud_degradation_v4",
+ "repeat": 2
+}

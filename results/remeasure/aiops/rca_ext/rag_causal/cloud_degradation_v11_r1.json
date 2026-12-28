@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v11_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261736,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1365-311",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19207,
+  "output_tokens": 1366,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.786,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng trôi từ mốc t_rel = 1440 s (baseline mean = 846.188 ms, sd = 49.369 ms) và đạt đỉnh CRITICAL lên tới 20,998.99 ms tại t_rel = 5460 s.",
+   "queue_depth luôn giữ ở mức tuyệt đối 0.0 batch trong toàn bộ thời gian diễn ra incident (từ t_rel = 1200 s đến 5820 s).",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất kỳ dấu hiệu bất thường nào (onsets = []).",
+   "Controller chuyển trạng thái từ NORMAL sang DEGRADED tại t_rel = 1365 s và leo thang lên CRITICAL tại t_rel = 4875 s do flush_latency_ms vượt ngưỡng cảnh báo (14,083.1 ms >= 5000 ms)."
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng cao liên tục từ mức nền ~800 ms lên gần 21 giây, gây suy giảm hiệu năng truyền dẫn nhưng không làm mất dữ liệu do WAN vẫn hoạt động và queue_depth = 0.",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và hiệu năng của Cloud EC2 / dịch vụ Bolt merge phía Cloud.",
+   "Kiểm tra tải mạng WAN và các tuyến đường truyền tải MQTT/GZIP giữa Fog gateway và Cloud.",
+   "Theo dõi sát sao thông số flush_latency_ms và cấu hình lại các ngưỡng CUSUM / timeout nếu cần thiết."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1365-311\n\n## 1. Tóm tắt\nIncident **INC-1365-311** được ghi nhận và kích hoạt lúc `t_rel = 1365 s`, đạt đỉnh ở mức **CRITICAL** với đỉnh độ trễ `flush_latency_ms = 20,998.99 ms`, và kết thúc (đóng cưỡng bức) lúc `t_rel = 5835 s`. Chẩn đoán xác định nguyên nhân gốc là **Cloud Degradation** (Suy thoái phía Cloud).\n\n## 2. Dòng thời gian\n- **t_rel = 1365 s**: Controller ghi nhận cảnh báo CUSUM đầu tiên và chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1440 s**: Tín hiệu `flush_latency_ms` chính thức vượt ngưỡng lệch khỏi nền (`baseline_mean = 846.188 ms`, `sd = 49.369 ms`).\n- **t_rel = 4875 s**: Controller leo thang lên mức `CRITICAL` khi `flush_latency_ms` đạt `14,083.12 ms` (vượt ngưỡng cảnh báo 5000 ms).\n- **t_rel = 5460 s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức `20,998.99 ms`.\n- **t_rel = 5835 s**: Phiên đo kết thúc và incident được đóng cưỡng bức.\n\n## 3. Nguyên nhân gốc\n**Cloud Degradation (Suy thoái phía Cloud)**. \nBằng chứng rõ ràng nhất phân biệt với sự cố WAN là `queue_depth` luôn duy trì ở mức **0.0 tuyệt đối** trong suốt thời gian diễn ra sự cố, đồng thời các tín hiệu phía cloud khác hoàn toàn bình thường. Điều này chứng tỏ kết nối WAN giữa Fog và Cloud vẫn hoạt động tốt, không bị đứt hay nghẽn gói tin, nhưng phía Cloud (dịch vụ xử lý/merge) bị quá tải hoặc chậm trễ khiến thời gian phản hồi/flush kéo dài liên tục (trôi dần từ ~800 ms lên gần 21 giây).\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Bắt đầu tăng từ `t_rel = 1440 s` (baseline mean = 846.188 ms, sd = 49.369 ms) và leo thang liên tục đến đỉnh `20,998.99 ms` tại `t_rel = 5460 s`.\n- **queue_depth**: Duy trì ổn định ở mức `0.0` trong toàn bộ khoảng thời gian từ `t_rel = 1200 s` đến `5820 s`.\n- **Controller Decisions**: Chuyển trạng thái sang `DEGRADED` tại `t_rel = 1365 s` (do drift CUSUM vượt 8.0σ) và lên `CRITICAL` tại `t_rel = 4875 s` (do flush latency đạt `14,083.12 ms`).\n\n## 5. Khuyến nghị\n1. **Kiểm tra Cloud EC2 / Bolt Merge**: Kiểm tra tải CPU, bộ nhớ và các tiến trình merge dữ liệu phía Cloud EC2.\n2. **Kiểm tra băng thông và định tuyến WAN**: Dù WAN không đứt, cần kiểm tra chất lượng đường truyền mạng trung gian để loại trừ các điểm nghẽn tiềm ẩn.\n3. **Tùy chỉnh ngưỡng cảnh báo**: Đánh giá lại độ nhạy của các detector CUSUM và ngưỡng GUARD đối với `flush_latency_ms` trong các kịch bản suy thoái chậm của cloud."
+ },
+ "base_case": "cloud_degradation_v11",
+ "repeat": 1
+}

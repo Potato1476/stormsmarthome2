@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v16_r0",
+ "scenario": "wan_outage",
+ "seed": 20261741,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1050-165",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20486,
+  "output_tokens": 1515,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.7,
+  "cost_usd": 0.0099
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0 lên đỉnh 1953.06 batch (tốc độ tích lũy tuyến tính ~0.8 batch/s trong suốt thời gian gián đoạn)",
+   "flush_latency_ms nhảy vọt và duy trì ổn định ở mức timeout khoảng ~8400-9652 ms (đạt đỉnh 9652.84 ms), vượt ngưỡng cảnh báo 5000 ms",
+   "Incident bắt đầu tại t_rel = 1050 khi queue_depth đạt 26.04 batch (z=6.33) và flush_latency đạt 8383.12 ms",
+   "WAN hồi phục và xả hàng đợi hoàn toàn về 0 batch tại t_rel = 3465, hệ thống đóng sự cố (resolved_at_rel = 3660)",
+   "cloud_fail_rate giữ nguyên ở mức 0.0 xuyên suốt sự cố"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn (mất liên lạc giữa Fog gateways và Cloud) trong khoảng thời gian từ t_rel = 1050 đến t_rel = 3465 (~41 phút). Dữ liệu được lưu trữ an toàn bằng cơ chế store-and-forward trên đĩa của gateway (đạt đỉnh 1953.06 batch) và được xả thành công hoàn toàn sau khi WAN hồi phục, không có hiện tượng mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa các gateway biên và cloud",
+   "Kiểm tra quy tắc tường lửa (firewall) hoặc chính sách định tuyến mạng (network routing / tc netem) tại thời điểm t_rel = 1050",
+   "Theo dõi logs của MQTT broker và module store-and-forward trên các gateway fog để xác nhận cơ chế xả hàng đợi hoạt động ổn định"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1050-165\n\n## 1. Tóm tắt\nSự cố **INC-1050-165** ghi nhận tình trạng gián đoạn kết nối WAN hoàn toàn giữa các fog gateway biên và Cloud, diễn ra trong khoảng thời gian từ **t_rel = 1050 s** đến **t_rel = 3660 s** (tổng thời gian sự cố kéo dài ~41 phút). Nhờ cơ chế store-and-forward, dữ liệu được lưu trữ toàn vẹn trên đĩa biên và được xả tự động thành công sau khi đường truyền WAN hồi phục, đảm bảo không mất dữ liệu.\n\n## 2. Dòng thời gian sự cố\n- **t_rel = 1050 s**: Hệ thống ghi nhận cảnh báo mở sự cố (mức CRITICAL). `queue_depth` đạt 26.04 batch (z=6.33) và `flush_latency_ms` nhảy vọt lên 8383.12 ms. Trạng thái controller chuyển từ NORMAL sang CRITICAL.\n- **t_rel = 1050 s – 3240 s**: Hàng đợi (`queue_depth`) tăng tuyến tính đều đặn từ ~0 batch lên đỉnh **1953.06 batch**, trong khi `flush_latency_ms` duy trì ở mức timeout cao (dao động từ 8400 ms đến 9652.84 ms). `cloud_fail_rate` giữ nguyên ở mức 0.0.\n- **t_rel = 3285 s – 3465 s**: Đường truyền WAN hồi phục, hàng đợi bắt đầu được xả nhanh chóng về 0 batch (tại t_rel = 3465).\n- **t_rel = 3660 s**: Controller chuyển hẳn về trạng thái NORMAL, sự cố được đóng hoàn toàn (`resolved_at_rel = 3660`).\n\n## 3. Nguyên nhân gốc\n**WAN Outage (Đứt hẳn kết nối WAN)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính với tốc độ đều đặn (~0.8 batch/s) và `flush_latency_ms` chạm ngưỡng timeout (~10.000 ms, thực tế ghi nhận quanh 8400–9652 ms), kết hợp với việc `cloud_fail_rate` bằng 0. Điều này chứng tỏ Cloud không gặp sự cố mà kết nối vật lý/mạng giữa Fog và Cloud bị cắt đứt hoàn toàn, khiến các gói tin không thể truyền tải lên cloud và phải lưu đệm cục bộ.\n\n## 4. Bằng chứng cụ thể\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ 0 lên đỉnh **1953.06 batch** (đỉnh điểm tại thời điểm trước khi xả).\n- **Độ trễ xả (`flush_latency_ms`)**: Đạt giá trị tối đa **9652.84 ms** (vượt xa ngưỡng cảnh báo 5000 ms), duy trì ở mức timeout kết nối.\n- **Tỷ lệ lỗi cloud (`cloud_fail_rate`)**: Duy trì ổn định ở mức **0.0**, xác nhận lỗi hoàn toàn nằm ở tầng mạng WAN chứ không phải lỗi xử lý của Cloud.\n- **Thời gian khôi phục**: Hàng đợi bắt đầu xả từ t_rel = 3285 s và về **0.0 batch** vào t_rel = 3465 s.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra thiết bị mạng, cáp quang, và cấu hình router WAN tại thời điểm t_rel = 1050 s.\n2. Kiểm tra nhật ký tường lửa (firewall) hoặc các bài test nghẽn mạng (`tc/netem`) nếu đây là môi trường thử nghiệm.\n3. Giám sát các metric store-and-forward trong các chu kỳ tiếp theo để đảm bảo không có bất ổn phần cứng lưu trữ trên gateway biên."
+ },
+ "base_case": "wan_outage_v16",
+ "repeat": 0
+}

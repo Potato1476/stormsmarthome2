@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v20_r1",
+ "scenario": "wan_outage",
+ "seed": 20261745,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-660-190",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 25013,
+  "output_tokens": 1706,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0118
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth bắt đầu tăng tuyến tính từ 0.0 batch tại t_rel=645 lên đỉnh 1240.27 batch tại t_rel=2490 (tốc độ tăng ~0.66 batch/s, sát ngưỡng đứt WAN chuẩn ~0.8 batch/s) trước khi xả sạch về 0.0 vào t_rel=2670.",
+   "Tín hiệu flush_latency_ms nhảy vọt từ mức nền ~800 ms lên ~8800-10300 ms (đạt đỉnh 10325.23 ms tại t_rel=645, duy trì ổn định ở mức publish timeout ~10s suốt thời gian sự cố).",
+   "Controller ghi nhận sự cố mở tại t_rel=660 với chế độ CRITICAL và đóng hoàn toàn về NORMAL vào t_rel=2835 sau khi WAN hồi phục và xả hàng đợi."
+  ],
+  "impact": "Hệ thống mất kết nối WAN hoàn toàn trong thời gian dài (từ t_rel=645 đến t_rel=2670), khiến dữ liệu từ các gateway biên phải dồn vào hàng đợi đĩa (store-and-forward) đạt đỉnh 1240.27 batch. Tuy nhiên không có dữ liệu bị mất (0% data loss) nhờ cơ chế store-and-forward hoạt động chính xác.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng quang hoặc cấu hình định tuyến giữa fog gateway và cloud.",
+   "Kiểm tra trạng thái container mạng, quy tắc tc/netem (nếu đang chạy môi trường test) hoặc thiết bị firewall/router biên.",
+   "Theo dõi log xả hàng đợi (drain rate) sau khi WAN hồi phục để đảm bảo hệ thống tự động ổn định về mode NORMAL."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-660-190\n\n## 1. Tóm tắt\nIncident `INC-660-190` xảy ra trong khoảng thời gian từ `t_rel = 660` đến `t_rel = 2835` (tổng thời gian ~2175 giây). Hệ thống ghi nhận trạng thái đỉnh là `CRITICAL` do mất kết nối WAN hoàn toàn, dẫn đến hàng đợi store-and-forward tăng cao và độ trễ flush chạm ngưỡng timeout.\n\n## 2. Dòng thời gian\n- **t_rel = 645**: Tín hiệu `queue_depth` (bắt đầu từ 0.0 batch) và `flush_latency_ms` (nhảy vọt từ nền ~800 ms lên 8805.25 ms) đồng thời khởi phát lệch khỏi baseline.\n- **t_rel = 660**: Vòng điều khiển MAPE-K phát hiện sự cố, chuyển chế độ từ `NORMAL` sang `CRITICAL` (`queue_depth = 19.69 batch`, `flush_latency_ms = 8954.34 ms`).\n- **t_rel = 645 đến 2490**: Hàng đợi `queue_depth` tăng tuyến tính đều đặn từ ~9.84 batch lên đỉnh `1240.27 batch` tại `t_rel = 2490` (tốc độ tăng ~0.66 batch/s, khớp với mô hình đứt WAN ~0.8 batch/s). Trong khi đó, `flush_latency_ms` kẹt ở mức timeout ~9000-10300 ms.\n- **t_rel = 2535**: WAN phục hồi, hàng đợi bắt đầu được xả nhanh chóng (giảm từ 1082.77 batch xuống 0.0 batch tại `t_rel = 2670`), `flush_latency_ms` trở lại mức nền ~759 ms.\n- **t_rel = 2835**: Controller hạ dần thang và đóng hoàn toàn sự cố về trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**wan_outage** (Đứt kết nối WAN hoàn toàn): Bằng chứng rõ ràng qua việc `queue_depth` tăng tuyến tính liên tục với tốc độ ổn định kết hợp với `flush_latency_ms` duy trì ở mức publish timeout (~10,000 ms) trong suốt thời gian xảy ra sự cố, trong khi các chỉ số phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường không có biến động.\n\n## 4. Bằng chứng cụ thể\n- `queue_depth`: Nền mean = 0.98 batch, bắt đầu tăng từ `t_rel = 645` và đạt đỉnh `1240.27 batch` tại `t_rel = 2490` trước khi xả về `0.0 batch` tại `t_rel = 2670`.\n- `flush_latency_ms`: Baseline mean = 801.70 ms (variance = 50092.14), tăng vọt lên `10325.23 ms` tại đỉnh và duy trì ổn định ở mức ~9000-10000 ms suốt sự cố, sau đó hồi phục về ~759 ms.\n- Quyết định controller: Chuyển sang `CRITICAL` tại `t_rel = 660` và đóng về `NORMAL` tại `t_rel = 2835`.\n\n## 5. Khuyến nghị\n1. Kiểm tra hạ tầng WAN, thiết bị router/firewall biên hoặc đường truyền cáp quang kết nối từ fog gateway lên cloud.\n2. Kiểm tra cấu hình mạng (như `tc/netem`) nếu đây là môi trường giả lập sự cố.\n3. Giám sát dung lượng ổ đĩa lưu trữ hàng đợi store-and-forward để đảm bảo không bị tràn trong các sự cố WAN kéo dài tương tự."
+ },
+ "base_case": "wan_outage_v20",
+ "repeat": 1
+}

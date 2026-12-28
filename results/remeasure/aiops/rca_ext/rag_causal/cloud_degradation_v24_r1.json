@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v24_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261749,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1185-350",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 32620,
+  "output_tokens": 1417,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0133
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng từ mốc t_rel = 1275 với baseline mean = 807.045 ms, sd = 61.527 ms và đạt đỉnh 20,992.46 ms tại t_rel = 5880",
+   "queue_depth duy trì ở mức 0.0 tuyệt đối trong toàn bộ phiên đo (từ t_rel = 1005 đến 6255)",
+   "cloud_capacity duy trì ở mức ổn định ~0.05 và cloud_fail_rate = 0.0 không ghi nhận lỗi phía cloud",
+   "Controller chuyển trạng thái lên DEGRADED tại t_rel = 1185 và CRITICAL tại t_rel = 3735 do flush_latency_ms vượt ngưỡng cảnh báo (>= 5000 ms)"
+  ],
+  "impact": "Hệ thống chuyển trạng thái sang CRITICAL do độ trễ flush tăng cao liên tục (đạt đỉnh ~20.9s), tuy nhiên không gây mất mát dữ liệu (queue_depth giữ vững ở mức 0) vì WAN và kết nối cloud vẫn hoạt động nhưng bị suy thoái hiệu năng nghiêm trọng.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa biên fog và cloud (băng thông, độ trễ mạng, packet loss)",
+   "Kiểm tra tải trên các tiến trình proxy/MQTT gateway và cấu hình GZIP/compression trên đường lên cloud",
+   "Theo dõi sát sao dung lượng và tài nguyên hạ tầng mạng cloud EC2 hoặc gateway fog",
+   "Đánh giá lại ngưỡng timeout và các tham số phân bố flush (nếu cần điều chỉnh núm flush_multiplier hoặc GZIP level)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1185-350\n\n## 1. Tóm tắt\nIncident `INC-1185-350` được ghi nhận từ thời điểm `t_rel = 1185` đến `6255` với mức độ cực đại đạt `CRITICAL`. Nguyên nhân gốc rễ của sự cố là **cloud_degradation** (hoặc sự suy thoái hiệu năng xử lý phía cloud / nghẽn đường truyền WAN theo dạng trôi dần độ trễ mà không đứt hẳn kết nối). Do `queue_depth` luôn giữ bằng 0 và không có lỗi fail rate, các gói tin vẫn được đẩy lên thành công nhưng với độ trễ tăng phi mã.\n\n## 2. Dòng thời gian\n- **t_rel = 1185**: Controller phát hiện drift tích lũy của `flush_latency_ms` và chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1275**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền (`baseline_mean = 807.045 ms`, `sd = 61.527 ms`).\n- **t_rel = 3735**: Controller leo thang lên `CRITICAL` khi `flush_latency_ms` vượt qua ngưỡng cảnh báo `5000 ms` (ghi nhận giá trị ~13,746.7 ms).\n- **t_rel = 5880**: `flush_latency_ms` đạt đỉnh cao nhất ở mức `20,992.46 ms`.\n- **t_rel = 6255**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## 3. Nguyên nhân gốc\n- **Cloud/WAN Degradation (Suy thoái hiệu năng dịch vụ cloud/mạng)**: Độ trễ flush tăng tịnh tiến từ mức nền ~800ms lên tới đỉnh gần 21 giây. Vì `queue_depth` luôn bằng `0` và `cloud_fail_rate` bằng `0`, điều này chứng tỏ đường truyền WAN không bị đứt hẳn (nếu đứt queue sẽ tăng tuyến tính và latencies kẹt ở timeout 10s), mà hệ thống Cloud đang gặp tình trạng xử lý chậm (cloud degradation) hoặc nghẽn cổ chai truyền tải.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Lệch nền từ `t_rel = 1275`, tăng liên tục và đạt đỉnh `20,992.46 ms` tại `t_rel = 5880`.\n- **queue_depth**: Duy trì hoàn toàn ở mức `0.0` trong suốt thời gian diễn ra sự cố (`t_rel` từ `1005` đến `6255`).\n- **cloud_capacity & cloud_fail_rate**: `cloud_capacity` ổn định ở mức ~`0.05` và `cloud_fail_rate` luôn bằng `0.0`.\n- **Controller Decisions**: Chuyển `DEGRADED` tại `t_rel = 1185` và `CRITICAL` tại `t_rel = 3735`.\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên và khả năng xử lý của các dịch vụ nhận dữ liệu trên Cloud (Bolt merge, EC2 instances).\n2. Kiểm tra chất lượng đường truyền WAN (độ trễ mạng, routing, giới hạn băng thông) giữa các Gateway Fog và Cloud.\n3. Xem xét tối ưu hóa cấu hình nén GZIP hoặc điều chỉnh tần suất flush nếu hiện tượng nghẽn tái diễn."
+ },
+ "base_case": "cloud_degradation_v24",
+ "repeat": 1
+}

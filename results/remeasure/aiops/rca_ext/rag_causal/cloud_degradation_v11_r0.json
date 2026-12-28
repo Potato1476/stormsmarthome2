@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v11_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261736,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1365-310",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 33180,
+  "output_tokens": 1411,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0135
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền khoảng 846 ms bắt đầu từ thời điểm t_rel = 1440 và đạt đỉnh lên tới 20998.99 ms tại thời điểm kết thúc phiên đo",
+   "queue_depth duy trì ổn định tuyệt đối ở mức 0.0 trong suốt toàn bộ sự cố (từ t_rel = 1305 đến 5805)",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.05) và cloud_fail_rate giữ nguyên ở mức 0.0",
+   "Controller chuyển trạng thái sang DEGRADED tại t_rel = 1365 do CUSUM drift tích lũy, và leo thang lên CRITICAL tại t_rel = 4875 khi flush_latency_ms vượt ngưỡng cảnh báo 5000 ms (đạt 14083.12 ms)"
+  ],
+  "impact": "Hệ thống bị suy giảm hiệu năng nghiêm trọng (đạt mức CRITICAL do flush_latency_ms tăng cao vượt 20.9 giây), gây chậm trễ trong quá trình flush dữ liệu lên cloud, mặc dù store-and-forward queue vẫn duy trì an toàn (queue_depth = 0) và không có mất mát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tài nguyên của các dịch vụ nhận dữ liệu trên Cloud (EC2 / Cloud Bolt Merge).",
+   "Kiểm tra tình trạng mạng WAN và băng thông giữa các fog gateway và cloud để phát hiện nút thắt cổ chai hoặc hiện tượng suy thoái đường truyền.",
+   "Xem xét điều chỉnh các núm phân bố (ví dụ: tăng GZIP level hoặc tinh chỉnh batch size/flush interval) nếu nghẽn đường truyền WAN/Cloud cục bộ."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident: INC-1365-310\n\n## Tóm tắt\nIncident **INC-1365-310** được hệ thống MAPE-K phát hiện và mở vào thời điểm $t_{rel} = 1365\\text{s}$ (kéo dài đến hết phiên đo $t_{rel} = 5835\\text{s}$, đạt đỉnh **CRITICAL**). Nguyên nhân gốc rễ của sự cố là **cloud_degradation** (Cloud suy thoái), được minh chứng bằng việc độ trễ flush (`flush_latency_ms`) tăng tịnh tiến liên tục trong khi hàng đợi store-and-forward (`queue_depth`) hoàn toàn không tăng và giữ mức $0.0$.\n\n## Dòng thời gian sự cố\n- **$t_{rel} = 1365\\text{s}$**: Controller ghi nhận drift tích lũy trên `flush_latency_ms` ($z = 0.91$), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1440\\text{s}$**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền ($1066.84\\text{ ms}$, vượt ngưỡng thống kê so với baseline mean $846.188\\text{ ms}$).\n- **$t_{rel} = 4875\\text{s}$**: `flush_latency_ms` đạt $14083.12\\text{ ms}$, vượt ngưỡng cảnh báo 5000 ms, kích hoạt phiếu chuyển trạng thái lên `CRITICAL`.\n- **Đỉnh điểm**: `flush_latency_ms` đạt giá trị cao nhất là **$20998.99\\text{ ms}$** vào cuối phiên đo.\n\n## Bằng chứng & Phân tích nguyên nhân gốc\n1. **Phân biệt WAN vs Cloud**: \n   - `queue_depth` duy trì ở mức **$0.0$ tuyệt đối** trong suốt toàn bộ incident (từ $t_{rel} = 1305\\text{s}$ đến $5805\\text{s}$). Điều này khẳng định kết nối WAN hoàn toàn bình thường và sống tốt (nếu WAN đứt, queue sẽ tăng tuyến tính ~0.8 batch/s).\n   - `flush_latency_ms` tăng trôi dần từ mức nền ~$800\\text{ ms}$ lên tới **$20998.99\\text{ ms}$** mà queue không hề tích lũy. Đây là dấu hiệu đặc trưng của việc **Cloud suy thoái/nghẽn** (xử lý phía cloud chậm đi, làm kéo dài thời gian phản hồi flush).\n2. **Các tín hiệu khác**: `cloud_capacity` dao động ổn định quanh mức nền thấp (~$0.05$) và `cloud_fail_rate` bằng $0.0$, cho thấy cloud không bị lỗi sập hoàn toàn (fail rate = 0) mà đang bị quá tải/chậm trễ xử lý (degradation).\n\n## Khuyến nghị cho người vận hành\n1. Kiểm tra tải CPU/Memory và các tài nguyên tính toán của các dịch vụ nhận dữ liệu phía Cloud (EC2 / Bolt Merge).\n2. Kiểm tra log ứng dụng cloud để tìm điểm nghẽn trong quá trình ghi nhận hoặc xử lý payload từ các fog gateway.\n3. Tạm thời tối ưu hóa cấu hình nén (ví dụ: nâng mức nén GZIP) hoặc điều chỉnh tần suất flush nếu cần thiết để giảm áp lực lên phía cloud trong thời gian cao điểm."
+ },
+ "base_case": "cloud_degradation_v11",
+ "repeat": 0
+}

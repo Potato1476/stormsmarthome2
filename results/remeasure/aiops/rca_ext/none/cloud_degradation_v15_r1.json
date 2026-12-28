@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v15_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261740,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-313",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 32617,
+  "output_tokens": 1541,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0136
+ },
+ "n_messages": 8,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần liên tục từ mức nền ~900 ms tại t = 1005 s lên 20916.6 ms tại đỉnh incident và đạt 19263.65 ms tại t = 5580 s",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 xuyên suốt toàn bộ phiên đo từ t = 1005 s đến t = 5565 s",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.03 - 0.08 (baseline mean ~0.05)",
+   "cloud_fail_rate duy trì ở mức 0.0 suốt toàn bộ incident"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng nghiêm trọng (từ ~900 ms lên tới ~20.9 giây), gây chậm trễ trong việc cập nhật dữ liệu thời gian thực lên tầng cloud, dù không gây mất dữ liệu nhờ cơ chế store-and-forward (queue_depth giữ nguyên ở 0 vì WAN vẫn truyền được dữ liệu nhưng bị nghẽn/trôi dần thời gian xử lý).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối WAN và đường truyền mạng giữa gateway fog và cloud (băng thông, độ trễ mạng vật lý).",
+   "Kiểm tra tải trên các tiến trình mạng hoặc tài nguyên hệ thống ở tầng gateway biên (fog nodes).",
+   "Kiểm tra tình trạng tài nguyên EC2/network interface phía Cloud xử lý request MQTT/GZIP.",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc chu kỳ flush nếu hiện tượng suy thoái mạng kéo dài."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1140-313\n\n## 1. Tóm tắt\nIncident **INC-1140-313** được kích hoạt lúc `t = 1140 s` do tín hiệu `flush_latency_ms` có hiện tượng trôi dần (drift) tích luỹ vượt ngưỡng. Phiên đo ghi nhận peak mode đạt **CRITICAL** với đỉnh `flush_latency_ms` lên tới **20,916.6 ms**. Incident kéo dài và bị đóng cưỡng bức lúc `t = 5580 s`.\n\n## 2. Dòng thời gian\n- **t = 1005 s - 1140 s**: `flush_latency_ms` bắt đầu trôi nhẹ từ ~921 ms lên `1,028.72 ms` (z = 1.75), kích hoạt cảnh báo CUSUM và chuyển mode từ `NORMAL` sang `DEGRADED` tại `t = 1140 s`.\n- **t = 1500 s - 4800 s**: `flush_latency_ms` tiếp tục tăng đều đặn từ `1,232.39 ms` lên `12,321.23 ms`.\n- **t = 4980 s**: `flush_latency_ms` đạt `13,743.15 ms` (vượt ngưỡng cảnh báo 5000 ms), controller nâng mode lên `CRITICAL`.\n- **t = 5580 s**: Kết thúc phiên đo, độ trễ đạt đỉnh **20,916.6 ms** (và ghi nhận 19,263.65 ms tại `t = 5580 s`).\n\n## 3. Nguyên nhân gốc\n- **WAN Degradation (WAN suy thoái)**: Dữ liệu đo lường cho thấy `flush_latency_ms` tăng trôi dần liên tục từ ~900 ms lên gần 21 giây, trong khi `queue_depth` duy trì ở mức **0.0 tuyệt đối** và `cloud_fail_rate` bằng **0.0**. \n- Theo định nghĩa phân biệt hệ thống, việc queue vẫn bằng 0 chứng tỏ WAN chưa bị đứt hẳn (vẫn đẩy được dữ liệu lên, không phải store-and-forward vào đĩa), nhưng độ trễ tăng cao bất thường cho thấy đường truyền WAN đang bị suy thoái nghiêm trọng hoặc nghẽn băng thông mạng trên đường truyền từ fog lên cloud.\n\n## 4. Bằng chứng cụ thể\n- `flush_latency_ms`: Tăng từ mức nền ~800-900 ms (t = 1005 s: `921.01 ms`) lên đỉnh `20,916.61 ms` và đạt `19,263.65 ms` tại t = 5580 s.\n- `queue_depth`: Giữ nguyên ở mức `0.0` xuyên suốt từ t = 1005 s đến t = 5565 s.\n- `cloud_capacity`: Duy trì ổn định ở mức thấp từ `0.03` đến `0.08` (rất gần baseline mean `0.0498`).\n- `cloud_fail_rate`: Bằng `0.0` trong toàn bộ thời gian diễn ra incident.\n- Quyết định controller: Chuyển `NORMAL` -> `DEGRADED` tại t = 1140 s (do CUSUM drift vượt 8.0σ) và `DEGRADED` -> `CRITICAL` tại t = 4980 s (do flush latency >= 5000 ms).\n\n## 5. Khuyến nghị\n1. Kiểm tra băng thông và chất lượng đường truyền mạng WAN giữa các gateway fog biên và Cloud.\n2. Kiểm tra các thiết bị mạng trung gian, tường lửa hoặc các tiến trình giới hạn băng thông (ví dụ: `tc`/`netem` nếu đang chạy thử nghiệm môi trường giả lập).\n3. Kiểm tra tải mạng và cấu hình hạ tầng tiếp nhận phía Cloud EC2."
+ },
+ "base_case": "cloud_degradation_v15",
+ "repeat": 1
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v10_r2",
+ "scenario": "wan_outage",
+ "seed": 20261735,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-161",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19457,
+  "output_tokens": 1632,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.6,
+  "cost_usd": 0.0099
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 9,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đồng thời với flush_latency_ms tại t_rel = 780, đạt đỉnh queue_depth = 1436.51 batch và flush_latency_ms = 11244.63 ms",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,235 ms ngay từ t_rel = 780 (từ mức nền ~813.5 ms), kết hợp queue_depth tăng tuyến tính ~1.05 batch/s",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (no_onset), loại trừ nguyên nhân từ phía cloud",
+   "Hệ thống tự hồi phục và xả hết queue về 0 tại t_rel = 2475 khi WAN kết nối lại"
+  ],
+  "impact": "Incident INC-795-161 kéo dài 1680 giây (từ t_rel = 795 đến t_rel = 2475), đẩy hệ thống lên mức CRITICAL do gián đoạn kết nối WAN hoàn toàn, khiến store-and-forward queue tăng cao đến ~1436 batch và độ trễ flush chạm ngưỡng publish timeout (~10-11 giây). Tuy nhiên, không có dữ liệu nào bị mất nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến tại các gateway biên.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc NAT gateway có chặn cổng kết nối MQTT lên cloud hay không.",
+   "Theo dõi log của dịch vụ mạng cục bộ và công cụ tc/netem (nếu đang chạy môi trường giả lập mạng)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-795-161\n\n## 1. Tóm tắt\nIncident **INC-795-161** bắt đầu từ thời điểm tương đối $t_{rel} = 795$ s (khởi phát thực tế tại $t_{rel} = 780$ s) và kết thúc vào $t_{rel} = 2475$ s (tổng thời gian kéo dài 1680 giây). Trạng thái đỉnh của hệ thống đạt mức **CRITICAL** với độ sâu hàng đợi (`queue_depth`) lên tới **1436.51 batch** và độ trễ flush (`flush_latency_ms`) đạt **11244.63 ms**. Nguyên nhân gốc rễ được xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 780$ s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi ngưỡng nền. `flush_latency_ms` nhảy vọt từ mức nền ~813.5 ms lên **10257.18 ms**, trong khi `queue_depth` bắt đầu tích lũy từ 0 lên **15.79 batch**.\n- **$t_{rel} = 795$ s**: Vòng điều khiển phát hiện sự cố, chuyển trạng thái từ `NORMAL` sang `CRITICAL` do `queue_depth` (31.57 batch $\\ge$ ngưỡng cảnh báo 30) và `flush_latency_ms` (10234.96 ms $\\ge$ ngưỡng cảnh báo 5000 ms).\n- **$t_{rel} = 810 \\rightarrow 900$ s**: Hàng đợi tiếp tục tăng tuyến tính (đạt 142.07 batch tại $t_{rel} = 900$ s) và độ trễ duy trì ở mức timeout ~10,000–11,000 ms.\n- **$t_{rel} = 2355$ s**: Controller hạ mức trạng thái xuống `DEGRADED`.\n- **$t_{rel} = 2475$ s**: Hàng đợi được xả hoàn toàn về 0 ($0.0$ batch), hệ thống chuyển về trạng thái `NORMAL`, đánh dấu sự cố đã được giải quyết khi WAN hồi phục.\n\n## 3. Nguyên nhân gốc rễ (Root Cause)\n- **wan_outage** (Đứt kết nối WAN hoàn toàn). \n- *Lý do loại trừ các nguyên nhân khác*: `flush_latency_ms` chạm mức publish timeout (~10,000 ms) ngay lập tức và duy trì ở mức này kết hợp với việc `queue_depth` tăng liên tục. Các tín hiệu phía cloud như `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường (`no_onset`), chứng tỏ hạ tầng cloud không gặp sự cố, vấn đề nằm hoàn toàn ở đường truyền WAN từ biên lên cloud.\n\n## 4. Bằng chứng cụ thể\n- **Độ trễ flush**: Tăng vọt từ mức baseline mean = **813.51 ms** (sd = **77.68 ms**) lên giá trị đỉnh **11244.63 ms** và duy trì ổn định quanh mức ~10,000–11,000 ms (ví dụ: 10234.96 ms tại $t_{rel} = 795$ s), đúng với dấu hiệu timeout của WAN outage.\n- **Hàng đợi lưu trữ (Queue Depth)**: Tăng tuyến tính từ nền **0.0 batch** lên đỉnh **1436.51 batch** (tốc độ tích lũy ~1.05 batch/s).\n- **Trạng thái Cloud**: `cloud_capacity` và `cloud_fail_rate` ghi nhận không có bất thường (`no_onset`).\n- **Hành vi Controller**: Chuyển trạng thái sang `CRITICAL` tại $t_{rel} = 795$ s và tự động đóng incident (về `NORMAL`) tại $t_{rel} = 2475$ s khi WAN kết nối lại và xả hết hàng đợi về **0.0 batch**.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra lại tình trạng vật lý hoặc kết nối mạng WAN tại các gateway biên (cáp quang, switch, router).\n2. Kiểm tra cấu hình tường lửa (firewall), quy tắc định tuyến hoặc NAT gateway xem có bị chặn cổng MQTT đột xuất hay không.\n3. Theo dõi công cụ mô phỏng mạng (`tc`/`netem`) nếu hệ thống đang chạy trong môi trường thử nghiệm/giả lập sự cố mạng."
+ },
+ "base_case": "wan_outage_v10",
+ "repeat": 2
+}

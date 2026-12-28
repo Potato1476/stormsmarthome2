@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v8_r0",
+ "scenario": "wan_outage",
+ "seed": 20261733,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1125-153",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20975,
+  "output_tokens": 1703,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0106
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.95,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại thời điểm t = 1110s, queue_depth tăng từ 0.0 lên 15.91 batch và flush_latency_ms nhảy vọt từ nền ~800ms lên 10009.14 ms (đồng thời).",
+   "Tại t = 1125s (mở incident INC-1125-153), queue_depth đạt 31.83 batch (vượt ngưỡng WARNING >= 30) và flush_latency_ms đạt 10177.28 ms (vượt ngưỡng WARNING >= 5000), khiến controller chuyển mode sang CRITICAL.",
+   "Trong suốt thời gian sự cố, queue_depth tăng tuyến tính đều đặn với tốc độ ~1.06 batch/s (đạt đỉnh 2180.29 batch tại t = 3135s) trong khi flush_latency_ms duy trì kẹt ở mức publish timeout ~9000 - 10000 ms.",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (không có onset).",
+   "Hệ thống hồi phục hoàn toàn từ t = 3360s khi queue_depth giảm về 0 và giữ ổn định đến khi đóng incident tại t = 3555s."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy đến mức tối đa 2180.29 batch do gián đoạn kết nối WAN, flush latency kẹt ở mức timeout ~10 giây trong suốt thời gian xảy ra sự cố (từ t = 1110s đến t = 3360s) nhưng không bị mất dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa fog gateway và cloud (đường cáp, thiết bị định tuyến, nhà mạng).",
+   "Kiểm tra cấu hình QoS và luật tường lửa / iptables / tc netem trên gateway biên.",
+   "Theo dõi nhật ký MQTT broker và dịch vụ mạng trên Cloud EC2 để phòng ngừa sự cố lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1125-153\n\n## Tóm tắt\nIncident **INC-1125-153** xảy ra vào thời điểm tương đối $t = 1125\\text{s}$ và kéo dài đến $t = 3555\\text{s}$ (tổng thời gian 2430 giây). Nguyên nhân gốc rễ là **sự cố đứt/gián đoạn hoàn toàn kết nối WAN (wan_outage)** giữa các gateway biên và cloud, khiến dữ liệu phải lưu trữ tạm thời tại hàng đợi store-and-forward và các lần flush bị timeout.\n\n## Dòng thời gian\n- **$t = 1110\\text{s}$**: Khởi phát sự cố đồng thời trên cả hai tín hiệu: `queue_depth` tăng từ $0$ lên $15.91\\text{batch}$ và `flush_latency_ms` nhảy vọt từ mức nền $785.63\\text{ms}$ lên $10009.14\\text{ms}$.\n- **$t = 1125\\text{s}$**: Mở incident **INC-1125-153** ở mức **CRITICAL**. `queue_depth` đạt $31.83\\text{batch}$ (vượt rào WARNING $\\ge 30$) và `flush_latency_ms` đạt $10177.28\\text{ms}$ (vượt rào WARNING $\\ge 5000$). Controller chuyển mode từ NORMAL sang CRITICAL.\n- **$t = 1125\\text{s} \\to 3135\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn (với tốc độ khoảng $1.06\\text{batch/s}$) đạt đỉnh $2180.29\\text{batch}$, trong khi `flush_latency_ms` duy trì ổn định ở mức timeout khoảng $9000 - 10000\\text{ms}$. `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường.\n- **$t = 3180\\text{s} \\to 3360\\text{s}$**: Kết nối WAN hồi phục, hàng đợi bắt đầu xả nhanh về $0\\text{batch}$ tại $t = 3360\\text{s}$.\n- **$t = 3435\\text{s} \\to 3555\\text{s}$**: Controller hạ thang qua DEGRADED và chính thức đóng incident về NORMAL tại $t = 3555\\text{s}$.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt hẳn WAN)**: Kết nối mạng giữa gateway biên và cloud bị mất hoàn toàn trong khoảng thời gian từ $t = 1110\\text{s}$ đến $t = 3180\\text{s}$. Đặc trưng rõ ràng của nguyên nhân này là `queue_depth` tăng tuyến tính liên tục và `flush_latency_ms` kẹt cố định ở mức publish timeout (~10 giây), trong khi các chỉ số phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn không bị ảnh hưởng.\n\n## Bằng chứng\n1. `queue_depth` khởi phát tăng từ $t = 1110\\text{s}$, đạt đỉnh $2180.29\\text{batch}$ tại $t = 3135\\text{s}$.\n2. `flush_latency_ms` nhảy vọt lên $10009.14\\text{ms}$ tại $t = 1110\\text{s}$ và duy trì ở mức timeout ~$10\\text{s}$ trong suốt sự cố.\n3. Không ghi nhận bất kỳ dấu hiệu bất thường nào từ các tín hiệu phía cloud (`cloud_capacity` trung bình $\\sim 0.049$, `cloud_fail_rate` $= 0.0$).\n4. Nhật ký quyết định của controller ghi nhận kích hoạt mode CRITICAL tại $t = 1125\\text{s}$ do vượt ngưỡng bảo vệ.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị router, và đường truyền cáp kết nối từ các gateway biên lên cloud.\n2. Kiểm tra log của MQTT broker trên Cloud EC2 trong khung giờ $t = 1110\\text{s} - 3180\\text{s}$.\n3. Đảm bảo dung lượng đĩa của store-and-forward trên các gateway đủ lớn để chịu đựng các đợt gián đoạn WAN kéo dài tương tự (trên 2200 batch)."
+ },
+ "base_case": "wan_outage_v8",
+ "repeat": 0
+}

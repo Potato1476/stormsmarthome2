@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v7_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261732,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-290",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19674,
+  "output_tokens": 1319,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.75,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800 ms (tại t_rel=900) lên đỉnh ~20,960.4 ms (tại t_rel=4725), vượt ngưỡng WARNING 5000 ms và CRITICAL 15000 ms",
+   "queue_depth luôn giữ ở mức 0.0 tuyệt đối trong suốt toàn bộ sự cố (từ t_rel=900 đến t_rel=5700)",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.03 - 0.07, trung bình 0.05)",
+   "Controller ghi nhận chuyển sang DEGRADED tại t_rel=1020 do flush_latency_ms drift tích lũy và leo thang lên CRITICAL tại t_rel=3795 khi flush_latency_ms đạt 13299.6 ms"
+  ],
+  "impact": "Độ trễ gửi dữ liệu lên cloud (flush_latency_ms) tăng cao nghiêm trọng (đạt đỉnh ~20.96s), kích hoạt chế độ CRITICAL của hệ thống nhưng không làm mất dữ liệu (queue_depth = 0 do WAN vẫn hoạt động và các flush vẫn hoàn thành thay vì bị timeout chết).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên (CPU/Memory/Network I/O) của các dịch vụ Cloud / EC2 nhận dữ liệu flush",
+   "Kiểm tra đường ống xử lý phía cloud (bolt merge) xem có hiện tượng nghẽn cổ chai xử lý dù capacity ghi nhận thấp hay không",
+   "Xem xét điều chỉnh ngưỡng cảnh báo flush_latency_ms hoặc tối ưu hóa payload nén GZIP (tăng level GZIP từ 6 lên 9) nếu phía cloud bị chậm xử lý"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-1020-290)\n\n## 1. Tóm tắt\nIncident `INC-1020-290` bắt đầu từ `t_rel=1020` và được đóng cưỡng bức tại `t_rel=5760`. Hệ thống ghi nhận trạng thái đỉnh là `CRITICAL` do độ trễ flush (`flush_latency_ms`) tăng trưởng liên tục và vượt ngưỡng nghiêm trọng.\n\n## 2. Dòng thời gian\n- **t_rel = 900 - 1020**: `flush_latency_ms` bắt đầu trôi tăng từ ~911.8 ms, kích hoạt cảnh báo CUSUM drift tích lũy vượt `8.0σ`.\n- **t_rel = 1020**: Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 2700**: `flush_latency_ms` vượt ngưỡng `WARNING` (5000 ms), ghi nhận ở mức `5082.9 ms`.\n- **t_rel = 3795**: Controller leo thang lên mức `CRITICAL` khi `flush_latency_ms` đạt `13299.6 ms`.\n- **t_rel = 3975**: `flush_latency_ms` vượt ngưỡng `CRITICAL` (15000 ms), đạt đỉnh cao nhất `20,960.4 ms` vào `t_rel = 4725` và duy trì phẳng ở mức cao cho đến hết phiên đo.\n\n## 3. Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**: \n- `flush_latency_ms` tăng trôi dần đều từ ~800 ms lên đỉnh ~20.96 s trong khi `queue_depth` giữ nguyên ở mức `0.0` tuyệt đối. Theo tài liệu phân biệt, hiện tượng queue = 0 kết hợp với flush latency tăng cao và dao động cho thấy WAN vẫn hoàn toàn sống (không bị đứt hẳn như timeout 10s cố định và không tích lũy batch ở đĩa), nhưng phía cloud xử lý ngày càng chậm (cloud degradation).\n\n## 4. Bằng chứng\n- **flush_latency_ms**: Tăng liên tục từ `911.81 ms` (t_rel=900) lên đỉnh `20,960.42 ms` (t_rel=4725).\n- **queue_depth**: Duy trì hoàn toàn ở mức `0.0` trong suốt thời gian diễn ra sự cố.\n- **cloud_capacity**: Giữ nguyên ở mức nền thấp (~0.03 - 0.07, trung bình 0.05).\n- **Controller Decisions**: Chuyển DEGRADED tại `t_rel=1020` và CRITICAL tại `t_rel=3795`.\n\n## 5. Khuyến nghị\n1. Kiểm tra tải CPU, RAM và network I/O tại các EC2 instance / dịch vụ tiếp nhận flush phía Cloud.\n2. Kiểm tra hiệu năng của bolt merge phía cloud xem có điểm nghẽn xử lý dữ liệu đến.\n3. Cân nhắc tăng mức nén GZIP (lên mức 9) từ gateway để giảm kích thước payload mạng truyền lên cloud."
+ },
+ "base_case": "cloud_degradation_v7",
+ "repeat": 2
+}

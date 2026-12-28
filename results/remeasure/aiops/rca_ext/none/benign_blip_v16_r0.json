@@ -1,0 +1,48 @@
+{
+ "case": "benign_blip_v16_r0",
+ "scenario": "benign_blip",
+ "seed": 20261741,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1755-420",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23137,
+  "output_tokens": 1380,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0104
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.842,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1755-420 tồn cư từ t_rel = 1755 đến t_rel = 2205 (kéo dài 450 giây).",
+   "Peak mode là DEGRADED với 23 raw events.",
+   "Tín hiệu queue_depth duy trì hoàn toàn ổn định ở mức 0.0 (hoặc dao động nhỏ thoáng qua 21.74 tại t=1740 rồi lập tức về 0), không có hiện tượng tích lũy hàng đợi store-and-forward.",
+   "flush_latency_ms dao động bình thường quanh nền ~800 ms (từ 553.94 ms đến 959.13 ms, hoàn toàn nằm dưới ngưỡng cảnh báo 5000 ms).",
+   "cloud_capacity dao động ổn định quanh mức thấp ~0.04 - 0.07 (ngưỡng cảnh báo là 0.60).",
+   "cloud_fail_rate hoàn toàn bằng 0.0 trong suốt thời gian diễn ra incident.",
+   "Cơ chế CUSUM của detector kích hoạt cảnh báo do drift tích lũy vượt 8.0σ của queue_depth trong khi giá trị thực tế không có sự cố vận hành WAN hay cloud thực sự."
+  ],
+  "impact": "Hệ thống không chịu thiệt hại về hiệu năng hay mất dữ liệu; các chỉ báo vận hành (queue, latency, capacity, fail rate) đều ở mức bình thường. Tuy nhiên, CUSUM gây kích hoạt trạng thái DEGRADED giả (false positive).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng nhạy cảm/trọng số của thuật toán CUSUM detector đối với queue_depth để tránh các cảnh báo giả (false positive) khi tín hiệu thực tế không thay đổi xu hướng rõ rệt.",
+   "Theo dõi thêm các chu kỳ tiếp theo của vòng điều khiển MAPE-K để đảm bảo không có hiện tượng trôi drift lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1755-420\n\n### 1. Tóm tắt\nIncident `INC-1755-420` được ghi nhận từ thời điểm `t_rel = 1755` đến `t_rel = 2205` (kéo dài 450 giây) với đỉnh trạng thái (peak mode) là `DEGRADED`. Tuy nhiên, qua kiểm tra chi tiết các tín hiệu vận hành thực tế, đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM kích hoạt nhầm, hệ thống hoàn toàn bình thường và không có sự cố hạ tầng nào xảy ra.\n\n### 2. Dòng thời gian (Timeline)\n- **t_rel = 1740**: `queue_depth` ghi nhận một điểm nhọn nhỏ đạt `21.74` trước khi nhanh chóng trở về `0.0`.\n- **t_rel = 1755**: Vòng điều khiển chuyển trạng thái từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth` (giá trị thực tế lúc này là `0.0`, z = `-0.33`).\n- **t_rel = 1755 – 2205**: Hệ thống duy trì ở trạng thái `DEGRADED` trong 23 raw events nhưng mọi chỉ số vận hành đều hoàn toàn bình thường.\n- **t_rel = 2205**: Vòng điều khiển hạ thang và đưa hệ thống trở lại trạng thái `NORMAL`.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- **no_incident**: Không có sự cố hạ tầng (WAN outage, WAN degradation, cloud degradation hay edge overload). Nguyên nhân kích hoạt incident là do CUSUM detector nhạy cảm với biến động nhỏ/nhiễu thống kê dẫn đến cảnh báo giả.\n\n### 4. Bằng chứng cụ thể (Evidence)\n- **queue_depth**: Duy trì ổn định tuyệt đối ở mức `0.0` (ngoại trừ một điểm nhọn thoáng qua `21.74` tại `t=1740`), hoàn toàn không có hiện tượng tích lũy batch (`WARN >= 30`).\n- **flush_latency_ms**: Dao động ổn định trong khoảng từ `553.94 ms` đến `959.13 ms`, bám rất sát giá trị baseline trung bình `~818.6 ms` và thấp hơn rất nhiều so với ngưỡng cảnh báo `5000 ms`.\n- **cloud_capacity**: Duy trì ở mức thấp từ `0.02` đến `0.07`, cách rất xa ngưỡng cảnh báo `0.60`.\n- **cloud_fail_rate**: Giữ nguyên ở mức `0.0` trong toàn bộ thời gian đo.\n\n### 5. Khuyến nghị (Recommended Actions)\n- Điều chỉnh và tinh chỉnh lại độ nhạy của thuật toán CUSUM detector cho tín hiệu `queue_depth` để hạn chế các trường hợp báo động giả (false positive) do nhiễu thống kê nhỏ.\n- Không cần thực hiện can thiệp phần cứng hay khởi động lại dịch vụ vì các dịch vụ Fog-Cloud vẫn đang vận hành ổn định."
+ },
+ "base_case": "benign_blip_v16",
+ "repeat": 0
+}

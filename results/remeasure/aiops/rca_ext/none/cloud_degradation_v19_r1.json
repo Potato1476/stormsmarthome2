@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v19_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261744,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-930-325",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 16491,
+  "output_tokens": 1444,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 11.8,
+  "cost_usd": 0.0086
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.722,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi từ nền ~800 ms lúc t=900 s lên ~1.48s lúc t=1200 s, đạt ~11.1 s lúc t=2805 s và chạm đỉnh 20,997.5 ms lúc t=4830 s",
+   "queue_depth luôn giữ bằng 0.0 trong suốt toàn bộ thời gian diễn ra incident (từ t=900 s đến t=5865 s)",
+   "controller ghi nhận sự kiện chuyển mode DEGRADED lúc t=930 s do CUSUM phát hiện drift tích lũy vượt 8.0σ trên flush_latency_ms, và chuyển CRITICAL lúc t=3000 s khi flush_latency_ms đạt 14,104.6 ms vượt ngưỡng cảnh báo 5000 ms",
+   "cloud_fail_rate và cloud_capacity không ghi nhận bất thường hoặc nghẽn ở phía cloud"
+  ],
+  "impact": "Flush latency tăng cao liên tục vượt ngưỡng CRITICAL (đỉnh điểm ~21 s), gây suy thoái hiệu năng hệ thống fog-cloud nhưng không làm mất dữ liệu vì store-and-forward queue vẫn duy trì bằng 0 (WAN vẫn truyền tải được dữ liệu, không bị đứt hẳn).",
+  "recommended_actions": [
+   "Kiểm tra băng thông và độ trễ mạng WAN (đường truyền mạng từ fog gateway lên cloud) bằng công cụ tc/netem hoặc ping/traceroute.",
+   "Kiểm tra tài nguyên mạng và cấu hình QoS trên router biên fog gateway.",
+   "Xem xét điều chỉnh các núm phân bố của controller (ví dụ tăng GZIP level hoặc tinh chỉnh chiến lược flush) nếu hiện tượng nghẽn đường truyền WAN mang tính chất thường xuyên."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-930-325\n\n## Tóm tắt\nIncident **INC-930-325** được vòng điều khiển MAPE-K phát hiện lúc `t = 930 s` và bị đóng cưỡng bức lúc `t = 5865 s` khi phiên đo kết thúc. Hệ thống ghi nhận trạng thái đỉnh là `CRITICAL` do chỉ số `flush_latency_ms` leo thang nghiêm trọng, đạt đỉnh điểm `20,997.5 ms`.\n\n## Dòng thời gian\n- **t = 930 s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` sau khi detector CUSUM phát hiện `flush_latency_ms` drift tích luỹ vượt `8.0σ` (`value = 993.2 ms`, `z = 0.84`).\n- **t = 900 s – 1200 s**: `flush_latency_ms` tăng trôi từ `983.7 ms` lên `1,484.2 ms`.\n- **t = 2805 s**: `flush_latency_ms` vượt mốc 10 giây (`11,127.9 ms`).\n- **t = 3000 s**: Controller leo thang lên mode `CRITICAL` khi `flush_latency_ms` đạt `14,104.6 ms` (vượt ngưỡng WARN 5000 ms).\n- **t = 4830 s**: `flush_latency_ms` đạt đỉnh cao nhất của incident: `20,997.5 ms`.\n- **t = 5865 s**: Phiên đo kết thúc, incident bị đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud/WAN Degradation (Suy thoái mạng WAN / Cloud)**: Dựa trên phân biệt then chốt của kiến trúc Fog-Cloud, `queue_depth` luôn duy trì tuyệt đối ở mức **0.0** trong toàn bộ incident, kết hợp với việc `flush_latency_ms` tăng trôi liên tục (không kẹt cứng ở timeout 10s hay queue tăng tuyến tính), chứng minh rằng **WAN không bị đứt hẳn** nhưng đường truyền gặp tình trạng **suy thoái nghiêm trọng (WAN degradation)** làm độ trễ truyền dữ liệu lên cloud tăng vọt vượt ngưỡng 20 giây.\n\n## Bằng chứng\n1. **flush_latency_ms**: Tăng trôi từ nền ~800 ms lên ~1.48 s lúc t=1200 s, leo lên ~11.1 s lúc t=2805 s và chạm đỉnh `20,997.5 ms` lúc t=4830 s.\n2. **queue_depth**: Duy trì ổn định ở mức `0.0` trong suốt toàn bộ thời gian đo (từ t=900 s đến t=5865 s), xác nhận không có hiện tượng nghẽn hàng đợi store-and-forward hay đứt WAN.\n3. **Controller Decisions**: Ghi nhận 2 bước chuyển mode đúng quy tắc hysteresis: `NORMAL -> DEGRADED` (t=930 s, CUSUM drift > 8.0σ) và `DEGRADED -> CRITICAL` (t=3000 s, latency 14.1 s >= 5000 ms).\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ, packet loss) giữa fog gateway và cloud bằng `ping`, `traceroute` hoặc `tc/netem`.\n2. Kiểm tra tải trên các interface mạng của gateway biên fog để phát hiện nghẽn cổ chai cục bộ.\n3. Xem xét điều chỉnh các núm phân bố (ví dụ: tăng mức nén GZIP lên 9) để giảm dung lượng payload qua đường truyền WAN đang bị suy thoái."
+ },
+ "base_case": "cloud_degradation_v19",
+ "repeat": 1
+}

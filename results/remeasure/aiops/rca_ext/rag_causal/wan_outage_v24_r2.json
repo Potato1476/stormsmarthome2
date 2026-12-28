@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v24_r2",
+ "scenario": "wan_outage",
+ "seed": 20261749,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-825-203",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27402,
+  "output_tokens": 1566,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.3,
+  "cost_usd": 0.0121
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục tuyến tính từ 0.0 batch ở t=795s lên đỉnh 1635.87 batch tại t=3015s với tốc độ tăng ~0.76 batch/s",
+   "flush_latency_ms nhảy vọt từ mức nền ~727-942 ms lên kẹt ở mức timeout ~8500-9957 ms (đỉnh 10194.48 ms) từ t=810s đến t=3015s",
+   "queue_depth giảm nhanh về 0 tuyệt đối từ t=3195s, đánh dấu WAN hồi phục và xả queue thành công",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (không lệch khỏi baseline) trong suốt sự cố"
+  ],
+  "impact": "Hàng đợi store-and-forward trên các gateway biên tích lũy lên tới 1635.87 batch dữ liệu do WAN bị đứt hoàn toàn, khiến các lần flush lên cloud gặp publish timeout (~10s). Không có dữ liệu bị mất mát nhờ cơ chế store-and-forward, hệ thống tự động hồi phục hoàn toàn sau khi WAN thông trở lại vào thời điểm t=3195s.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến biên (router/gateway) tại các vị trí kết nối lên cloud",
+   "Kiểm tra log mạng và rule tường lửa (firewall/security group) xem có hiện tượng chặn port MQTT hoặc timeout kết nối TCP không",
+   "Theo dõi mức độ sử dụng băng thông WAN và kiểm tra công cụ tc/netem nếu có giả lập sự cố mạng"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-825-203\n\n## Tóm tắt\nIncident **INC-825-203** bắt đầu lúc `t = 825s` (khởi phát từ `t = 810s`) và kéo dài đến `t = 3375s` (tổng thời gian 2550 giây). Hệ thống ghi nhận trạng thái **CRITICAL** do gián đoạn kết nối WAN hoàn toàn (mất kết nối mạng giữa biên và cloud), dẫn đến việc dữ liệu phải tích lũy tại hàng đợi store-and-forward và các lệnh flush bị timeout.\n\n## Dòng thời gian\n- **t = 750s – 795s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms` dao động quanh mức nền ~700-942 ms).\n- **t = 810s**: Khởi phát đồng thời: `queue_depth` bắt đầu tăng lên (`11.05 batch`) và `flush_latency_ms` nhảy vọt lên `8570.75 ms`.\n- **t = 825s**: Controller ghi nhận cảnh báo và chuyển mode lên **CRITICAL** (mở incident).\n- **t = 825s – 3015s**: `queue_depth` tăng tuyến tính đều đặn từ `22.11 batch` lên đỉnh `1635.87 batch` (với tốc độ ~0.76 batch/s). Trong khi đó, `flush_latency_ms` duy trì ở mức timeout cao liên tục quanh `8500 - 9957 ms` (đỉnh `10194.48 ms`).\n- **t = 3060s – 3150s**: WAN phục hồi, hàng đợi bắt đầu được xả nhanh chóng (`1163.37 batch` -> `690.87 batch` -> `218.37 batch`).\n- **t = 3195s**: `queue_depth` giảm về `0.0 batch`, `flush_latency_ms` trở lại mức nền bình thường (~801 ms).\n- **t = 3375s**: Controller hạ thang trạng thái về **NORMAL**, kết thúc incident.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt WAN hoàn toàn): Tín hiệu đặc trưng của đứt WAN xuất hiện rõ ràng: `queue_depth` tăng tuyến tính ổn định với tốc độ ~0.76 batch/s (đạt đỉnh 1635.87 batch) kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout (~10,000 ms). Các chỉ số phía cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường, khẳng định sự cố nằm ở đường truyền WAN từ biên lên cloud chứ không phải do cloud suy thoái.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng từ `0.0` (tại `t = 795s`) lên `1635.87` batch (tại `t = 3015s`), sau đó xả sạch về `0.0` tại `t = 3195s`.\n2. **Flush Latency**: Nhảy vọt từ mức nền `811.56 ms` lên `8570.75 ms` tại `t = 810s` và duy trì ở mức timeout quanh `9000 - 10194.48 ms` trong suốt thời gian gián đoạn.\n3. **Cloud Metrics**: `cloud_capacity` (trung bình ~0.046) và `cloud_fail_rate` (= 0.0) hoàn toàn không có bất kỳ độ lệch nào, loại trừ nguyên nhân từ phía Cloud.\n\n## Khuyến nghị\n1. Kiểm tra tình trạng vật lý của đường truyền WAN, thiết bị định tuyến (router/gateway) tại các trạm biên.\n2. Kiểm tra cấu hình tường lửa (firewall), thiết bị trung gian hoặc nhà mạng cung cấp dịch vụ WAN xem có hiện tượng rớt gói tin hoặc chặn cổng MQTT.\n3. Theo dõi log hệ thống store-and-forward để đảm bảo quá trình xả hàng đợi diễn ra an toàn sau khi mạng hồi phục."
+ },
+ "base_case": "wan_outage_v24",
+ "repeat": 2
+}

@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v24_r0",
+ "scenario": "benign_blip",
+ "seed": 20261749,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-930-456",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 20355,
+  "output_tokens": 1243,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.762,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 915, queue_depth chỉ đạt 17.93 batch (nhỏ hơn nhiều ngưỡng cảnh báo WARN >= 30 và CRIT >= 300), sau đó lập tức trở về 0.0 batch từ t_rel = 930 đến hết phiên đo.",
+   "flush_latency_ms dao động bình thường quanh nền 700 - 1000 ms (tại t_rel = 930 là 837.14 ms, xa ngưỡng WARN >= 5000 ms) và không có xu hướng trôi tăng dần.",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.04 - 0.07 (dưới ngưỡng 0.60) và cloud_fail_rate luôn bằng 0.0 fail/s trong suốt thời gian từ t_rel = 800 đến 1500.",
+   "Controller ghi nhận nhịp tăng nhẹ thoáng qua kích hoạt CUSUM tại t_rel = 930 (z = -0.33, drift tích luỹ vượt 8.0σ) nhưng hệ thống tự ổn định và chuyển lại trạng thái NORMAL tại t_rel = 1380."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hoặc người dùng; đây chỉ là một biến động nhỏ (blip) thoáng qua dưới ngưỡng vận hành.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý vì hệ thống tự phục hồi hoàn toàn.",
+   "Theo dõi thêm thuật toán CUSUM nếu hiện tượng báo động giả lặp lại nhiều lần."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-930-456\n\n## 1. Tóm tắt\nIncident `INC-930-456` được ghi nhận từ thời điểm `t_rel = 930` đến `1380` với đỉnh trạng thái là `DEGRADED`. Tuy nhiên, việc kiểm tra chi tiết các chỉ số vận hành cho thấy đây chỉ là một biến động nhẹ (blip) thoáng qua, không gây ảnh hưởng đến hiệu năng hệ thống. Do đó, kết luận nguyên nhân gốc là **không có sự cố thực sự (`no_incident`)**.\n\n## 2. Dòng thời gian\n- **t_rel = 915**: `queue_depth` ghi nhận một điểm nhô nhẹ lên `17.93` batch trước khi sụt về `0.0`.\n- **t_rel = 930**: CUSUM kích hoạt cảnh báo do drift tích luỹ vượt `8.0σ` (dù giá trị `queue_depth = 0.0`, z = `-0.33`), controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 930 - 1380**: Toàn bộ các tín hiệu (`queue_depth`, `flush_latency_ms`, `cloud_capacity`, `cloud_fail_rate`) vận hành hoàn toàn bình thường trong giới hạn nền.\n- **t_rel = 1380**: Controller hạ thang và chuyển trạng thái hệ thống trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\nKhông có sự cố thực sự (`no_incident`). Đây là hiện tượng dao động biên độ nhỏ trong thời gian ngắn, kích hoạt nhầm bộ phát hiện CUSUM của vòng điều khiển thống kê do tích luỹ drift nhỏ, hệ thống tự động ổn định và đóng incident mà không cần can thiệp.\n\n## 4. Bằng chứng\n- `queue_depth` tại đỉnh điểm chỉ đạt `17.93` batch (`t_rel = 915`) và `0.0` batch tại thời điểm mở incident (`t_rel = 930`), hoàn toàn nằm dưới ngưỡng cảnh báo (`WARN >= 30`, `CRIT >= 300`).\n- `flush_latency_ms` dao động ổn định trong khoảng `628.62 ms` đến `1000.58 ms` (nền trung bình ~`790 ms`), không vượt ngưỡng cảnh báo (`WARN >= 5000 ms`).\n- `cloud_capacity` duy trì ở mức thấp từ `0.03` đến `0.07` (dưới ngưỡng `0.60`).\n- `cloud_fail_rate` giữ nguyên mức `0.0 fail/s` trong toàn bộ khoảng thời gian điều tra.\n\n## 5. Khuyến nghị\n- Không cần thực hiện hành động khắc phục nào do hệ thống tự vận hành bình thường.\n- Theo dõi độ nhạy của bộ phát hiện CUSUM nếu hiện tượng báo động giả lặp lại thường xuyên."
+ },
+ "base_case": "benign_blip_v24",
+ "repeat": 0
+}

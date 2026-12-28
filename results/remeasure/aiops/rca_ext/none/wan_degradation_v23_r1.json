@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v23_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261748,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-900-262",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 7278,
+  "output_tokens": 1521,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.6,
+  "cost_usd": 0.006
+ },
+ "n_messages": 2,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ t=885s (3.79 batch) lên đỉnh t=2640s (447.79 batch) với tốc độ tăng đều ~0.2-0.25 batch/s (đạt peak queue 451.58 batch), sau đó xả về 0 lúc t=2730s",
+   "flush_latency_ms dao động trong khoảng 1600ms - 3400ms (trung bình ~2300-3400ms, peak 3433.36ms), không bị kẹt ở mức timeout 10000ms",
+   "cloud_capacity duy trì ổn định ở mức nền ~0.04 - 0.07 (dưới ngưỡng cảnh báo 0.60) và cloud_fail_rate = 0.0 xuyên suốt sự cố"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy tối đa 451.58 batch do WAN bị suy thoái hiệu năng truyền dẫn, nhưng toàn bộ dữ liệu được giữ lại an toàn và tự động xả sạch về 0 sau khi WAN phục hồi, không gây mất mát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa biên (fog) và cloud (băng thông, độ trễ mạng, packet loss)",
+   "Kiểm tra thiết bị mạng/router biên hoặc cấu hình QoS/Traffic Shaping (tc/netem)",
+   "Theo dõi cấu hình núm phân bố flush/GZIP của controller MAPE-K để tối ưu hóa trong điều kiện WAN băng thông thấp"
+  ],
+  "report_vi": "# Báo cáo Sự cố INC-900-262\n\n## Tóm tắt\nSự cố `INC-900-262` bắt đầu tại `t=900s` khi vòng điều khiển ghi nhận cảnh báo `WARNING` do `queue_depth` và `flush_latency_ms` vượt baseline, leo thang lên mức `CRITICAL` tại `t=1965s` do queue vượt ngưỡng 30 batch (`277.02 batch`), và kết thúc phục hồi về `NORMAL` lúc `t=2895s`. Nguyên nhân gốc là **WAN degradation** (WAN suy thoái).\n\n## Dòng thời gian\n- **t = 900s**: Hệ thống chuyển từ `NORMAL` sang `DEGRADED` do queue_depth = 7.59 batch (z=6.3) và flush_latency_ms = 3184.36 ms (z=7.15).\n- **t = 885s - 2640s**: `queue_depth` tăng đều đặn từ 3.79 batch lên đỉnh 447.79 batch (peak ghi nhận 451.58 batch). `flush_latency_ms` dao động cao trong khoảng 1,600 ms đến 3,433.36 ms.\n- **t = 1965s**: Controller nâng mức cảnh báo lên `CRITICAL` do queue_depth đạt 277.02 batch (vượt ngưỡng cảnh báo 30 batch).\n- **t = 2685s - 2730s**: `flush_latency_ms` giảm về mức nền (~811.75 ms) và `queue_depth` xả sạch về 0.0 batch.\n- **t = 2775s - 2895s**: Controller hạ dần mức cảnh báo qua `DEGRADED` và chính thức đóng incident về `NORMAL` tại `t=2895s`.\n\n## Nguyên nhân gốc\n**WAN degradation (WAN suy thoái)**. \n- Dữ liệu `flush_latency_ms` dao động trong khoảng 1,500ms – 3,433ms (cao hơn nền bình thường ~783ms nhưng chưa chạm mức timeout 10,000ms của đứt WAN hoàn toàn).\n- Hàng đợi `queue_depth` tăng dần đều cho thấy khả năng gửi dữ liệu vẫn tồn tại nhưng bị nghẽn/chậm, khiến store-and-forward phải tích lũy batch thay vì xả kịp thời.\n- Phía cloud hoàn toàn bình thường (`cloud_capacity` ổn định ở mức ~0.04 - 0.07, `cloud_fail_rate` = 0.0).\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Tăng từ `3.79` batch (`t=885s`) lên đỉnh `447.79` batch (`t=2640s`), đạt peak thực tế `451.58` batch, sau đó xả về `0.0` batch (`t=2730s`).\n2. **Flush Latency**: Duy trì mức cao dao động từ `1,648.2 ms` đến `3,433.36 ms` trong suốt thời gian diễn ra sự cố, trước khi trở về mức nền `~780 - 800 ms` lúc `t=2685s`.\n3. **Cloud Metrics**: `cloud_capacity` ổn định quanh `0.04 - 0.07` (xa ngưỡng 0.60), và `cloud_fail_rate` giữ nguyên ở mức `0.0` xuyên suốt incident.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền mạng WAN (băng thông, độ trễ, hiện tượng nghẽn mạng hoặc rớt gói tin).\n2. Kiểm tra cấu hình QoS, router biên hoặc thiết lập giới hạn lưu lượng (traffic shaping/netem) trên đường uplink.\n3. Xem xét điều chỉnh núm phân bố flush hoặc GZIP của controller MAPE-K để thích ứng tốt hơn khi đường truyền WAN bị suy giảm hiệu năng."
+ },
+ "base_case": "wan_degradation_v23",
+ "repeat": 1
+}

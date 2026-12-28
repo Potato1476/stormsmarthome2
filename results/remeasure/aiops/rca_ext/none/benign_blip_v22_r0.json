@@ -1,0 +1,48 @@
+{
+ "case": "benign_blip_v22_r0",
+ "scenario": "benign_blip",
+ "seed": 20261747,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1290-444",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 29829,
+  "output_tokens": 2557,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 11.8,
+  "cost_usd": 0.0153
+ },
+ "n_messages": 8,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.864,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1290-444 opened at t=1290s and resolved at t=1740s, lasting 450s with peak mode DEGRADED",
+   "CUSUM detector triggered warning due to a cumulative drift exceeding 8.0σ on queue_depth with value 0.0 at t=1290s and t=1950s",
+   "Actual queue_depth remained at 0.0 (or a momentary blip of 15.57 at t=1275s and t=1935s, which is well below the WARN threshold of 30)",
+   "Flush latency stayed around normal baseline levels (~572ms to 1072ms, far below the WARN threshold of 5000ms)",
+   "Cloud capacity remained stable at ~0.03 to 0.07 (normal baseline ~0.05, far below the 0.60 threshold)",
+   "Cloud fail rate remained at 0.0 throughout the period"
+  ],
+  "impact": "Hệ thống hoàn toàn bình thường, không có sự cố thực tế. Vòng điều khiển CUSUM đã kích hoạt cảnh báo giả (false positive) do dao động nhiễu nhỏ tích lũy, làm chuyển mode sang DEGRADED nhưng không ảnh hưởng đến dịch vụ hoặc tính toàn vẹn dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh độ nhạy của thuật toán CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) từ nhiễu nền nhỏ.",
+   "Không cần can thiệp phần cứng hoặc mạng vì các chỉ số flush_latency_ms, cloud_capacity và cloud_fail_rate đều hoàn toàn ổn định.",
+   "Theo dõi thêm hành vi của controller nếu hiện tượng CUSUM drift lặp lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1290-444\n\n## 1. Tóm tắt\nIncident **INC-1290-444** được ghi nhận mở từ giây thứ `1290` và đóng lại vào giây thứ `1740` (tổng thời gian kéo dài 450 giây), đạt đỉnh ở mode `DEGRADED`. Tuy nhiên, qua kiểm tra toàn bộ các chỉ số vận hành thực tế, hệ thống hoàn toàn bình thường và đây là một **cảnh báo giả (false positive)** do CUSUM detector nhầm lẫn với nhiễu tích lũy nhỏ.\n\n## 2. Dòng thời gian\n- **t = 1275s**: Ghi nhận một điểm dữ liệu `queue_depth` nhấp nháy nhẹ ở mức `15.57` (dưới ngưỡng cảnh báo WARN là 30).\n- **t = 1290s**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth` (giá trị đo được tại thời điểm này là `0.0`).\n- **t = 1740s**: Incident được đóng lại, controller chuyển mode trở lại `NORMAL`.\n- **t = 1935s - 1950s**: Xuất hiện một hiện tượng tương tự (nhịp CUSUM drift tương tự, `queue_depth` thoáng qua `15.57` rồi về `0.0`).\n\n## 3. Nguyên nhân gốc\n- **No incident (Không có sự cố)**: Các chỉ số phần cứng, mạng và cloud đều hoàn toàn ổn định trong suốt thời gian diễn ra incident. Thuật toán CUSUM (Cumulative Sum) đã tích lũy các sai số nhỏ từ nhiễu nền của tín hiệu `queue_depth` (vốn có mean rất nhỏ `0.0089` và variance `0.139`) dẫn đến việc vượt ngưỡng 8.0σ không phản ánh một hiện tượng suy giảm thực tế nào.\n\n## 4. Bằng chứng số liệu\n- **queue_depth**: Duy trì ở mức `0.0` tuyệt đối trong toàn bộ incident, ngoại trừ 2 nhịp ngắn đạt `15.57` (tại t=1275s và t=1935s), hoàn toàn nằm dưới ngưỡng WARN (`>= 30`) và CRIT (`>= 300`).\n- **flush_latency_ms**: Dao động bình thường từ `572.68 ms` đến `1072.27 ms` (nền chuẩn ~833 ms), cách rất xa ngưỡng WARN (`>= 5000 ms`).\n- **cloud_capacity**: Duy trì ổn định từ `0.03` đến `0.07` (nền chuẩn ~0.048, cách xa ngưỡng 0.60).\n- **cloud_fail_rate**: Giữ nguyên ở mức `0.0` tuyệt đối.\n\n## 5. Khuyến nghị\n- Tinh chỉnh ngưỡng hoặc tham số nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` để lọc bỏ các biến động nhiễu nhỏ không đáng có.\n- Không yêu cầu thao tác can thiệp hạ tầng hay mạng."
+ },
+ "base_case": "benign_blip_v22",
+ "repeat": 0
+}

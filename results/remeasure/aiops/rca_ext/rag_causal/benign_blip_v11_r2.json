@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v11_r2",
+ "scenario": "benign_blip",
+ "seed": 20261736,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2430-408",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25430,
+  "output_tokens": 1336,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.4,
+  "cost_usd": 0.011
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.842,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2430-408 ghi nhận mode DEGRADED từ t_rel = 2430 đến t_rel = 2880 (tổng thời gian 450s).",
+   "Tín hiệu queue_depth ngoại trừ một spike nhỏ duy nhất đạt 24.83 batch lúc t_rel = 2415 (z = -0.33, dưới ngưỡng WARNING=30), còn lại duy trì hoàn toàn ở mức 0.0 batch.",
+   "flush_latency_ms dao động ổn định trong khoảng 622.72 ms đến 942.39 ms, hoàn toàn nằm gần mức baseline trung bình (789.81 ms) và không vượt ngưỡng cảnh báo (>= 5000 ms).",
+   "cloud_capacity duy trì ổn định ở mức 0.02 đến 0.08 (baseline ~0.047) và cloud_fail_rate giữ ở mức 0.0 tuyệt đối.",
+   "Cơ chế CUSUM kích hoạt cảnh báo do drift tích luỹ giả vượt 8.0σ của queue_depth trong khi các giá trị đo thực tế không phản ánh sự cố hệ thống thực."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay luồng dữ liệu (queue_depth=0, flush_latency bình thường, không có fail rate). Controller chuyển tạm sang mode DEGRADED trong 450 giây do hiện tượng CUSUM drift tích lũy nhạy cảm giả.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và tham số cấu hình của thuật toán CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) khi hệ thống hoạt động bình thường.",
+   "Không cần thực hiện can thiệp hạ tầng hay thay đổi phân bố núm do đây là sự cố giả (no incident)."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-2430-408\n\n## 1. Tóm tắt\nIncident **INC-2430-408** ghi nhận hệ thống chuyển sang mode **DEGRADED** từ thời điểm $t_{rel} = 2430$ đến $t_{rel} = 2880$ (tổng thời lượng 450 giây) do cảnh báo từ thuật toán CUSUM trên tín hiệu `queue_depth`. Tuy nhiên, việc điều tra toàn diện các chuỗi thời gian cho thấy **không có sự cố thực tế** xảy ra trên hệ thống (No Incident).\n\n## 2. Dòng thời gian sự kiện\n- **$t_{rel} = 2415$**: `queue_depth` ghi nhận một biến động nhỏ đạt 24.83 batch.\n- **$t_{rel} = 2430$**: Vòng điều khiển kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM (\"drift tích luỹ vượt 8.0σ\" trên `queue_depth`).\n- **$t_{rel} = 2880$**: Vòng điều khiển hạ thang và khôi phục về mode `NORMAL` sau khi kết thúc chu kỳ.\n\n## 3. Bằng chứng và Phân tích\n- **`queue_depth`**: Ngoại trừ điểm dữ liệu đơn lẻ đạt 24.83 batch tại $t_{rel} = 2415$ (dưới ngưỡng cảnh báo cấu hình $\\ge 30$), toàn bộ chuỗi thời gian còn lại trước, trong và sau incident đều ghi nhận `queue_depth` bằng **0.0 tuyệt đối**.\n- **`flush_latency_ms`**: Dao động ổn định từ **622.72 ms** đến **942.39 ms**, bám sát giá trị baseline trung bình ($\\approx 789.81$ ms) và cách xa ngưỡng cảnh báo ($\\ge 5000$ ms).\n- **`cloud_capacity` & `cloud_fail_rate`**: `cloud_capacity` dao động bình thường từ **0.02 đến 0.08** (baseline $\\approx 0.047$), trong khi `cloud_fail_rate` duy trì ở mức **0.0** suốt toàn bộ phiên đo.\n\n## 4. Nguyên nhân gốc\n- **No Incident (Sự cố giả do CUSUM drift)**: Hiện tượng chuyển mode xuất phát từ độ nhạy tích lũy sai số của thuật toán phát hiện CUSUM trên `queue_depth` (`drift tích luỹ vượt 8.0σ`), trong khi các chỉ số vận hành thực tế hoàn toàn bình thường và không có nghẽn hay lỗi WAN/Cloud nào xảy ra.\n\n## 5. Khuyến nghị cho người vận hành\n1. Tinh chỉnh lại ngưỡng hoặc độ nhạy của thuật toán CUSUM detector đối với tín hiệu `queue_depth` để giảm thiểu các trường hợp báo động giả (false positive).\n2. Không cần thực hiện bất kỳ can thiệp hạ tầng hay thay đổi cấu hình phân bố núm nào vì hệ thống vẫn hoạt động hoàn toàn ổn định."
+ },
+ "base_case": "benign_blip_v11",
+ "repeat": 2
+}

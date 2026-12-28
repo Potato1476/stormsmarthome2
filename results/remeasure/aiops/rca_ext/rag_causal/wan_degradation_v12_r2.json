@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v12_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261737,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-735-241",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 30986,
+  "output_tokens": 1440,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.4,
+  "cost_usd": 0.0129
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.895,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở rel 720 lên peak 264.52 batch ở rel 1890 (tốc độ tích lũy trung bình ~0.24 batch/s) rồi xả về 0 ở rel 1920",
+   "flush_latency_ms dao động cao bất thường từ 1,532 ms đến 4,238 ms (nền chuẩn ~810.33 ms) trong suốt thời gian diễn ra sự cố từ rel 720 đến rel 1890",
+   "cloud_capacity duy trì ổn định ở mức nền thấp ~0.04-0.07 (baseline mean ~0.045) và cloud_fail_rate giữ nguyên ở mức 0.0 trong toàn bộ sự cố",
+   "Incident kéo dài từ rel 735 đến rel 2070 (tổng thời gian 1335 giây) trước khi controller hạ thang về NORMAL"
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên tăng lên đến 264.52 batch do kết nối WAN bị suy thoái và không thể xả dữ liệu kịp thời lên cloud, làm độ trễ flush tăng cao dao động trong khoảng 1,5s - 4,2s nhưng không mất dữ liệu (đã xả thành công về 0 sau khi WAN phục hồi).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (băng thông, độ rớt gói tin, thiết bị mạng trung gian)",
+   "Kiểm tra cấu hình netem / tc trên các interface mạng edge",
+   "Theo dõi các chỉ số phân bố flush factor và cấu hình GZIP của hệ thống controller"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-735-241\n\n## Tóm tắt\nIncident **INC-735-241** bắt đầu từ giây thứ **735** và kết thúc vào giây thứ **2070** (tổng thời gian kéo dài 1335 giây), đạt đỉnh ở mức độ **DEGRADED** với `queue_depth` lên tới **264.52 batch** và `flush_latency_ms` đạt **4,238.62 ms**. Nguyên nhân gốc của sự cố được xác định là **wan_degradation** (WAN suy thoái).\n\n## Dòng thời gian\n- **t_rel = 720s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi ngưỡng nền.\n- **t_rel = 735s**: Controller ghi nhận cảnh báo và chuyển mode từ `NORMAL` sang `DEGRADED` (queue_depth z=6.33, flush_latency_ms drift CUSUM vượt 8.0σ).\n- **t_rel = 720s – 1890s**: `queue_depth` tăng tuyến tính từ 0 batch lên đỉnh **264.52 batch**, trong khi `flush_latency_ms` liên tục dao động ở mức cao bất thường (từ 1,532 ms đến 4,238 ms).\n- **t_rel = 1920s**: Đường truyền WAN hồi phục, hàng đợi (`queue_depth`) xả toàn bộ về **0.0 batch** và `flush_latency_ms` trở về mức nền (~742 ms).\n- **t_rel = 2070s**: Controller xác nhận hệ thống ổn định và chuyển mode từ `DEGRADED` về `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- `queue_depth` tăng chậm và ổn định (tốc độ ~0.24 batch/s, đạt peak 264.52 batch) thay vì tăng dốc đứng kiểu đứt hẳn WAN (~0.8 batch/s, đạt ~1440 batch).\n- `flush_latency_ms` tăng cao bất thường (dao động từ 1.5s đến 4.2s) nhưng các request vẫn thành công (không đạt mức timeout 10,000 ms của đứt WAN).\n- Các chỉ số phía cloud hoàn toàn bình thường (`cloud_capacity` dao động ở mức nền ~0.04 - 0.07, `cloud_fail_rate` = 0.0).\n\n## Bằng chứng\n- Baseline nền `flush_latency_ms` là **810.33 ms** (variance 5562.58), trong khi trong suốt sự cố giá trị này liên tục dao động cao (ví dụ: đỉnh 4,238.62 ms tại t=1260s).\n- Baseline nền `queue_depth` là **0.0016 batch**, trong khi giá trị ghi nhận trong sự cố tăng lên đến **264.52 batch** tại t=1890s.\n- `cloud_fail_rate` duy trì ở mức tuyệt đối **0.0** trong suốt khoảng thời gian từ t=600s đến t=2200s.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (băng thông, hiện tượng nghẽn mạng hoặc rớt gói tin).\n2. Kiểm tra cấu hình QoS và thiết bị mạng trung gian (tc / netem).\n3. Đánh giá lại hiệu năng của các núm phân bố (flush factor) nếu tình trạng suy thoái WAN tiếp diễn."
+ },
+ "base_case": "wan_degradation_v12",
+ "repeat": 2
+}

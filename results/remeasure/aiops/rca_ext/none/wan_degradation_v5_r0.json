@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v5_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261730,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-870-207",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13607,
+  "output_tokens": 1570,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.008
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.958,
+ "grounded_numbers_checked": 24,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-870-207 bắt đầu tại t_rel = 870 s và được giải quyết tại t_rel = 2355 s (kéo dài ~1485 s).",
+   "queue_depth tăng đều đặn với tốc độ tuyến tính ~0.311 batch/s từ 0.0 batch (t_rel = 840) lên đỉnh 391.71 batch (t_rel = 2100) trước khi xả sạch về 0.0 batch tại t_rel = 2160 s.",
+   "flush_latency_ms tăng lên mức dao động trong khoảng 1648.99 ms đến 3127.16 ms (so với baseline trung bình ~800.70 ms), nhưng KHÔNG đạt ngưỡng timeout 10 000 ms của WAN đứt hẳn.",
+   "Controller chuyển từ NORMAL sang DEGRADED tại t_rel = 870 s (do queue_depth = 9.33 và flush_latency_ms = 2144.28 ms), leo thang lên CRITICAL tại t_rel = 1710 s (khi queue_depth đạt 270.47 batch >= ngưỡng cảnh báo 30), và hạ bậc dần về NORMAL lúc t_rel = 2355 s."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy tối đa 391.71 batch dữ liệu do kết nối WAN bị suy thoái (không đứt hoàn toàn), làm tăng độ trễ flush lên mức 1.6s - 3.1s và đẩy hệ thống vào trạng thái CRITICAL trước khi WAN phục hồi và xả hết hàng đợi.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (packet loss, jitter, băng thông).",
+   "Kiểm tra cấu hình QoS và các quy tắc tc/netem trên tuyến mạng WAN.",
+   "Theo dõi tải và tài nguyên mạng của các thiết bị biên gateway trong suốt thời điểm xảy ra suy thoái (t_rel 870 đến 2130)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-870-207\n\n### 1. Tóm tắt\nIncident **INC-870-207** ghi nhận hệ thống Fog–Cloud chuyển sang trạng thái **CRITICAL** do hàng đợi (`queue_depth`) tăng cao liên tục, đạt đỉnh **391.71 batch**, đi kèm độ trễ flush (`flush_latency_ms`) tăng cao dao động trong khoảng **1.6s - 3.1s**. Sự cố bắt đầu từ `t_rel = 870 s` và được giải quyết hoàn toàn vào `t_rel = 2355 s` khi đường truyền WAN hồi phục và xả toàn bộ dữ liệu tồn đọng.\n\n### 2. Dòng thời gian\n- **`t_rel = 870 s`**: Hệ thống chuyển từ `NORMAL` sang `DEGRADED`. Phát hiện `queue_depth = 9.33 batch` ($z = 6.33$) và `flush_latency_ms = 2144.28 ms` ($z = 2.51$).\n- **`t_rel = 870 s -> 2100 s`**: `queue_depth` tăng đều đặn từ `0.0 batch` lên đỉnh `391.71 batch` tại `t_rel = 2100 s` (~0.31 batch/s). `flush_latency_ms` dao động liên tục từ `1648.99 ms` đến `3127.16 ms`.\n- **`t_rel = 1710 s`**: Controller leo thang từ `DEGRADED` lên `CRITICAL` khi `queue_depth` đạt `270.47 batch` (vượt ngưỡng cảnh báo 30).\n- **`t_rel = 2130 - 2160 s`**: WAN phục hồi, tốc độ xả hàng đợi tăng vọt, `queue_depth` giảm từ `238.87 batch` về `0.0 batch`, `flush_latency_ms` trở lại mức nền bình thường (~`678 - 732 ms`).\n- **`t_rel = 2235 - 2355 s`**: Controller hạ bậc dần từ `CRITICAL` -> `DEGRADED` -> `NORMAL`.\n\n### 3. Nguyên nhân gốc\n**WAN Degradation (WAN suy thoái)**: Mặc dù hàng đợi tăng và độ trễ tăng cao, độ trễ flush (`flush_latency_ms`) chỉ dao động trong khoảng `1.6s - 3.1s` (không đạt mức timeout `10 000 ms` của sự cố đứt hẳn WAN `wan_outage`). Điều này cho thấy kết nối WAN vẫn duy trì nhưng bị suy thoái nặng (băng thông hẹp hoặc packet loss), khiến tốc độ gửi dữ liệu lên cloud chậm hơn tốc độ sinh dữ liệu, dẫn đến tích lũy hàng đợi store-and-forward.\n\n### 4. Bằng chứng định lượng\n- **Baseline độ trễ nền**: `flush_latency_ms` trung bình là `800.70 ms`.\n- **Đỉnh sự cố**: `flush_latency_ms` đạt `3127.16 ms` (t_rel 1620) và `queue_depth` đạt tối đa `391.71 batch` (t_rel 2100).\n- **Hành vi Controller**: Chuyển `DEGRADED` lúc `t_rel = 870 s`, `CRITICAL` lúc `t_rel = 1710 s`, và đóng incident `NORMAL` lúc `t_rel = 2355 s`.\n\n### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (tỷ lệ rơi gói tin, độ trễ mạng).\n2. Kiểm tra cấu hình QoS và các luật điều khiển lưu lượng (`tc/netem`) trên tuyến WAN biên.\n3. Xem xét điều chỉnh các núm phân bố (ví dụ: tăng hệ số flush hoặc nén GZIP) nếu hiện tượng suy thoái WAN diễn ra thường xuyên."
+ },
+ "base_case": "wan_degradation_v5",
+ "repeat": 0
+}

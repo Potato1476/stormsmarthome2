@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v10_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261735,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-233",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19185,
+  "output_tokens": 1278,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.009
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Queue depth tăng tuyến tính đều đặn từ $t_{rel} = 1125$s (khởi phát, 0 batch) đạt đỉnh $868.53$ batch tại $t_{rel} = 3270$s với tốc độ tăng trung bình $\\approx 0.4$ batch/s trước khi xả sạch về 0 vào $t_{rel} = 3405$s.",
+   "Flush latency tăng vượt nền (nền ~811 ms) dao động trong khoảng $1540$ ms đến $3637.27$ ms (đỉnh), nhưng không bị kẹt ở mức publish timeout 10000 ms.",
+   "Controller ghi nhận chuyển trạng thái sang CRITICAL lúc $t_{rel} = 1770$s và tự động hồi phục, đóng incident lúc $t_{rel} = 3570$s.",
+   "Cloud capacity và cloud fail rate hoàn toàn ổn định (không có onset), loại trừ nguyên nhân từ phía cloud."
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa $868.53$ batch do WAN bị suy thoái hiệu năng, làm tăng độ trễ flush nhưng hệ thống vẫn duy trì kết nối (không đứt hẳn) và toàn bộ dữ liệu được xả an toàn, không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và các quy tắc shaping/policing (tc/netem) giữa gateway biên và cloud.",
+   "Giám sát các núm phân bố (flush frequency, GZIP compression) để tối ưu hóa lưu lượng qua WAN khi bị suy thoái."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-1140-233)\n\n## 1. Tóm tắt\nIncident **INC-1140-233** được mở lúc $t_{rel} = 1140$s do các tín hiệu `queue_depth` và `flush_latency_ms` vượt ngưỡng cảnh báo (WARNING). Hệ thống chuyển sang mức CRITICAL lúc $t_{rel} = 1770$s và tự động hồi phục, đóng incident hoàn toàn vào lúc $t_{rel} = 3570$s. Nguyên nhân gốc được xác định là **WAN degradation** (WAN suy thoái).\n\n## 2. Dòng thời gian sự kiện\n- **$t_{rel} = 1125$s**: Tín hiệu khởi phát đồng thời cho thấy `queue_depth` và `flush_latency_ms` lệch khỏi nền.\n- **$t_{rel} = 1140$s**: Controller ghi nhận cảnh báo WARNING và chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1770$s**: `queue_depth` đạt $263.55$ batch (vượt ngưỡng cảnh báo 30), controller leo thang trạng thái lên `CRITICAL`.\n- **$t_{rel} = 3270$s**: Đỉnh `queue_depth` đạt $868.53$ batch và đỉnh `flush_latency_ms` đạt $3637.27$ ms.\n- **$t_{rel} = 3405$s - $3450$s**: Hàng đợi được xả sạch về 0, hệ thống hạ bậc dần và chính thức đóng incident lúc $t_{rel} = 3570$s.\n\n## 3. Nguyên nhân gốc\n**WAN degradation (WAN suy thoái)**: Đường truyền WAN gặp sự cố suy giảm băng thông/chất lượng (không đứt hoàn toàn). Điều này làm cho việc flush dữ liệu bị chậm trễ dao động từ $1.5$s đến $3.6$s (không chạm mức timeout 10s của WAN outage), khiến dữ liệu tích tụ tuyến tính trong hàng đợi store-and-forward.\n\n## 4. Bằng chứng định lượng\n- **Queue Depth**: Khởi phát từ $t_{rel} = 1125$s (0 batch), tăng tuyến tính đạt đỉnh **$868.53$ batch**, sau đó xả sạch về **$0.0$ batch** vào $t_{rel} = 3405$s.\n- **Flush Latency**: Tăng cao hơn mức nền ($811.03$ ms), dao động trong khoảng **$1540$ ms đến $3637.27$ ms**, không xuất hiện timeout định mức.\n- **Cloud Signals**: `cloud_capacity` và `cloud_fail_rate` không có onset, xác nhận phía Cloud hoàn toàn bình thường.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tình trạng đường truyền mạng WAN, bộ định tuyến biên và các thiết lập giới hạn băng thông (`tc`/`netem`).\n2. Theo dõi hiệu năng mạng định kỳ để phát hiện sớm các điểm nghẽn đường truyền.\n3. Xem xét điều chỉnh tần suất flush hoặc mức nén GZIP nếu hiện tượng suy thoái WAN lặp lại."
+ },
+ "base_case": "wan_degradation_v10",
+ "repeat": 0
+}

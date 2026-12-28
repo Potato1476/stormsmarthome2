@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v19_r0",
+ "scenario": "wan_outage",
+ "seed": 20261744,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-945-186",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19689,
+  "output_tokens": 1214,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0089
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=900s lên đỉnh 1477.02 batch tại t=2925s, tốc độ tăng ~0.74 batch/s đúng dấu hiệu WAN đứt hoàn toàn",
+   "flush_latency_ms nhảy vọt từ ~703.81 ms lên mức timeout ~8704.86 ms tại t=945s và duy trì dao động xung quanh 8000–9450 ms trong suốt sự cố (>= warn 5000 ms)",
+   "Sự cố kéo dài từ t=945s đến t=3285s (tổng cộng 2340 giây), sau đó queue_depth xả về 0.0 batch và flush_latency_ms hồi phục về ~767.51 ms"
+  ],
+  "impact": "Hàng đợi store-and-forward trên các gateway biên tích lũy tới 1477.02 batch dữ liệu do không thể flush lên cloud qua WAN, tuy nhiên không có dữ liệu bị mất mát nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN và tuyến mạng giữa các gateway biên và cloud",
+   "Kiểm tra cấu hình tường lửa, thiết bị định tuyến hoặc đường truyền cáp quang WAN",
+   "Theo dõi log các container MQTT/gateway xem có lỗi timeout kết nối định kỳ không"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-945-186\n\n## Tóm tắt\nIncident **INC-945-186** xảy ra từ giây thứ **945** đến giây thứ **3285** (tổng thời gian 2340 giây). Hệ thống ghi nhận trạng thái **CRITICAL** do mất kết nối mạng WAN hoàn toàn, dẫn đến việc dữ liệu bị dồn ứ tại hàng đợi store-and-forward trên các gateway biên trước khi được xả thành công về bình thường sau khi WAN hồi phục.\n\n## Dòng thời gian\n- **t = 900s**: Hệ thống hoạt động bình thường (`queue_depth` = 0.0, `flush_latency_ms` ~ 703.81 ms).\n- **t = 930s**: Phát hiện đồng thời tín hiệu `queue_depth` và `flush_latency_ms` lệch khỏi nền.\n- **t = 945s**: Incident chính thức mở (`CRITICAL`), `queue_depth` đạt 21.88 batch, `flush_latency_ms` vọt lên 8704.86 ms.\n- **t = 945s – 2925s**: `queue_depth` tăng tuyến tính đều đặn lên đỉnh **1477.02 batch**, trong khi `flush_latency_ms` kẹt ở ngưỡng timeout (~8000–9450 ms).\n- **t = 2970s – 3105s**: WAN phục hồi, hàng đợi xả nhanh chóng về 0.0 batch, độ trễ flush trở về mức bình thường (~767.51 ms).\n- **t = 3285s**: Incident được đóng hoàn toàn (`NORMAL`).\n\n## Nguyên nhân gốc\n**wan_outage** (Đứt kết nối WAN hoàn toàn): Các triệu chứng hoàn toàn khớp với kịch bản WAN đứt: độ trễ flush chạm ngưỡng timeout (~8.7s đến 9.4s) và độ sâu hàng đợi tăng tuyến tính liên tục với tốc độ ổn định (~0.74 batch/s) suốt thời gian sự cố, không có hiện tượng cloud quá tải (`cloud_capacity` ổn định ở mức ~0.08).\n\n## Bằng chứng\n- `queue_depth` tăng từ 0.0 batch (t=900s) lên đỉnh **1477.02 batch** (t=2925s).\n- `flush_latency_ms` tăng vọt lên **8704.86 ms** lúc mở sự cố và duy trì ở mức cao (>= ngưỡng cảnh báo 5000 ms) trong suốt thời gian gián đoạn.\n- Sau khi sự cố kết thúc ở t=3285s, `queue_depth` đã xả hoàn toàn về **0.0 batch** và `flush_latency_ms` trở về nền **767.51 ms**.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang hoặc thiết bị định tuyến kết nối từ fog gateway lên cloud.\n2. Kiểm tra log định tuyến mạng và trạng thái thiết bị gateway biên trong khoảng thời gian t=900s đến t=3300s.\n3. Giám sát các cảnh báo tương tự để phát hiện sớm các sự cố đứt quãng đường truyền WAN."
+ },
+ "base_case": "wan_outage_v19",
+ "repeat": 0
+}

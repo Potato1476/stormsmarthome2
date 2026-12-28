@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v16_r1",
+ "scenario": "benign_blip",
+ "seed": 20261741,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1755-430",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 28303,
+  "output_tokens": 1388,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.6,
+  "cost_usd": 0.012
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth luôn ở mức 0.0 hoặc dao động rất nhỏ không đáng kể quanh mean 0.0017 (chỉ xuất hiện một spike đơn lẻ 21.74 tại t=1740s trước khi mở incident và ngay lập tức trở về 0.0)",
+   "flush_latency_ms dao động ổn định trong khoảng 553.94 ms đến 959.13 ms (mean nền ~818.62 ms), không có hiện tượng tăng trôi hay vượt ngưỡng cảnh báo (WARN >= 5000 ms)",
+   "cloud_capacity duy trì ổn định ở mức 0.02 đến 0.07 (mean nền ~0.048, rất thấp so với ngưỡng rào 0.60/0.85)",
+   "cloud_fail_rate hoàn toàn bằng 0.0 trong suốt toàn bộ khoảng thời gian quan sát",
+   "Cusum trigger giả trên tín hiệu queue_depth do nhiễu thống kê tích lũy vượt 8.0σ (giá trị thực tế là 0.0 tại t=1755s), dẫn đến việc chuyển mode tạm thời sang DEGRADED mà không có sự cố thực tế về hạ tầng hay mạng"
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu; hệ thống hoạt động hoàn toàn bình thường trong suốt thời gian diễn ra incident (0% mất dữ liệu, không có độ trễ hay nghẽn mạng/cloud).",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm và độ trôi tích lũy của thuật toán CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do nhiễu thống kê nhỏ.",
+   "Không cần thực hiện bất kỳ can thiệp hạ tầng hay thay đổi núm phân bố nào vì đây là một sự cố giả (no incident)."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1755-430\n\n## 1. Tóm tắt\nIncident `INC-1755-430` được hệ thống MAPE-K ghi nhận chuyển sang mode `DEGRADED` từ giây thứ `1755` đến giây thứ `2205` (tổng thời gian 450 giây). Tuy nhiên, sau khi kiểm tra toàn bộ các chuỗi thời gian tín hiệu và nhật ký quyết định, không phát hiện thấy bất kỳ sự cố thực tế nào về mạng WAN, cloud hay quá tải thiết bị. Đây là một cảnh báo giả (false positive) do thuật toán CUSUM kích hoạt nhầm trên tín hiệu `queue_depth`.\n\n## 2. Dòng thời gian\n- **t = 1740s**: Xuất hiện một biến động nhỏ đơn lẻ trên `queue_depth` (21.74), ngay lập tức trở về 0.0 ở các chu kỳ tiếp theo.\n- **t = 1755s**: Controller mở incident, chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên bằng chứng CUSUM của `queue_depth` (z = -0.33, drift tích luỹ vượt 8.0σ).\n- **t = 1755s – 2205s**: Hệ thống duy trì ở trạng thái `DEGRADED` trong khi mọi chỉ số vận hành đều hoàn toàn bình thường.\n- **t = 2205s**: Controller đóng incident, chuyển mode trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **no_incident** (Cảnh báo giả do CUSUM): Tín hiệu `queue_depth` thực tế hoàn toàn bằng 0.0, nhưng độ trôi tích lũy của CUSUM đã vượt ngưỡng `8.0σ` do nhiễu thống kê nhỏ, khiến vòng điều khiển tưởng lầm là có drift và chuyển mode.\n\n## 4. Bằng chứng cụ thể\n- `queue_depth`: Duy trì tuyệt đối ở mức `0.0` trong toàn bộ incident (ngoại trừ một điểm đo đơn lẻ 21.74 tại t=1740s, nằm dưới ngưỡng cảnh báo WARN 30).\n- `flush_latency_ms`: Dao động ổn định từ `553.94 ms` đến `959.13 ms`, bám rất sát baseline trung bình `818.62 ms` và cách xa ngưỡng WARN (5000 ms).\n- `cloud_capacity`: Duy trì từ `0.02` đến `0.07` (mean nền ~0.048), thấp hơn rất nhiều so với ngưỡng rào `0.60`.\n- `cloud_fail_rate`: Bằng `0.0` xuyên suốt.\n- `read_decisions`: Ghi nhận sự kiện chuyển `NORMAL -> DEGRADED` tại t=1755s hoàn toàn dựa trên CUSUM drift của `queue_depth` với giá trị thực tế đo được là `0.0`.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh lại tham số độ nhạy của thuật toán CUSUM đối với tín hiệu `queue_depth` nhằm hạn chế hiện tượng báo động giả khi dữ liệu hoàn toàn ổn định ở mức 0.\n2. Không cần thực hiện can thiệp kỹ thuật hay thay đổi cấu hình hệ thống."
+ },
+ "base_case": "benign_blip_v16",
+ "repeat": 1
+}

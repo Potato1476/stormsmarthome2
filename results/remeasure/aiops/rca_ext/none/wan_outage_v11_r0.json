@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v11_r0",
+ "scenario": "wan_outage",
+ "seed": 20261736,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-735-150",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 17356,
+  "output_tokens": 1689,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.75,
+ "grounded_numbers_checked": 24,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-735-150 xảy ra từ t_rel = 735s đến t_rel = 1920s (tổng thời gian gián đoạn khoảng 1185 giây ~ 19.7 phút).",
+   "Queue depth tăng tuyến tính từ 0.0 batch lúc t_rel = 690s lên đỉnh 812.23 batch (giá trị ghi nhận ở query_metrics đạt 799.13 batch lúc t_rel = 1620s), với tốc độ tích lũy ~0.8 batch/s đúng chuẩn đặc trưng WAN đứt.",
+   "Flush latency tăng vọt lên mức publish timeout ~10,000 - 11,180.4 ms (nền bình thường ~807.9 ms) và duy trì phẳng ở mức này trong suốt sự cố.",
+   "Cloud capacity hoàn toàn ổn định ở mức thấp (~0.04 - 0.06), xác nhận phía cloud không bị nghẽn hay quá tải.",
+   "Sau t_rel = 1620s, hàng đợi xả nhanh về 0.0 batch lúc t_rel = 1740s với tốc độ xả ~10.5 batch/s, flush latency đồng thời hồi phục về nền ~655-873 ms, đánh dấu WAN được kết nối lại thành công."
+  ],
+  "impact": "WAN bị đứt hoàn toàn trong ~19.7 phút khiến dữ liệu tổng hợp không thể flush lên cloud và phải lưu trữ tạm vào hàng đợi đĩa (Store-and-forward đạt đỉnh hơn 812 batch). Tuy nhiên, nhờ cơ chế Store-and-forward, hệ thống không bị mất mát dữ liệu; sau khi WAN hồi phục, hàng đợi đã được xả toàn bộ về 0.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa các gateway biên (fog) và Cloud (cáp quang, thiết bị định tuyến, nhà mạng ISP).",
+   "Kiểm tra trạng thái container MQTT client/broker trên các gateway biên xem có bị crash hoặc block mạng.",
+   "Theo dõi log kết nối mạng và thiết bị firewall/NAT gateway trong khoảng thời gian t_rel 735s - 1920s."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-735-150\n\n## 1. Tóm tắt\nIncident **INC-735-150** được hệ thống MAPE-K ghi nhận và nâng mức cảnh báo lên **CRITICAL** vào lúc `t_rel = 735s` và được đóng lại vào lúc `t_rel = 1920s`. Nguyên nhân gốc rễ của sự cố là **đứt hoàn toàn đường truyền WAN (wan_outage)** giữa các gateway biên (fog) và cloud trong khoảng thời gian ~19.7 phút. Nhờ kiến trúc Store-and-forward, toàn bộ dữ liệu đã được lưu trữ an toàn trên đĩa và được xả thành công sau khi mạng hồi phục mà không mất một byte dữ liệu nào.\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 600s - 690s:** Hệ thống hoạt động bình thường ở mode **NORMAL**. Queue depth = `0.0 batch`, flush latency ổn định ở mức nền `~696 - 823 ms`.\n- **t_rel = 735s:** Đường truyền WAN đứt. Controller phát hiện bất thường (`queue_depth = 26.2 batch`, `flush_latency = 9681.0 ms >= warn 5000`) và chuyển mode lên **CRITICAL**.\n- **t_rel = 735s - 1620s:** WAN đứt hoàn toàn. Queue depth tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh `812.23 batch` (ghi nhận `799.13 batch` tại `1620s`). Flush latency kẹt phẳng ở mức publish timeout `~10,000 - 11,180.4 ms`. Cloud capacity duy trì ổn định ở mức thấp `~0.04 - 0.06`.\n- **t_rel = 1650s - 1740s:** WAN hồi phục. Hàng đợi xả nhanh chóng về `0.0 batch` tại `t_rel = 1740s` với tốc độ xả ~10.5 batch/s. Flush latency trở về mức bình thường `~655 - 873 ms`.\n- **t_rel = 1800s - 1920s:** Hệ thống hạ thang qua mode **DEGRADED** và chính thức đóng incident trở lại mode **NORMAL** vào `t_rel = 1920s`.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (Đứt WAN hoàn toàn):** Khớp hoàn toàn với pattern chuẩn: queue tăng tuyến tính ~0.8 batch/s (đạt đỉnh trên 812 batch) kết hợp flush latency kẹt ở mức timeout ~10-11 giây, trong khi cloud capacity hoàn toàn bình thường (~0.05).\n\n## 4. Bằng chứng (Evidence)\n- **Queue depth:** Tăng từ `0.0 batch` (`690s`) lên đỉnh `812.23 batch` (`1620s`), sau đó xả về `0.0 batch` (`1740s`).\n- **Flush latency:** Vọt lên `10,325.8 ms` ở `t_rel = 720s` và duy trì quanh mức `10,000 - 11,180.4 ms` trong suốt sự cố, trước khi hạ về bình thường (`~792.4 ms` lúc `1920s`).\n- **Cloud capacity:** Không có dấu hiệu quá tải, dao động ổn định trong khoảng `0.03 - 0.07`.\n- **Quyết định Controller:** Chuyển trạng thái từ `NORMAL` sang `CRITICAL` tại `t_rel = 735s`, hạ về `DEGRADED` tại `1800s` và `NORMAL` tại `1920s`.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và kết nối ISP tại các node gateway biên.\n2. Kiểm tra log của tường lửa (firewall) hoặc thiết bị trung gian xem có hiện tượng rớt gói tin hoặc ngắt kết nối phiên MQTT trong khung giờ sự cố.\n3. Giám sát các cảnh báo mạng tương tự để có phương án dự phòng đường truyền WAN (backup link/LTE failover)."
+ },
+ "base_case": "wan_outage_v11",
+ "repeat": 0
+}

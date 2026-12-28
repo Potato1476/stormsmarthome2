@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v19_r2",
+ "scenario": "benign_blip",
+ "seed": 20261744,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1110-445",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 28347,
+  "output_tokens": 1376,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0119
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.957,
+ "grounded_numbers_checked": 23,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1110-445 kéo dài từ t_rel=1110 đến t_rel=1710 (600 giây).",
+   "Tín hiệu queue_depth xuất hiện các điểm spike lẻ tẻ đạt 17.4 batch tại các mốc t_rel = 1095, 1260, và 1410 s, tuy nhiên các giá trị này không duy trì và phần lớn thời gian queue_depth = 0.0 (khớp với baseline mean ~5.88e-7).",
+   "Flush latency dao động bình thường quanh nền (mean ~812.35 ms, min ~632.05 ms, max ~959.0 ms), không có hiện tượng tăng vọt hay timeout.",
+   "Cloud capacity ổn định ở mức thấp ~0.04 - 0.07 (baseline mean ~0.05).",
+   "Cloud fail rate duy trì tuyệt đối ở mức 0.0 fail/s.",
+   "Controller ghi nhận sự kiện chuyển từ NORMAL sang DEGRADED tại t_rel=1110 do CUSUM phát hiện drift tích luỹ vượt 8.0σ trên queue_depth mặc dù giá trị tức thời là 0.0, và tự động hồi phục về NORMAL tại t_rel=1710."
+  ],
+  "impact": "Không có suy giảm hiệu năng thực tế hay gián đoạn hệ thống; đây là một cảnh báo giả (false positive / transient statistical fluctuation) do CUSUM drift tích luỹ.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy cảm và tham số tích luỹ của bộ phát hiện CUSUM cho tín hiệu queue_depth để tránh kích hoạt cảnh báo giả khi hệ thống vận hành bình thường.",
+   "Không cần can thiệp hạ tầng hay khởi động lại dịch vụ vì các chỉ số vận hành thực tế hoàn toàn ổn định."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1110-445\n\n## 1. Tóm tắt\nIncident **INC-1110-445** ghi nhận trạng thái cảnh báo **DEGRADED** từ thời điểm $t_{rel} = 1110$ s đến $t_{rel} = 1710$ s (tổng thời gian 600 giây). Sau khi điều tra toàn bộ các tín hiệu vận hành và quyết định của controller, hệ thống **không có bất thường thực tế**, các chỉ số đều nằm trong ngưỡng vận hành bình thường. Đây là một sự cố giả (false positive) do thuật toán CUSUM tích luỹ drift.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1095 - 1410$ s**: Xuất hiện các điểm spike ngắn hạn trên `queue_depth` đạt giá trị `17.4` batch tại các mốc $1095$, $1260$, và $1410$ s, nhưng ngay lập tức trở về mức $0.0$.\n- **$t_{rel} = 1110$ s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ trên `queue_depth` (giá trị ghi nhận tại thời điểm mở là $0.0$).\n- **$t_{rel} = 1710$ s**: Incident tự động đóng, controller hạ thang và chuyển trạng thái về `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **No Incident / False Positive**: Không có sự cố WAN hay Cloud nào xảy ra. Các spike lẻ tẻ trên `queue_depth` kích hoạt bộ phát hiện CUSUM tích luỹ drift vượt ngưỡng cấu hình, khiến controller chuyển sang mode `DEGRADED` dù hệ thống vẫn xử lý ổn định.\n\n## 4. Bằng chứng\n- **Queue Depth**: Phần lớn thời gian bằng `0.0` (khớp baseline mean $5.88 \\times 10^{-7}$), chỉ có 3 điểm spike đạt `17.4` không duy trì.\n- **Flush Latency**: Dao động ổn định quanh nền (mean $812.35$ ms, min $632.05$ ms, max $959.0$ ms), hoàn toàn không có hiện tượng nghẽn hoặc timeout ($10000$ ms).\n- **Cloud Capacity**: Duy trì ổn định từ `0.04` đến `0.07` (baseline mean $0.05$).\n- **Cloud Fail Rate**: Tuyệt đối `0.0` fail/s trong suốt thời gian ghi nhận.\n- **Controller Decisions**: Nhật ký ghi nhận chuyển `NORMAL` $\\to$ `DEGRADED` tại $1110$ s do CUSUM drift tích luỹ $> 8.0\\sigma$ và tự hồi phục về `NORMAL` tại $1710$ s.\n\n## 5. Khuyến nghị\n- Tinh chỉnh lại tham số độ nhạy của bộ phát hiện CUSUM đối với tín hiệu `queue_depth` nhằm hạn chế hiện tượng báo động giả khi xuất hiện các dao động nhỏ thoáng qua.\n- Không yêu cầu can thiệp phần cứng hay khởi động lại hệ thống."
+ },
+ "base_case": "benign_blip_v19",
+ "repeat": 2
+}

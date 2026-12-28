@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v22_r2",
+ "scenario": "wan_outage",
+ "seed": 20261747,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-990-197",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19377,
+  "output_tokens": 1328,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.688,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 705.81 batch tại t_rel = 2100 (tốc độ tăng ~0.7-0.8 batch/s) trước khi xả sạch về 0.0 batch lúc t_rel = 2190.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,000 - 11,228.43 ms ngay từ t_rel = 990 và duy trì liên tục ở mức này cho đến khi WAN hồi phục vào t_rel = 2130 (về lại nền ~850 ms).",
+   "Incident kéo dài từ t_rel = 990 đến t_rel = 2385 (tổng thời gian ~1395 giây)."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong khoảng 1,140 giây (~19 phút), khiến dữ liệu tổng hợp bị dồn ứ trong hàng đợi store-and-forward (tối đa 705.81 batch), nhưng không mất mát dữ liệu nhờ cơ chế store-and-forward xả lại thành công khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, router biên và nhà cung cấp dịch vụ internet (ISP).",
+   "Kiểm tra trạng thái dịch vụ MQTT broker trên cloud và tường lửa (firewall/security groups) chặn cổng MQTT.",
+   "Theo dõi log xả hàng đợi store-and-forward để đảm bảo không có lỗi block I/O đĩa."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-990-197)\n\n## Tóm tắt\nIncident **INC-990-197** ghi nhận hệ thống Fog-Cloud chuyển lên trạng thái **CRITICAL** do đứt kết nối WAN hoàn toàn. Sự cố bắt đầu từ thời điểm $t_{rel} = 975$ và được đóng lúc $t_{rel} = 2385$ (tổng thời gian 1395 giây).\n\n## Dòng thời gian\n- **$t_{rel} = 975$**: `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền.\n- **$t_{rel} = 990$**: Controller phát hiện sự cố, mở incident với đỉnh mode **CRITICAL** (queue = 18.33 batch, flush_latency = 9880.24 ms).\n- **$t_{rel} = 990 \\rightarrow 2100$**: `queue_depth` tăng tuyến tính đều đặn từ ~18 batch lên đỉnh **705.81 batch** (tốc độ tăng ~0.7-0.8 batch/s), trong khi `flush_latency_ms` kẹt liên tục ở mức timeout **~10,000 - 11,228 ms**.\n- **$t_{rel} = 2130$**: WAN hồi phục, `flush_latency_ms` trở lại mức bình thường (**917.41 ms** rồi ổn định quanh **~800 ms**), đồng thời hàng đợi tiến hành xả dữ liệu dồn ứ với tốc độ cao (~10.5 batch/s).\n- **$t_{rel} = 2190$**: `queue_depth` giảm về **0.0 batch** (xả xong toàn bộ).\n- **$t_{rel} = 2385$**: Incident chính thức được đóng, hệ thống trở về mode **NORMAL**.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt kết nối WAN hoàn toàn): Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính với tốc độ đặc trưng của việc mất kết nối (~0.8 batch/s) và `flush_latency_ms` chạm trần timeout (~10,000 - 11,228 ms), kết hợp với việc không có bất kỳ suy giảm nào về capacity hay fail rate phía cloud (`cloud_capacity` ổn định ở mức nền ~0.048, `cloud_fail_rate` = 0).\n\n## Bằng chứng\n1. `queue_depth` tăng tuyến tính từ 0.0 batch lên đỉnh **705.81 batch** tại $t_{rel} = 2100$.\n2. `flush_latency_ms` nhảy vọt lên mức publish timeout **11,228.43 ms** (peak) và duy trì trong suốt thời gian đứt mạng.\n3. Sau khi WAN hồi phục tại $t_{rel} = 2130$, `queue_depth` đã xả sạch về **0.0 batch** tại $t_{rel} = 2190$ nhờ cơ chế store-and-forward hoạt động chính xác (0% mất dữ liệu).\n\n## Khuyến nghị\n1. Kiểm tra đường truyền WAN vật lý, thiết bị định tuyến (router biên) và nhà cung cấp dịch vụ mạng (ISP).\n2. Kiểm tra tường lửa (firewall) hoặc cấu hình mạng tại gateway biên xem có bị chặn kết nối MQTT tới Cloud hay không.\n3. Giám sát log xả hàng đợi store-and-forward để đảm bảo hiệu năng I/O đĩa ổn định sau các sự cố lớn."
+ },
+ "base_case": "wan_outage_v22",
+ "repeat": 2
+}

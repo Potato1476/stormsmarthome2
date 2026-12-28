@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v13_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261738,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1035-231",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 15308,
+  "output_tokens": 1392,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn với tốc độ tuyến tính ~0,85 batch/s từ 0 tại t=900s lên đỉnh 673,3 batch tại t=3330s",
+   "flush_latency_ms dao động trong khoảng 1,7s đến 3,4s (vượt mức nền 807ms nhưng rõ ràng dưới mức timeout 10000ms của WAN đứt hẳn)",
+   "hệ thống xả hàng đợi rất nhanh từ 358,3 batch (t=3375s) về 0 (t=3420s), tốc độ xả khoảng ~7,97 batch/s khi sự cố kết thúc tại t=3615s"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến 673,3 batch do WAN suy thoái (không đứt hoàn toàn), khiến hệ thống chuyển sang chế độ CRITICAL nhưng vẫn duy trì kết nối truyền dữ liệu và tự động xả sạch hàng đợi khi mạng hồi phục mà không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (packet loss, jitter, băng thông)",
+   "Kiểm tra cấu hình QoS hoặc các tiến trình chiếm dụng băng thông mạng tại lớp biên",
+   "Theo dõi độ ổn định của các núm phân bố (flush frequency, GZIP compression) trong các tình huống WAN suy thoái tương tự"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1035-231\n\n## 1. Tóm tắt\nIncident `INC-1035-231` bắt đầu vào thời điểm `t = 1035s` và được giải quyết hoàn toàn lúc `t = 3615s` (kéo dài khoảng 2580 giây). Hệ thống đạt đỉnh trạng thái `CRITICAL` với `queue_depth` lên tới `673,3 batch` và `flush_latency_ms` đạt `3396,3 ms`. Nguyên nhân gốc của sự cố được xác định là **WAN suy thoái (wan_degradation)**.\n\n## 2. Dòng thời gian\n- **t = 900s - 990s**: Hệ thống hoạt động bình thường (`queue_depth = 0`, `flush_latency_ms ~ 800-830ms`).\n- **t = 1035s**: Controller phát hiện bất thường (`queue_depth = 8,6 batch`, `flush_latency_ms = 1997,9 ms`), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1950s**: `queue_depth` vượt ngưỡng cảnh báo sâu (`271,9 batch`), controller nâng mức lên `CRITICAL`.\n- **t = 3330s**: `queue_depth` đạt đỉnh cao nhất ở mức `670 - 673 batch`.\n- **t = 3375s - 3420s**: Đường truyền WAN hồi phục, hàng đợi được xả tốc độ cao từ `358,3 batch` về `0` chỉ trong vòng 45 giây (`~7,97 batch/s`).\n- **t = 3615s**: Controller hạ thang thái về `NORMAL`, kết thúc incident.\n\n## 3. Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**. \n- Phân biệt với WAN đứt hẳn (`wan_outage`): WAN đứt hẳn thường làm `flush_latency_ms` kẹt ở ngưỡng timeout `~10.000 ms` và `queue_depth` tăng nhanh. Trong sự cố này, `flush_latency_ms` dao động trong khoảng `1.750 ms` đến `3.400 ms` (cao hơn mức nền `807 ms` nhưng vẫn nhỏ hơn nhiều mức timeout), cho thấy kết nối WAN vẫn sống nhưng bị nghẽn, suy giảm băng thông hoặc tăng độ trễ.\n- Phân biệt với suy thoái Cloud (`cloud_degradation`): `queue_depth` tăng liên tục tuyến tính từ 0 lên hơn 670 batch, trong khi cloud degradation thường giữ `queue_depth = 0` và `flush_latency_ms` tăng dần.\n\n## 4. Bằng chứng cụ thể\n- **Queue depth**: Tăng đều đặn từ `0` (t=990s) với tốc độ tuyến tính ~0,85 batch/s lên đỉnh `673,3 batch` (t=3330s) và xả về `0` tại `t=3420s`.\n- **Flush latency**: Dao động trong khoảng `1.757 ms` đến `3.396 ms` (cao hơn mức baseline mean `807,6 ms`, variance `13128,6`), không chạm mốc timeout `10.000 ms`.\n- **Hành vi xả hàng đợi**: Tốc độ xả đạt xấp xỉ `7,97 batch/s` khi hồi phục, đảm bảo tính năng store-and-forward hoạt động chính xác không mất dữ liệu.\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (tình trạng rớt gói, độ trễ, băng thông) tại các gateway biên.\n2. Kiểm tra các tác vụ chiếm dụng băng thông mạng ngoại vi trong khoảng thời gian diễn ra incident.\n3. Xem xét điều chỉnh các núm phân bố (tăng tần suất flush hoặc mức nén GZIP) nếu hiện tượng WAN suy thoái diễn ra thường xuyên."
+ },
+ "base_case": "wan_degradation_v13",
+ "repeat": 0
+}

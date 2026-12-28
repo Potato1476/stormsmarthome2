@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v14_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261739,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1230-321",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 17118,
+  "output_tokens": 1347,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0085
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~802 ms ($t=1005$) trôi dần lên mức đỉnh 20985.89 ms ($t=4155$).",
+   "queue_depth luôn giữ ở mức 0.0 tuyệt đối trong suốt thời gian diễn ra incident ($t=1005$ đến $t=5880$).",
+   "cloud_capacity và cloud_fail_rate không có bất kỳ dấu hiệu bất thường nào (không có onset).",
+   "Incident mở tại $t=1230$ do flush_latency_ms vượt ngưỡng CUSUM (z=1.5, drift > 8.0σ) và chuyển sang CRITICAL tại $t=3420$ khi flush_latency_ms đạt 13454.37 ms (vượt ngưỡng WARN 5000 ms)."
+  ],
+  "impact": "Thời gian xả dữ liệu (flush latency) lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây), làm chậm trễ quá trình truyền dữ liệu tổng hợp từ fog lên cloud nhưng không gây mất dữ liệu nhờ store-and-forward không kích hoạt do queue_depth = 0.",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và hiệu năng của Cloud EC2 / dịch vụ merge phía Cloud để tìm nghẽn cổ chai.",
+   "Kiểm tra tải mạng WAN / băng thông hoặc độ trễ đường truyền trung gian giữa Fog Gateway và Cloud (lưu ý WAN vẫn duy trì kết nối nhưng bị suy giảm hiệu năng xử lý flush).",
+   "Theo dõi xu hướng trôi của flush_latency_ms và cấu hình lại các cảnh báo CUSUM nếu hiện tượng này xuất hiện thường xuyên do biến động tự nhiên."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1230-321\n\n## Tóm tắt\nIncident **INC-1230-321** được kích hoạt lúc $t=1230$ do tín hiệu `flush_latency_ms` có hiện tượng trôi tích lũy (drift) vượt quá 8.0σ (giá trị lúc mở là 1021.24 ms). Tình trạng này tiếp tục leo thang, chuyển sang mức **CRITICAL** tại $t=3420$ (latency đạt 13454.37 ms) và đạt đỉnh tối đa **20,985.89 ms** vào lúc $t=4155$. Sự cố kết thúc và đóng lại lúc $t=5880$.\n\n## Dòng thời gian\n- **$t=1230$**: Controller phát hiện CUSUM drift trên `flush_latency_ms` (giá trị 1021.24 ms, z=1.5), chuyển mode từ **NORMAL** sang **DEGRADED**.\n- **$t=1350$**: Xác định onset chính thức của `flush_latency_ms` vượt nền (>4.0σ).\n- **$t=2580$**: `flush_latency_ms` vượt mốc 5,000 ms (WARN).\n- **$t=3420$**: Controller chuyển sang **CRITICAL** khi `flush_latency_ms` đạt 13,454.37 ms (vượt ngưỡng WARN 5000ms với crit_eta dự kiến).\n- **$t=4155$**: `flush_latency_ms` đạt đỉnh **20,985.89 ms**.\n- **$t=5880$**: Incident được đóng (cưỡng bức phân tích).\n\n## Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái phía Cloud)**: `flush_latency_ms` tăng trôi dần đều từ nền ~802 ms lên đỉnh ~21,000 ms trong khi `queue_depth` luôn duy trì ở mức **0.0** tuyệt đối. Điều này chứng tỏ kết nối WAN vẫn hoạt động bình thường (không bị đứt hẳn như sự cố WAN outage), nhưng phía xử lý/merge ở Cloud gặp vấn đề suy giảm hiệu năng làm thời gian phản hồi flush bị kéo dài đáng kể.\n\n## Bằng chứng\n1. `flush_latency_ms`: Tăng liên tục từ nền ~802.29 ms ($t=1005$) lên đỉnh 20,985.89 ms ($t=4155$).\n2. `queue_depth`: Giữ nguyên ở mức `0.0` trong toàn bộ thời gian diễn ra sự cố ($t=1005$ đến $t=5880$).\n3. `cloud_capacity` và `cloud_fail_rate`: Không ghi nhận onset hay bất thường nào.\n4. Nhật ký quyết định (`read_decisions`): Ghi nhận chuyển mode `DEGRADED` tại $t=1230$ và `CRITICAL` tại $t=3420$ do `flush_latency_ms` vượt các ngưỡng cảnh báo.\n\n## Khuyến nghị\n1. Kiểm tra tải và tài nguyên (CPU/Memory/Disk I/O) của Cloud EC2 / dịch vụ merge phía Cloud.\n2. Kiểm tra đường truyền WAN trung gian xem có hiện tượng nghẽn băng thông hay QoS gây chậm trễ gói tin lớn (gzip payload).\n3. Theo dõi sát sao biểu đồ `flush_latency_ms` để tinh chỉnh ngưỡng cảnh báo nếu hiện tượng này lặp lại."
+ },
+ "base_case": "cloud_degradation_v14",
+ "repeat": 2
+}

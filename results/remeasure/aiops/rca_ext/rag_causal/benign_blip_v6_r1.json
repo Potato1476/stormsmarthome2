@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v6_r1",
+ "scenario": "benign_blip",
+ "seed": 20261731,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2085-384",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 28193,
+  "output_tokens": 1306,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0117
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.905,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "incident INC-2085-384 kéo dài từ t_rel=2085 đến t_rel=2715",
+   "queue_depth chỉ xuất hiện 2 điểm spike duy nhất đạt 17.97 batch tại t_rel=2070 và t_rel=2400, trong khi toàn bộ các thời điểm khác giữ mức 0.0 tuyệt đối (mean baseline ~0.00048)",
+   "flush_latency_ms dao động bình thường quanh nền 631 ms đến 1001 ms (mean baseline ~789.26 ms, không vượt ngưỡng cảnh báo 5000 ms)",
+   "cloud_capacity ổn định ở mức thấp 0.03 đến 0.07 (mean baseline ~0.0487)",
+   "cloud_fail_rate luôn bằng 0.0 xuyên suốt sự cố",
+   "bảng khởi phát (onsets) xác định không có tín hiệu nào thực sự lệch khỏi nền liên tục (> max(4.0σ, 5%) trong ≥ 3 mẫu)"
+  ],
+  "impact": "Không có tác động tiêu cực thực tế đến hệ thống; đây là các dao động chớp nhoáng (blips) đơn lẻ không gây nghẽn WAN, không suy thoái Cloud hay mất dữ liệu.",
+  "recommended_actions": [
+   "Giữ nguyên trạng thái vận hành hiện tại mà không cần can thiệp phần cứng hoặc thay đổi cấu hình núm phân bố.",
+   "Theo dõi ngưỡng CUSUM của CUSUM detector đối với queue_depth để tránh các cảnh báo nhạy cảm quá mức (false positive) do các biến động spike cô lập nhỏ."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-2085-384\n\n## 1. Tóm tắt\nIncident **INC-2085-384** ghi nhận trạng thái đỉnh là `DEGRADED` từ thời điểm $t_{rel} = 2085$ đến $t_{rel} = 2715$ (tổng thời gian 630 giây). Qua kiểm tra chi tiết các tín hiệu vận hành và baselines, đây là một cảnh báo giả (false positive) do thuật toán CUSUM phát hiện drift tích lũy nhạy cảm với các spike đơn lẻ nhỏ, trong khi hệ thống hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 2070$**: Xuất hiện spike nhỏ của `queue_depth` đạt `17.97` batch.\n- **$t_{rel} = 2085$**: Controller ghi nhận drift tích lũy vượt $8.0\\sigma$ của `queue_depth`, chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 2400$**: Xuất hiện thêm một spike đơn lẻ của `queue_depth` đạt `17.97` batch.\n- **$t_{rel} = 2715$**: Incident kết thúc, controller hạ thang và đưa hệ thống trở lại mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **No Incident / False Positive**: Hệ thống không gặp sự cố WAN, cloud hay quá tải biên. Các chỉ số đều nằm trong vùng vận hành tiêu chuẩn. Nguyên nhân mở incident là do thuật toán phát hiện CUSUM kích hoạt dựa trên tích lũy sai số nhỏ tạm thời.\n\n## 4. Bằng chứng số liệu\n- **queue_depth**: Hầu hết các mẫu bằng `0.0` (khớp hoàn hảo với baseline mean `0.00048`), chỉ có đúng 2 điểm spike đạt `17.97` batch tại $t_{rel} = 2070$ và $t_{rel} = 2400$.\n- **flush_latency_ms**: Dao động ổn định trong khoảng từ `631.72 ms` đến `1001.14 ms`, bám sát baseline mean `789.26 ms` và cách rất xa ngưỡng cảnh báo (`5000 ms`).\n- **cloud_capacity**: Duy trì ổn định từ `0.03` đến `0.07`, tương ứng với baseline mean `0.0487`.\n- **cloud_fail_rate**: Giữ nguyên mức `0.0` trong toàn bộ phiên đo.\n- **Bảng khởi phát (onsets)**: Xác định không có tín hiệu nào có chuỗi onsets thực sự vượt ngưỡng liên tục ($>4.0\\sigma$ trong $\\ge 3$ mẫu liên tiếp).\n\n## 5. Khuyến nghị\n- Không cần thực hiện hành động khắc phục phần cứng hay thay đổi cấu hình núm phân bố.\n- Xem xét tinh chỉnh độ nhạy của thuật toán CUSUM detector trên tín hiệu `queue_depth` để hạn chế các cảnh báo giả do các biến động spike chớp nhoáng không ảnh hưởng đến hiệu năng hệ thống."
+ },
+ "base_case": "benign_blip_v6",
+ "repeat": 1
+}

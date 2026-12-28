@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v20_r0",
+ "scenario": "wan_outage",
+ "seed": 20261745,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-660-189",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 11496,
+  "output_tokens": 1341,
+  "n_calls": 3,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.6,
+  "cost_usd": 0.0068
+ },
+ "n_messages": 3,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch tại t=630s lên đỉnh 1240.27 batch tại t=2520s với tốc độ ~0.65 batch/s, sau đó xả về 0 tại t=2640s",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~9000-10136 ms duy trì suốt thời gian sự cố (từ t=660s đến t=2520s) trước khi hồi phục về mức nền ~700-800 ms",
+   "Incident mở lúc t=660s với queue_depth = 19.69 batch và flush_latency_ms = 8954.34 ms, và đóng lúc t=2835s sau khi hàng đợi được xả hoàn toàn"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy đến 1240.27 batch do kết nối WAN bị gián đoạn hoàn toàn (publish timeout ~10s), gây chậm trễ nghiêm trọng trong việc đồng bộ dữ liệu lên cloud nhưng không làm mất dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra kết nối đường truyền WAN, thiết bị định tuyến và trạng thái mạng giữa fog gateway và cloud",
+   "Kiểm tra cấu hình tường lửa, rules netem hoặc tc nếu đang chạy thử nghiệm mô phỏng sự cố mạng",
+   "Theo dõi tốc độ xả hàng đợi (~10.5 batch/s) và độ trễ flush để đảm bảo hệ thống ổn định trở lại sau khi WAN phục hồi"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-660-189\n\n## Tóm tắt\nIncident **INC-660-189** ghi nhận tình trạng gián đoạn kết nối WAN hoàn toàn (WAN outage) trong thời gian từ $t=660\\text{s}$ đến $t=2520\\text{s}$. Sự cố này khiến các gateway biên không thể flush dữ liệu lên cloud, dẫn đến việc hàng đợi store-and-forward tăng tuyến tính và độ trễ flush chạm ngưỡng timeout. Hệ thống tự động phục hồi hoàn toàn sau khi kết nối WAN được khôi phục.\n\n## Dòng thời gian\n- **$t = 600\\text{s} - 630\\text{s}$**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` ở mức nền ~780–878 ms.\n- **$t = 645\\text{s} - 660\\text{s}$**: Phát hiện bất thường; `queue_depth` bắt đầu tăng lên 19.69 batch và `flush_latency_ms` nhảy vọt lên 8954.34 ms. Incident chính thức mở lúc $t = 660\\text{s}$ với mức độ **CRITICAL**.\n- **$t = 660\\text{s} - 2520\\text{s}$**: `queue_depth` tăng đều đặn từ 19.69 batch lên đỉnh **1240.27 batch** tại $t = 2520\\text{s}$ (tốc độ tích lũy ~0.65 batch/s). Trong suốt thời gian này, `flush_latency_ms` duy trì liên tục ở mức timeout ~8700–10136 ms.\n- **$t = 2550\\text{s} - 2640\\text{s}$**: WAN hồi phục, hàng đợi được xả nhanh chóng về 0.0 batch tại $t = 2640\\text{s}$, `flush_latency_ms` quay về mức bình thường (~761–797 ms).\n- **$t = 2835\\text{s}$**: Incident được đóng tự động sau khi hệ thống ổn định hoàn toàn.\n\n## Nguyên nhân gốc\n- **wan_outage**: Mất kết nối WAN hoàn toàn. Bằng chứng rõ ràng là độ trễ flush kẹt ở mức timeout (~10,000 ms) kết hợp với việc hàng đợi store-and-forward tăng tuyến tính liên tục trong suốt thời gian sự cố và xả lại rất nhanh khi kết nối hồi phục.\n\n## Bằng chứng\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **1240.27 batch** (tại $t=2520\\text{s}$) và giảm về 0.0 batch (tại $t=2640\\text{s}$).\n- `flush_latency_ms` tăng vọt từ nền ~780 ms lên mức timeout **8954.34 ms** (tại mở sự cố) và dao động trong khoảng 8700–10136 ms suốt thời gian sự cố.\n- Không có bất thường trên `cloud_capacity` hay `cloud_fail_rate`, xác nhận lỗi xuất phát từ đường truyền WAN chứ không phải do phía Cloud.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến giữa fog gateway và cloud.\n2. Kiểm tra log của các rule điều khiển mạng (`tc`/`netem`) nếu môi trường chạy giả lập sự cố cắt mạng.\n3. Giám sát các chỉ số `queue_depth` và `flush_latency_ms` để đảm bảo không còn hiện tượng rớt gói tin hoặc timeout tái diễn."
+ },
+ "base_case": "wan_outage_v20",
+ "repeat": 0
+}

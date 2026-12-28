@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v5_r2",
+ "scenario": "wan_outage",
+ "seed": 20261730,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-134",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19554,
+  "output_tokens": 1610,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 12.9,
+  "cost_usd": 0.0099
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 batch lúc t=1095s lên đỉnh 1287.59 batch lúc t=2625s (tốc độ ~0.8 batch/s), sau đó xả về 0 lúc t=2805s",
+   "flush_latency_ms nhảy vọt từ nền ~850 ms lên ~8806.6 ms lúc t=1140s và duy trì ở mức timeout ~8000-9350 ms trong suốt sự cố trước khi trở lại mức nền 633.82 ms lúc t=2670s",
+   "Incident bắt đầu tại t=1155s (mode CRITICAL) và đóng hoàn toàn về NORMAL tại t=2985s"
+  ],
+  "impact": "Mất kết nối truyền dẫn WAN hoàn toàn trong ~28 phút; dữ liệu smart-plug được store-and-forward an toàn vào hàng đợi đĩa (đạt đỉnh 1287.59 batch) mà không làm mất dữ liệu, sau đó được xả tự động thành công khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) biên và cấu hình tường lửa (firewall/NAT) tại các gateway fog",
+   "Kiểm tra quy tắc traffic control (tc/netem) hoặc sự cố kết nối mạng giữa fog gateway và cloud MQTT broker",
+   "Giám sát log kết nối MQTT client trên các fog gateway trong khung thời gian t=1155s đến t=2985s"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1155-134\n\n## Tóm tắt\nSự cố **INC-1155-134** ghi nhận hệ thống Fog-Cloud trải qua một đợt đứt kết nối WAN hoàn toàn (WAN outage) kéo dài từ giây thứ 1155 đến giây thứ 2985 (tổng thời gian ~30 phút). Nhờ cơ chế store-and-forward, toàn bộ dữ liệu được lưu trữ an toàn xuống đĩa mà không bị thất thoát, và được xả tự động hoàn toàn sau khi kết nối được khôi phục.\n\n## Dòng thời gian (Timeline)\n- **t = 1000s - 1095s**: Hệ thống hoạt động bình thường ở mode NORMAL, `queue_depth` = 0 và `flush_latency_ms` ở mức nền (~838 - 892 ms).\n- **t = 1140s - 1155s**: `flush_latency_ms` nhảy vọt lên **8806.6 ms** (đạt ngưỡng timeout kết nối). `queue_depth` bắt đầu tăng lên 25.75 batch. Controller phát hiện và chuyển hệ thống sang mode **CRITICAL** tại `t = 1155s`.\n- **t = 1155s - 2625s**: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh **1287.59 batch** vào lúc `t = 2625s`. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức cao từ 8000 ms đến 9350 ms do lỗi publish timeout.\n- **t = 2670s - 2805s**: Kết nối WAN hồi phục. `flush_latency_ms` trở về mức nền (633.82 ms), hàng đợi bắt đầu xả nhanh và về **0 batch** vào lúc `t = 2805s`.\n- **t = 2985s**: Controller hạ thang trạng thái và đưa hệ thống chính thức trở lại mode **NORMAL** (kết thúc incident).\n\n## Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt đường WAN hoàn toàn): Biểu hiện kinh điển là `queue_depth` tăng tuyến tính đều đặn ~0.8 batch/s (đạt gần 1300 batch) kết hợp với `flush_latency_ms` kẹt cứng ở ngưỡng timeout ~9000 ms.\n\n## Bằng chứng số liệu\n1. `queue_depth` tăng từ 0 batch (t=1095s) lên đỉnh **1287.59 batch** (t=2625s), khớp chính xác với tốc độ xả/tích lũy ~0.8 batch/s khi WAN đứt, sau đó xả sạch về 0 batch lúc t=2805s.\n2. `flush_latency_ms` tăng vọt từ nền ~850 ms lên **8806.6 ms** (t=1140s) và duy trì ở mức cao ~8000-9350 ms trong suốt sự cố.\n3. Nhật ký quyết định ghi nhận sự chuyển đổi mode từ NORMAL sang CRITICAL lúc `t = 1155s` và kết thúc về NORMAL lúc `t = 2985s`.\n\n## Khuyến nghị\n1. Kiểm tra trạng thái cáp mạng, thiết bị router WAN và kết nối uplink tại các gateway biên fog.\n2. Kiểm tra log của MQTT client trên các fog gateway để xác định nguyên nhân mất kết nối mạng (ví dụ: rớt link vật lý, cấu hình ISP hoặc lỗi tường lửa).\n3. Không cần can thiệp xử lý dữ liệu thủ công vì cơ chế store-and-forward đã hoạt động hoàn hảo, đảm bảo 0% mất dữ liệu."
+ },
+ "base_case": "wan_outage_v5",
+ "repeat": 2
+}

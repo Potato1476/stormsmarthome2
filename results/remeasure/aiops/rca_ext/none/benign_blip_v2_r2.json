@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v2_r2",
+ "scenario": "benign_blip",
+ "seed": 20261727,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1965-353",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 24200,
+  "output_tokens": 1469,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1965-353 xảy ra từ t_rel = 1965 đến 2745 s",
+   "queue_depth ghi nhận các điểm spike đơn lẻ đạt đúng 22.133 batch tại các mốc t_rel = 1950, 2340, và 2505 s nhưng các thời điểm khác và trong suốt thời gian duy trì incident queue_depth luôn bằng 0.0",
+   "flush_latency_ms dao động ổn định quanh nền bình thường (mean ~798.4 ms), dao động trong khoảng [567.84, 928.68] ms không có hiện tượng tăng cao hay timeout",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.04 - 0.07 (baseline mean ~0.049)",
+   "cloud_fail_rate tuyệt đối bằng 0.0 xuyên suốt incident",
+   "CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ tại t_rel = 1965 s do các biến động nhỏ thoáng qua"
+  ],
+  "impact": "Incident giả hoặc nhiễu thống kê ngắn hạn (false positive từ CUSUM), không gây ảnh hưởng thực tế đến hệ thống hay luồng dữ liệu fog-cloud (queue_depth chủ yếu bằng 0, không có fail rate hay tắc nghẽn).",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình độ nhạy và ngưỡng drift của thuật toán CUSUM trên detector queue_depth để giảm thiểu cảnh báo giả (false positive) do các biến động nhỏ thoáng qua.",
+   "Không cần can thiệp hạ tầng hay thay đổi phân bố núm hệ thống vì các tín hiệu vận hành thực tế đều hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1965-353\n\n## Tóm tắt\nIncident **INC-1965-353** được vòng điều khiển MAPE-K phát hiện và kích hoạt từ `t_rel = 1965` đến `t_rel = 2745` với đỉnh mode là `DEGRADED`. Tuy nhiên, việc kiểm tra chi tiết các chuỗi thời gian vận hành cho thấy đây là một cảnh báo giả (false positive) do thuật toán phát hiện CUSUM nhạy cảm với drift tích luỹ. Không ghi nhận bất kỳ sự cố hạ tầng, nghẽn mạng WAN hay suy thoái Cloud nào trong suốt thời gian diễn ra incident.\n\n## Dòng thời gian\n- **t_rel = 1950 - 1965 s**: Xuất hiện biến động nhỏ thoáng qua (`queue_depth` ghi nhận điểm spike 22.133 batch tại t=1950, sau đó lập tức về 0.0 tại t=1965). Bộ phát hiện CUSUM kích hoạt cảnh báo WARNING do drift tích luỹ vượt 8.0σ. Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1965 - 2730 s**: Hệ thống duy trì ở mode `DEGRADED`. Các chỉ số `queue_depth` duy trì tuyệt đối ở mức 0.0 (trừ các điểm spike lẻ tẻ 22.133 batch ở t=2340 và t=2505 s), `flush_latency_ms` ổn định ở mức nền (~798.4 ms), `cloud_capacity` và `cloud_fail_rate` không có bất thường.\n- **t_rel = 2745 s**: Incident được đóng tự động, controller hạ thang và chuyển mode trở lại `NORMAL`.\n\n## Nguyên nhân gốc\n- **no_incident** (Cảnh báo giả / Nhiễu thống kê): Biến động nhỏ đơn lẻ trong hàng đợi (`queue_depth` đạt 22.133 batch trong chốc lát rồi về 0) đã kích hoạt CUSUM drift detector, trong khi các tín hiệu cốt lõi khác như `flush_latency_ms`, `cloud_capacity`, và `cloud_fail_rate` hoàn toàn nằm trong ngưỡng vận hành bình thường.\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Giá trị đa số thời gian trong và quanh incident là `0.0`, chỉ có các spike đơn lẻ đạt `22.133` batch (thấp hơn nhiều ngưỡng WARN >= 30).\n2. **Flush Latency**: Duy trì ổn định trong khoảng `[567.84, 928.68] ms`, khớp hoàn toàn với baseline mean (`798.43 ms`), không có hiện tượng tăng trôi hay chạm timeout 10.000 ms.\n3. **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động ổn định quanh mức `0.04 - 0.07` (baseline mean `0.049`), và `cloud_fail_rate` bằng `0.0` tuyệt đối.\n4. **Controller Decisions**: Controller chuyển `DEGRADED` tại `t_rel = 1965` dựa trên CUSUM evidence (`queue_depth` z = -0.33, drift > 8.0σ) và tự động hồi phục về `NORMAL` tại `t_rel = 2745`.\n\n## Khuyến nghị\n1. Tinh chỉnh lại ngưỡng nhạy của CUSUM detector đối với tín hiệu `queue_depth` để tránh phát sinh các incident giả do biến động nhỏ thoáng qua.\n2. Không cần thực hiện thao tác can thiệp phần cứng hay thay đổi cấu hình phân bố (núm flush/GZIP) vì hệ thống hoạt động hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v2",
+ "repeat": 2
+}

@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v2_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261727,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-840-273",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 23063,
+  "output_tokens": 1513,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0107
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "t_rel 840: flush_latency_ms bắt đầu drift tăng lên từ ~851.91 ms (t_rel 705) vượt ngưỡng CUSUM 8.0σ (giá trị 1068.05 ms, z = 1.78), kích hoạt chuyển mode sang DEGRADED.",
+   "t_rel 840 - 4365: flush_latency_ms tăng liên tục từ ~851 ms lên đến đỉnh ~20998.7 ms (ổn định quanh mức ~20000 ms từ t_rel 3405 trở đi), trong khi queue_depth giữ nguyên tuyệt đối ở mức 0.0 xuyên suốt toàn bộ phiên đo.",
+   "cloud_capacity duy trì ổn định ở mức thấp (dao động quanh nền 0.03 - 0.08) và cloud_fail_rate = 0.0 hoàn toàn.",
+   "t_rel 3060: controller leo thang lên CRITICAL do flush_latency_ms đạt 14050.34 ms (vượt rào WARN >= 5000 ms)."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (từ ~850 ms lên ~20000 ms), làm chậm trễ quá trình truyền dữ liệu thời gian thực lên tầng cloud nhưng chưa gây mất dữ liệu hay tràn hàng đợi đĩa nhờ WAN vẫn duy trì kết nối (queue_depth = 0.0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên EC2, tiến trình bolt merge và mạng phía Cloud.",
+   "Kiểm tra băng thông và tải đường truyền WAN xem có hiện tượng nghẽn cổ chai hoặc suy thoái dịch vụ từ nhà mạng.",
+   "Theo dõi các núm phân bố GZIP và flush frequency trên gateway để tinh chỉnh tải nếu cần thiết."
+  ],
+  "report_vi": "## Báo cáo điều tra sự cố (INC-840-273)\n\n### Tóm tắt\nSự cố `INC-840-273` ghi nhận hiện tượng `flush_latency_ms` tăng trôi dạt liên tục từ mức nền ~850 ms lên đến ~21.000 ms, dẫn đến việc vòng điều khiển chuyển từ trạng thái `NORMAL` sang `DEGRADED` và leo thang lên `CRITICAL`. Tuy nhiên, `queue_depth` duy trì ở mức `0.0` xuyên suốt sự cố và `cloud_fail_rate` bằng `0`. Đây là biểu hiện điển hình của hiện tượng Cloud suy thoái (Cloud Degradation).\n\n### Dòng thời gian\n- **t_rel = 840 s**: `flush_latency_ms` đạt 1068.05 ms, vượt ngưỡng CUSUM (drift > 8.0σ), controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 840 – 3000 s**: `flush_latency_ms` tiếp tục tăng trôi dạt tiệm tiến từ ~1.100 ms lên ~12.790 ms.\n- **t_rel = 3060 s**: `flush_latency_ms` chạm 14050.34 ms (vượt rào WARN >= 5000 ms), controller leo thang lên `CRITICAL`.\n- **t_rel = 3405 – 4365 s**: `flush_latency_ms` ổn định ở mức cao đỉnh điểm quanh ~20.000 ms (đỉnh max ghi nhận là 20998.74 ms). Phiên đo kết thúc khi sự cố vẫn đang mở.\n\n### Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái)**: \n- `flush_latency_ms` tăng trôi dạt dần dần theo thời gian trong khi `queue_depth` vẫn giữ nguyên tuyệt đối ở mức `0.0`. Điều này chứng minh WAN vẫn hoạt động bình thường, dữ liệu vẫn được đẩy đi thành công mà không phải xếp hàng vào đĩa (store-and-forward không kích hoạt).\n- `cloud_capacity` ở mức thấp (~0.03 - 0.08) và `cloud_fail_rate` = 0.0, cho thấy hệ thống cloud/bolt merge phía nhận không bị từ chối kết nối hay quá tải worker, mà độ trễ xử lý/phản hồi phía cloud bị chậm đi đáng kể.\n\n### Bằng chứng\n1. `flush_latency_ms` tăng liên tục từ 851.91 ms (`t_rel = 705`) lên 20998.74 ms (`t_rel = 4125`).\n2. `queue_depth` giữ nguyên tuyệt đối ở giá trị `0.0` trong toàn bộ khoảng thời gian `t_rel` từ 705 đến 4365.\n3. `cloud_fail_rate` = 0.0 và `cloud_capacity` dao động ổn định quanh nền thấp (0.03 – 0.08).\n4. Nhật ký quyết định ghi nhận chuyển `DEGRADED` tại `t_rel = 840` (`flush_latency_ms = 1068.05 ms`) và `CRITICAL` tại `t_rel = 3060` (`flush_latency_ms = 14050.34 ms`).\n\n### Khuyến nghị\n1. Kiểm tra tài nguyên CPU, RAM và tiến trình merge dữ liệu trên hạ tầng Cloud (EC2/Cluster).\n2. Kiểm tra log ứng dụng phía cloud nhận dữ liệu flush để phát hiện các điểm nghẽn cổ chai (bottleneck).\n3. Xem xét điều chỉnh các tham số nén GZIP hoặc tần suất flush nếu cloud tiếp tục duy trì độ trễ cao."
+ },
+ "base_case": "cloud_degradation_v2",
+ "repeat": 0
+}

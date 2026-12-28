@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v10_r0",
+ "scenario": "wan_outage",
+ "seed": 20261735,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-159",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19613,
+  "output_tokens": 1348,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.727,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 780s, cả queue_depth và flush_latency_ms đồng thời khởi phát lệch khỏi nền.",
+   "queue_depth tăng tuyến tính từ 0.0 batch lên đỉnh 1436.51 batch (tốc độ ~0.8 batch/s) trong suốt thời gian xảy ra sự cố.",
+   "flush_latency_ms nhảy vọt từ mức nền ~772-813 ms lên mức publish timeout ~10234-11244 ms và duy trì suốt sự cố.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có onset hay bất thường nào trong suốt incident.",
+   "Sự cố kéo dài từ t_rel = 795s đến t_rel = 2475s (tổng cộng 1680s)."
+  ],
+  "impact": "Hàng đợi store-and-forward tại các fog gateway tích lũy đến 1436.51 batch do không thể đẩy dữ liệu lên cloud, khiến hệ thống chuyển sang mode CRITICAL nhưng không làm mất dữ liệu nhờ cơ chế lưu trữ cục bộ.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến tại các fog gateway.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc security group chặn cổng kết nối MQTT/TCP tới Cloud.",
+   "Kiểm tra dịch vụ mạng và trạng thái kết nối mạng của broker MQTT phía Cloud."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-795-159\n\n## Tóm tắt\nIncident `INC-795-159` bắt đầu lúc `t_rel = 795s` và kết thúc lúc `t_rel = 2475s` (kéo dài 1680 giây), đạt đỉnh ở mức **CRITICAL**. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc các fog gateway không thể gửi dữ liệu lên cloud, kích hoạt cơ chế store-and-forward làm tăng độ sâu hàng đợi đồng thời độ trễ flush chạm ngưỡng timeout.\n\n## Dòng thời gian\n- **t_rel = 780s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời khởi phát tăng (onset) vượt mức nền.\n- **t_rel = 795s**: Incident chính thức mở (`OPENED`) ở mode **CRITICAL** do `queue_depth` đạt 31.57 batch (vượt ngưỡng cảnh báo 30) và `flush_latency_ms` đạt 10234.96 ms (vượt ngưỡng cảnh báo 5000 ms).\n- **t_rel = 780s – 2355s**: `queue_depth` tăng liên tục tuyến tính (tốc độ ~0.8 batch/s) lên đỉnh 1436.51 batch, trong khi `flush_latency_ms` duy trì ở mức publish timeout (~10000 - 11244 ms).\n- **t_rel = 2355s**: Controller hạ thang từ **CRITICAL** xuống **DEGRADED**.\n- **t_rel = 2475s**: Incident được đóng (`RESOLVED`), hệ thống trở lại mode **NORMAL**, hàng đợi xả hết về 0.0 batch.\n\n## Nguyên nhân gốc\n**WAN Outage (Mất kết nối WAN hoàn toàn)**. Bằng chứng rõ ràng là độ trễ flush nhảy vọt lên mức publish timeout (~10 giây) thay vì tăng từ từ, kết hợp với việc hàng đợi (`queue_depth`) tăng tuyến tính ổn định (~0.8 batch/s) và các chỉ số phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường (không có onset).\n\n## Bằng chứng\n- **queue_depth**: Tăng từ nền `0.0 batch` lên đỉnh `1436.51 batch` (tại lúc mở là `31.57 batch`, z = 6.33).\n- **flush_latency_ms**: Nhảy vọt từ nền trung bình `772.55 ms` lên `10234.96 ms` khi mở incident và đạt đỉnh `11244.63 ms` (z = 2.99), nằm phẳng ở ngưỡng timeout.\n- **Đồng thời khởi phát (Simultaneous Onsets)**: Cả `queue_depth` và `flush_latency_ms` cùng khởi phát tại `t_rel = 780s`.\n- **Cloud metrics**: `cloud_capacity` và `cloud_fail_rate` không ghi nhận bất kỳ hiện tượng lệch nền hay lỗi nào (`no_onset`).\n\n## Khuyến nghị\n1. **Kiểm tra hạ tầng mạng WAN**: Kiểm tra cáp quang, thiết bị định tuyến (router) và kết nối internet tại các fog gateway.\n2. **Kiểm tra tường lửa / Security Group**: Đảm bảo khôngมี rule firewall nào chặn kết nối MQTT/TCP tới Cloud broker trong thời điểm xảy ra sự cố.\n3. **Kiểm tra dịch vụ MQTT Broker trên Cloud**: Xác nhận service broker phía cloud hoạt động ổn định và không bị gián đoạn mạng cục bộ tại trung tâm dữ liệu."
+ },
+ "base_case": "wan_outage_v10",
+ "repeat": 0
+}

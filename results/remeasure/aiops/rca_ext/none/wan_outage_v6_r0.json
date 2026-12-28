@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v6_r0",
+ "scenario": "wan_outage",
+ "seed": 20261731,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1230-135",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14730,
+  "output_tokens": 1445,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.008
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0 batch lúc t=1200s lên đỉnh 1112.68 batch lúc t=3225s (tốc độ tích lũy ~0.54 batch/s), sau đó xả nhanh về 0 lúc t=3405s",
+   "flush_latency_ms nhảy vọt từ mức bình thường ~750ms lên kẹt ở mức timeout ~10700ms - 11600ms suốt toàn bộ thời gian sự cố (từ t=1245s đến t=3225s)",
+   "Sự cố bắt đầu tại t=1230s (CRITICAL) và được giải quyết hoàn toàn tại t=3570s (NORMAL)",
+   "Baseline flush_latency_ms trung bình là 807.37ms, trong khi trong sự cố luôn dao động quanh 11000ms"
+  ],
+  "impact": "WAN bị đứt hoàn toàn trong khoảng thời gian 35 phút (từ t=1230s đến t=3360s), gây mất kết nối flush lên cloud. Tuy nhiên cơ chế store-and-forward đã hoạt động hoàn hảo, lưu trữ toàn bộ dữ liệu vào hàng đợi đĩa (đạt đỉnh 1112.68 batch) và xả thành công khi WAN hồi phục, không làm mất dữ liệu IoT.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN và tuyến cáp mạng giữa gateway biên và cloud",
+   "Kiểm tra trạng thái interface mạng, cấu hình tường lửa hoặc thiết bị định tuyến (router/gateway)",
+   "Kiểm tra log của MQTT broker và dịch vụ mạng trên biên Fog",
+   "Giám sát tốc độ xả hàng đợi (drain rate) khi sự cố tái diễn để đảm bảo băng thông WAN hồi phục đủ lớn"
+  ],
+  "report_vi": "# Báo cáo Sự cố WAN Đứt Hẳn (INC-1230-135)\n\n## 1. Tóm tắt\nSự cố `INC-1230-135` xảy ra trên hệ thống kiến trúc Fog–Cloud, bắt đầu từ giây thứ **1230** và kết quả là vòng điều khiển ghi nhận trạng thái **CRITICAL**. Nguyên nhân gốc xác định là **WAN đứt hoàn toàn** (wan_outage), khiến việc truyền dữ liệu (flush) lên cloud bị kẹt timeout hoàn toàn trong khoảng thời gian ~35 phút. Cơ chế store-and-forward đã hoạt động chính xác, gom toàn bộ dữ liệu vào hàng đợi cục bộ và xả thành công khi đường truyền hồi phục về trạng thái **NORMAL** tại giây **3570**.\n\n## 2. Dòng thời gian sự cố\n- **t = 1200s - 1230s**: Hệ thống hoạt động bình thường (`queue_depth = 0`, `flush_latency_ms ~ 700-800ms`).\n- **t = 1230s**: Phát hiện bất thường, kích hoạt chế độ **CRITICAL**. Z-score của `queue_depth` đạt 6.3 (giá trị 16.24 batch), `flush_latency_ms` chạm mốc 11340.9 ms vượt ngưỡng cảnh báo 5000 ms.\n- **t = 1245s - 3225s**: `queue_depth` tăng liên tục tuyến tính từ 24.37 batch lên đỉnh **1112.68 batch** do WAN đứt, trong khi `flush_latency_ms` duy trì ổn định ở mức timeout **~10700ms - 11600ms**.\n- **t = 3270s - 3405s**: WAN hồi phục, hàng đợi bắt đầu xả nhanh chóng từ 955.18 batch về **0 batch** ở t = 3405s với tốc độ xả cao.\n- **t = 3570s**: Hệ thống chính thức chuyển về trạng thái **NORMAL**, khép lại incident.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (WAN đứt hẳn)**: Được phân biệt rõ qua hai dấu hiệu kinh điển: `flush_latency_ms` kẹt cứng ở mức timeout publish (~11 giây, sát mức giới hạn 10s) kết hợp với `queue_depth` tăng tuyến tính đều đặn không gián đoạn trong suốt thời gian xảy ra sự cố.\n\n## 4. Bằng chứng cụ thể từ dữ liệu\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ 0 batch lên đỉnh **1112.68 batch** tại t = 3225s (so với baseline trung bình 2.68 batch).\n- **Độ trễ flush (`flush_latency_ms`)**: Nhảy vọt từ mức nền trung bình **807.37 ms** lên mức timeout cố định **~11000 ms** suốt thời gian sự cố (ví dụ: 10806.9 ms lúc t=1245s, 11663.21 ms lúc t=2595s).\n- **Quyết định của Controller**: Chuyển từ NORMAL sang CRITICAL tại t=1230s, trải qua các giai đoạn đánh giá DEGRADED/CRITICAL và hạ thang về NORMAL thành công tại t=3570s.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra vật lý đường truyền WAN, thiết bị router/gateway tại trạm biên.\n2. Kiểm tra log mạng và quy tắc firewall/routing có thể gây nghẽn hoặc ngắt quãng kết nối MQTT đến Cloud.\n3. Xác nhận lại băng thông mạng sau khi khôi phục để đảm bảo tốc độ xả queue (`drain rate`) diễn ra ổn định."
+ },
+ "base_case": "wan_outage_v6",
+ "repeat": 0
+}

@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v9_r2",
+ "scenario": "benign_blip",
+ "seed": 20261734,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1455-388",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 19865,
+  "output_tokens": 1128,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0088
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1455-388 ghi nhận queue_depth xuất hiện điểm bất thường nhỏ 13.93 batch tại t_rel = 1440 và t_rel = 1920, khiến bộ phát hiện CUSUM kích hoạt cảnh báo drift tích lũy vượt 8.0σ (z = -0.33)",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1455 và tự hồi phục về NORMAL tại t_rel = 1905",
+   "Trong suốt thời gian này, flush_latency_ms dao động bình thường ở mức ~592 ms đến ~938 ms (mean nền ~786 ms), cloud_capacity ổn định ở mức ~0.03 - 0.07 (mean nền ~0.05) và cloud_fail_rate luôn bằng 0.0",
+   "Độ lớn và thời gian tồn tại của biến động rất nhỏ và ngắn ngủi, không có suy thoái hay sự cố WAN/Cloud thực sự diễn ra"
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay người dùng; đây chỉ là hiện tượng nhấp nháy (blip) ngắn hạn kích hoạt nhầm vòng kiểm soát thống kê.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý phần cứng hay mạng WAN/Cloud",
+   "Theo dõi độ nhạy của bộ phát hiện CUSUM đối với queue_depth để tránh các cảnh báo giả (false positive) do dao động thống kê nhỏ"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1455-388\n\n### Tóm tắt\nIncident **INC-1455-388** được ghi nhận khi vòng điều khiển chuyển từ mode `NORMAL` sang `DEGRADED` do bộ phát hiện CUSUM kích hoạt cảnh báo trên tín hiệu `queue_depth`. Sau khi kiểm tra toàn diện dữ liệu chuỗi thời gian, đây là một cảnh báo giả (false positive) do một nhịp biến động nhỏ (blip) thoáng qua.\n\n### Dòng thời gian\n- **t_rel = 1440s**: Xuất hiện nhịp tăng `queue_depth` đạt **13.93 batch**.\n- **t_rel = 1455s**: Controller ghi nhận drift tích lũy vượt 8.0σ ($z = -0.33$), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1905s**: Controller tự động hạ thang và chuyển mode về lại `NORMAL`.\n- **t_rel = 1920s**: Xuất hiện thêm một nhịp biến động nhỏ tương tự với `queue_depth` đạt **13.93 batch** trước khi ổn định hoàn toàn.\n\n### Nguyên nhân gốc\n- **No Incident (Sự cố không có thật / Cảnh báo giả)**: Hệ thống không ghi nhận bất kỳ sự cố WAN hay Cloud nào. Các chỉ số vận hành khác hoàn toàn ổn định.\n\n### Bằng chứng\n- `queue_depth`: Hầu hết thời gian bằng 0.0, chỉ xuất hiện đúng 2 điểm dữ liệu đạt **13.93 batch** (tại t_rel = 1440 và 1920) rồi nhanh chóng trở về 0.0.\n- `flush_latency_ms`: Duy trì ổn định từ **592.82 ms** đến **938.06 ms** (gần sát với giá trị trung bình nền **786.41 ms**).\n- `cloud_capacity`: Dao động bình thường từ **0.03 đến 0.07** (giá trị nền chuẩn là **~0.05**).\n- `cloud_fail_rate`: Duy trì tuyệt đối ở mức **0.0 fail/s**.\n\n### Khuyến nghị\n1. Không cần thực hiện bất kỳ hành động can thiệp hạ tầng nào vì hệ thống vận hành hoàn toàn bình thường.\n2. Tinh chỉnh ngưỡng nhạy của bộ phát hiện CUSUM cho `queue_depth` để hạn chế các cảnh báo giả do các biến động thống kê biên độ nhỏ."
+ },
+ "base_case": "benign_blip_v9",
+ "repeat": 2
+}

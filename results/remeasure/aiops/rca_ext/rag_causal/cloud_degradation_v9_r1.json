@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v9_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261734,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1395-305",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25567,
+  "output_tokens": 1371,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng từ mốc t_rel = 1485 (baseline mean 812.47 ms, sd 80.51 ms) và leo thang dần đạt đỉnh 20986.58 ms lúc t_rel = 6030",
+   "queue_depth duy trì ổn định tuyệt đối ở mức 0.0 xuyên suốt toàn bộ phiên đo từ t_rel = 1005 đến t_rel = 6405",
+   "cloud_capacity ổn định ở mức nền thấp (~0.04 - 0.07) và cloud_fail_rate = 0.0",
+   "Hệ thống chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1395 (flush_latency_ms đạt 1058.04 ms, CUSUM drift > 8.0σ) và leo thang lên CRITICAL tại t_rel = 3645 (flush_latency_ms đạt 13519.14 ms)"
+  ],
+  "impact": "Độ trễ flush tăng cao liên tục lên tới ~21 giây khiến hệ thống chuyển sang mode CRITICAL, ảnh hưởng đến hiệu năng phản hồi thời gian thực nhưng không làm mất mát dữ liệu do WAN và hàng đợi biên vẫn hoạt động bình thường (queue_depth = 0)",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên EC2 / container phía cloud (CPU/Memory/Network của bolt merge) vì flush_latency_ms tăng dần trong khi queue_depth = 0",
+   "Kiểm tra kết nối mạng WAN giữa các gateway biên và cloud",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc tăng thời gian timeout flush nếu cần thiết"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1395-305\n\n## 1. Tóm tắt\nIncident **INC-1395-305** được phát hiện và mở lúc `t_rel = 1395` do tín hiệu `flush_latency_ms` có hiện tượng trôi tích lũy vượt ngưỡng CUSUM. Mặc dù hệ thống leo thang lên mức **CRITICAL** vào lúc `t_rel = 3645` (đạt đỉnh `20986.58 ms`), `queue_depth` vẫn giữ nguyên ở mức `0.0` xuyên suốt sự cố. Điều này chứng tỏ WAN và kết nối store-and-forward vẫn hoàn toàn bình thường, nguyên nhân bắt nguồn từ việc Cloud suy thoái (cloud degradation).\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 1395**: Controller phát hiện bất thường `flush_latency_ms = 1058.04 ms` (CUSUM drift > 8.0σ), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1485**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền (baseline mean `812.47 ms`, sd `80.51 ms`).\n- **t_rel = 3645**: `flush_latency_ms` đạt `13519.14 ms` (vượt ngưỡng cảnh báo `5000 ms`), controller chuyển mode lên `CRITICAL`.\n- **t_rel = 6030**: `flush_latency_ms` chạm đỉnh `20986.58 ms`.\n- **t_rel = 6465**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## 3. Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái)**: \n- `flush_latency_ms` trôi tăng dần từ mức nền ~800 ms lên tới trên 20.000 ms.\n- `queue_depth` duy trì tuyệt đối ở mức `0.0`, nghĩa là các gateway biên vẫn gửi dữ liệu đi thành công qua WAN mà không bị nghẽn hay đứt đường truyền.\n- `cloud_capacity` và `cloud_fail_rate` không có bất thường đột biến, cho thấy nút thắt cổ chai nằm ở hiệu năng xử lý/merge phía cloud (bolt merge / EC2 capacity).\n\n## 4. Bằng chứng (Evidence)\n- `flush_latency_ms` khởi phát tăng từ `t_rel = 1485` và đạt đỉnh `20986.58 ms` tại `t_rel = 6030`.\n- `queue_depth = 0.0` trong toàn bộ khoảng thời gian `1005` đến `6405`.\n- Nhật ký quyết định ghi nhận chuyển mode `DEGRADED` tại `t_rel = 1395` (flush_latency_ms = 1058.04 ms) và `CRITICAL` tại `t_rel = 3645` (flush_latency_ms = 13519.14 ms).\n\n## 5. Khuyến nghị (Recommended Actions)\n- Kiểm tra tài nguyên hạ tầng EC2 / container phía Cloud (CPU, Memory, Disk I/O của service nhận dữ liệu và bolt merge).\n- Kiểm tra tải của hệ thống xử lý stream phía Cloud.\n- Theo dõi các núm phân bố GZIP hoặc tinh chỉnh timeout flush nếu hiện tượng suy thoái cloud còn tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v9",
+ "repeat": 1
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v9_r2",
+ "scenario": "wan_outage",
+ "seed": 20261734,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-960-146",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 15543,
+  "output_tokens": 1140,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0075
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-960-146 mở lúc t_rel = 960 s và đóng lúc t_rel = 3615 s.",
+   "queue_depth tăng tuyến tính từ 0 batch lên đỉnh 1518.42 batch tại tốc độ ~0.8 batch/s trong suốt sự cố.",
+   "flush_latency_ms kẹt ở mức publish timeout khoảng ~10000 - 11709 ms (nền bình thường là 842.4 ms).",
+   "Sau khi sự cố chấm dứt lúc t_rel = 3285 s, hàng đợi được xả sạch về 0 với tốc độ ~10.5 batch/s."
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến 1518.42 batch do kết nối WAN bị gián đoạn hoàn toàn (mất kết nối mạng cục bộ đến cloud), các gói tin được lưu trữ tạm thời trên đĩa mà không bị mất dữ liệu (0% mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN / cáp quang / thiết bị định tuyến tại biên (edge gateways).",
+   "Kiểm tra cấu hình netem / tc nếu đang chạy môi trường thử nghiệm giả lập lỗi mạng.",
+   "Theo dõi hệ thống xả hàng đợi (drain mechanism) để đảm bảo tốc độ xả ổn định sau khi WAN phục hồi."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố (INC-960-146)\n\n## Tóm tắt\nIncident **INC-960-146** được ghi nhận bắt đầu từ thời điểm `t_rel = 960 s` và được giải quyết hoàn toàn lúc `t_rel = 3615 s`. Hệ thống tự động chuyển sang trạng thái `CRITICAL` do sự cố mất kết nối mạng hoàn toàn (WAN outage), khiến các gateway biên không thể flush dữ liệu lên Cloud và phải chuyển sang cơ chế Store-and-Forward (lưu vào hàng đợi đĩa cục bộ).\n\n## Dòng thời gian\n- **t_rel = 960 s**: Incident khởi phát, chuyển mode sang `CRITICAL` với `queue_depth` = 19.47 batch và `flush_latency_ms` = 10671.19 ms.\n- **t_rel = 960 s đến 3240 s**: `queue_depth` tăng đều đặn liên tục từ 0 lên đỉnh 1518.42 batch (tốc độ tăng ~0.8 batch/s), trong khi `flush_latency_ms` duy trì ở mức timeout ~10000 - 11709 ms.\n- **t_rel = 3285 s đến 3420 s**: WAN hồi phục, hàng đợi được xả sạch về 0 với tốc độ ~10.5 batch/s.\n- **t_rel = 3615 s**: Hệ thống hạ thang thành công về trạng thái `NORMAL` sau khi các chỉ số ổn định.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt/mất kết nối WAN hoàn toàn): Bằng chứng rõ ràng qua việc flush latency kẹt ở mức timeout (~10-11 giây) đồng thời queue depth tăng tuyến tính đúng bằng tốc độ phát sinh dữ liệu trong khi cloud hoàn toàn không nhận được dữ liệu flush trong thời gian này.\n\n## Bằng chứng\n- `queue_depth`: Tăng từ 0 batch lên đỉnh 1518.42 batch trong thời gian gián đoạn và xả về 0 sau khi hồi phục.\n- `flush_latency_ms`: Tăng vọt từ mức nền bình thường ~842.4 ms lên ~10671.2 - 11709.1 ms (vượt xa ngưỡng cảnh báo 5000 ms).\n- Cơ chế Store-and-Forward hoạt động chính xác, đảm bảo không mất dữ liệu (0% mất dữ liệu) và xả hàng đợi thành công khi kết nối khôi phục.\n\n## Khuyến nghị\n1. Kiểm tra phần cứng mạng WAN, cáp quang hoặc thiết bị định tuyến tại các gateway biên.\n2. Kiểm tra log của dịch vụ mạng hoặc cấu hình `netem`/`tc` nếu đây là kịch bản giả lập lỗi mạng.\n3. Giám sát chặt chẽ biểu đồ xả hàng đợi (`drain rate`) để đảm bảo không có nghẽn cổ chai tại tầng nhận batch của cloud sau khi kết nối phục hồi."
+ },
+ "base_case": "wan_outage_v9",
+ "repeat": 2
+}

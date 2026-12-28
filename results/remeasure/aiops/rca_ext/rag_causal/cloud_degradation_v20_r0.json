@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v20_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261745,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-337",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 13904,
+  "output_tokens": 1186,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.4,
+  "cost_usd": 0.0071
+ },
+ "n_messages": 4,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 8,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền khoảng 811.25 ms và leo thang liên tục từ mốc thời gian rel 1095 lên đến đỉnh điểm 20997.06 ms (vượt xa ngưỡng CRITICAL 15000 ms)",
+   "queue_depth duy trì hoàn toàn bằng 0.0 xuyên suốt toàn bộ thời gian diễn ra sự cố (không có gói tin nào bị kẹt trong hàng đợi store-and-forward)",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định, không có dấu hiệu bất thường hay lỗi kết nối từ phía cloud",
+   "Incident kéo dài từ rel 1020 đến rel 5685 (khoảng 4665 giây) trước khi được đóng cưỡng bức"
+  ],
+  "impact": "Độ trễ khi flush dữ liệu lên cloud tăng rất cao (đạt đỉnh ~21 giây), gây ảnh hưởng nghiêm trọng đến tính thời gian thực của hệ thống Fog-Cloud nhưng không gây mất dữ liệu nhờ kết nối WAN vẫn truyền dẫn thông suốt.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên (CPU/Memory/Network bandwidth) của các nút gateway biên (fog) và đường truyền mạng WAN kết nối tới cloud",
+   "Kiểm tra trạng thái hệ thống Cloud/EC2 và các dịch vụ tiếp nhận dữ liệu phía Cloud xem có bị nghẽn cổ chai xử lý dữ liệu hay không",
+   "Theo dõi sát sao chỉ số flush_latency_ms và cấu hình lại ngưỡng cảnh báo CUSUM nếu cần thiết để tránh báo động giả khi hệ thống có xu hướng trôi nhẹ",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc chu kỳ flush nếu độ trễ tiếp tục duy trì ở mức cao"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1020-337\n\n## 1. Tóm tắt\nSự cố **INC-1020-337** được phát hiện vào thời điểm tương đối `rel 1020` và kéo dài đến `rel 5685` (tổng thời gian khoảng 4665 giây) với đỉnh điểm đạt mức `CRITICAL`. Biểu hiện chính của sự cố là `flush_latency_ms` tăng trôi dần liên tục và vượt mức nghiêm trọng, trong khi các tín hiệu khác hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **`rel 1020`**: Incident chính thức được mở (`CRITICAL`) do CUSUM phát hiện độ trễ trôi tích lũy.\n- **`rel 1095`**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền (`baseline_mean` ~811.25 ms, `baseline_sd` ~67.79 ms) và bắt đầu xu hướng tăng mạnh.\n- **`rel 3825 - 5625`**: `flush_latency_ms` đạt đỉnh và dao động ổn định ở mức rất cao (~20,950 ms đến 20,997 ms).\n- **`rel 5685`**: Incident bị đóng cưỡng bức để phân tích kết thúc phiên đo.\n\n## 3. Nguyên nhân gốc\nChẩn đoán xác định nguyên nhân gốc là **`cloud_degradation`** (hoặc suy thoái tầng cloud/xử lý tại hạ tầng tiếp nhận). \nLý do phân biệt:\n- `queue_depth` luôn giữ mức **0.0** xuyên suốt sự cố chứng tỏ kết nối WAN hoàn toàn sống, không bị đứt và không có hiện tượng store-and-forward.\n- `flush_latency_ms` tăng trôi dần đều từ ~800 ms lên tới ~21,000 ms chứ không nhảy vọt ngay lập tức thành timeout cố định (như lỗi WAN đứt hẳn).\n- Các chỉ số cloud capacity và fail rate không ghi nhận lỗi hệ thống sập, thể hiện hiệu năng xử lý phía cloud bị suy giảm/nghẽn.\n\n## 4. Bằng chứng\n- `flush_latency_ms` tăng từ nền ~811.25 ms lên đỉnh `20997.06 ms`.\n- `queue_depth` = `0.0` trong toàn bộ 76 điểm đo (từ rel 0 đến rel 5625).\n- Khởi phát trễ rõ rệt từ `rel 1095` cho thấy sự suy thoái diễn ra từ từ (drift).\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên CPU/RAM trên hạ tầng Cloud EC2 và các service tiếp nhận batch dữ liệu.\n2. Kiểm tra đường ống truyền dẫn mạng WAN giữa gateway fog và cloud.\n3. Theo dõi sát sao biểu đồ `flush_latency_ms` sau khi khởi động lại hoặc sau khi cloud phục hồi hiệu năng xử lý."
+ },
+ "base_case": "cloud_degradation_v20",
+ "repeat": 0
+}

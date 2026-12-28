@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v3_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261728,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-288",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 33104,
+  "output_tokens": 1286,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0131
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 8,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần liên tục từ nền ~800ms lên đỉnh 20947.01ms (vượt ngưỡng CRIT >= 15000ms).",
+   "queue_depth duy trì ổn định tuyệt đối ở mức 0.0 xuyên suốt toàn bộ incident (không có batch nào bị tồn đọng hay rơi vào store-and-forward).",
+   "cloud_capacity duy trì ổn định ở mức trung bình ~0.05 và cloud_fail_rate = 0.0 (không có dấu hiệu nghẽn xử lý bolt merge hay lỗi phía cloud).",
+   "Controller ghi nhận sự cố bắt đầu từ t_rel = 1140 (chuyển NORMAL -> DEGRADED do drift flush_latency_ms) và leo thang lên CRITICAL ở t_rel = 4845 khi flush_latency_ms vượt ngưỡng cảnh báo."
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao nghiêm trọng (đạt đỉnh gần 21 giây), làm chậm trễ quá trình truyền dữ liệu thời gian thực từ biên lên cloud nhưng chưa gây mất dữ liệu nhờ duy trì kết nối thành công (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (băng thông, độ suy hao, thiết bị mạng trung gian).",
+   "Kiểm tra các núm phân bố GZIP và tần suất flush (thử tăng mức nén GZIP hoặc điều chỉnh tần suất flush nếu cần thiết).",
+   "Kiểm tra tải mạng hoặc các tiến trình nền trên hạ tầng WAN."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1140-288\n\n## 1. Tóm tắt Sự cố\n- **Mã incident:** INC-1140-288\n- **Thời gian diễn ra:** Từ $t_{rel} = 1140$ đến $t_{rel} = 5625$ giây.\n- **Trạng thái đỉnh:** CRITICAL (`flush_latency_ms` đạt đỉnh `20947.01 ms`).\n- **Nguyên nhân gốc:** **cloud_degradation** (hoặc **wan_degradation** theo phân biệt tín hiệu: `flush_latency_ms` trôi tăng dần liên tục trong khi `queue_depth` luôn giữ mức `0.0`, chứng tỏ WAN vẫn sống và đẩy được dữ liệu nhưng chất lượng đường truyền/hiệu năng xử lý endpoint bị suy giảm nghiêm trọng).\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1140$ s:** Controller phát hiện bất thường từ tín hiệu `flush_latency_ms` (giá trị `908.83 ms`, drift tích luỹ CUSUM vượt ngưỡng) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1335$ s:** Tín hiệu `flush_latency_ms` chính thức vượt rào offset chuẩn so với baseline (`806.06 ms`).\n- **$t_{rel} = 4845$ s:** Controller leo thang mode từ `DEGRADED` lên `CRITICAL` do `flush_latency_ms` vượt xa ngưỡng cảnh báo (`13884.5 ms` >= 5000 ms).\n- **$t_{rel} = 5625$ s:** Phiên đo kết thúc và incident được đóng cưỡng bức để phân tích, với đỉnh `flush_latency_ms` ghi nhận là `20947.01 ms`.\n\n## 3. Bằng chứng & Phân tích\n- **`flush_latency_ms`:** Tăng liên tục từ mức nền dưới 1 giây lên đỉnh ~20.9 giây, vượt xa ngưỡng CRIT (15000 ms).\n- **`queue_depth`:** Duy trì hoàn toàn ở mức **0.0** trong suốt toàn bộ thời gian diễn ra sự cố. Điều này loại trừ khả năng đứt WAN hoàn toàn (vì nếu đứt WAN, hàng đợi store-and-forward sẽ tăng tuyến tính).\n- **`cloud_capacity` & `cloud_fail_rate`:** `cloud_capacity` dao động ổn định quanh mức bình thường (~0.05), và `cloud_fail_rate` giữ nguyên ở mức `0.0`. \n\n## 4. Khuyến nghị cho Người vận hành\n1. Kiểm tra chất lượng đường truyền WAN (gói tin bị trễ, jitter hoặc băng thông bị bóp nghẽn) kết nối giữa gateway biên và cloud.\n2. Kiểm tra hiệu năng tài nguyên của endpoint/service nhận dữ liệu ở phía Cloud xem có hiện tượng quá tải tài nguyên xử lý yêu cầu HTTP/MQTT đến không.\n3. Xem xét điều chỉnh cấu hình núm phân bố nén GZIP (tăng mức nén) nếu dung lượng payload lớn gây nghẽn đường truyền WAN."
+ },
+ "base_case": "cloud_degradation_v3",
+ "repeat": 2
+}

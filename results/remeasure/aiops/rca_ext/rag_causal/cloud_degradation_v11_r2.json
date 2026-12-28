@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v11_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261736,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1365-312",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18878,
+  "output_tokens": 1133,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.6,
+  "cost_usd": 0.0085
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~846 ms (tại t=1005s) lên đỉnh điểm 20,998.99 ms tại t=5430s",
+   "queue_depth luôn duy trì ở mức 0.0 tuyệt đối trong suốt thời gian diễn ra incident (t từ 1005s đến 5805s)",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.05 (dao động 0.02 - 0.07) không có dấu hiệu quá tải",
+   "cloud_fail_rate bằng 0 tuyệt đối"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục từ dưới 1s lên đến ~21s, làm chậm quá trình đồng bộ dữ liệu nhưng không làm gián đoạn dòng dữ liệu (không mất dữ liệu vì queue_depth = 0 và WAN không bị đứt hẳn)",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và độ trễ mạng giữa các gateway biên và cloud",
+   "Theo dõi tài nguyên mạng, cấu hình QoS hoặc các thiết bị trung gian trên tuyến đường WAN",
+   "Xem xét điều chỉnh các núm phân bố nén GZIP hoặc kích thước cửa sổ flush nếu hiện tượng nghẽn mạng WAN tiếp diễn"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-1365-312\n\n### Tóm tắt\nIncident INC-1365-312 ghi nhận tình trạng độ trễ flush dữ liệu (`flush_latency_ms`) tăng liên tục và đạt đỉnh nghiêm trọng, kích hoạt trạng thái `CRITICAL`. Tuy nhiên, các chỉ số về hàng đợi (`queue_depth`) và năng lực xử lý cloud (`cloud_capacity`) hoàn toàn bình thường.\n\n### Dòng thời gian\n- **t = 1005s - 1380s:** `flush_latency_ms` duy trì ở mức nền bình thường (~846 ms - 987 ms), `queue_depth` = 0.\n- **t = 1440s:** CUSUM phát hiện drift tích lũy và `flush_latency_ms` bắt đầu xu hướng tăng rõ rệt (vượt mức nền).\n- **t = 3780s:** `flush_latency_ms` vượt ngưỡng 6000 ms và tiếp tục tăng phi mã.\n- **t = 5430s:** `flush_latency_ms` đạt đỉnh cao nhất ở mức **20,998.99 ms**.\n- **t = 5835s:** Incident bị đóng cưỡng bức khi kết thúc phiên đo.\n\n### Nguyên nhân gốc\n- **Cloud degradation / WAN degradation (Suy thoái mạng WAN):** `flush_latency_ms` trôi tăng dần theo thời gian (từ ~846 ms lên ~21,000 ms) trong khi `queue_depth` vẫn giữ nguyên ở mức **0.0 tuyệt đối**. Điều này chứng minh WAN vẫn duy trì kết nối (không bị đứt hẳn như sự cố mất WAN), nhưng chất lượng đường truyền bị suy giảm nghiêm trọng (nghẽn mạng, băng thông suy giảm hoặc độ trễ mạng tăng cao), khiến việc gửi dữ liệu mất nhiều thời gian hơn nhưng vẫn thành công mà không phải đẩy vào hàng đợi store-and-forward.\n\n### Bằng chứng\n- `flush_latency_ms` tăng từ ~846.18 ms (baseline mean) lên đỉnh điểm **20,998.99 ms** tại t=5430s.\n- `queue_depth` giữ nguyên ở mức **0.0** trong toàn bộ thời gian diễn ra incident (t từ 1005s đến 5805s).\n- `cloud_capacity` dao động ổn định ở mức thấp ~**0.05** (trong khoảng 0.02 - 0.07), loại trừ khả năng nghẽn phía cloud bolt merge.\n- `cloud_fail_rate` bằng **0**.\n\n### Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, các thiết bị định tuyến trung gian và cấu hình QoS giữa fog gateways và cloud.\n2. Theo dõi các metrics mạng để phát hiện sớm các hiện tượng suy giảm băng thông đường truyền.\n3. Cân nhắc điều chỉnh các tham số nén hoặc phân bố flush nếu hiện tượng suy thoái mạng WAN tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v11",
+ "repeat": 2
+}

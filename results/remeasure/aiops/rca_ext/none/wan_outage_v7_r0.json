@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v7_r0",
+ "scenario": "wan_outage",
+ "seed": 20261732,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-810-138",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 13374,
+  "output_tokens": 1659,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.75,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Sự cố bắt đầu lúc t_rel = 810 s khi queue_depth tăng vượt baseline (đạt 28.98 batch, z = 6.33) và flush_latency_ms nhảy vọt lên 9094.85 ms (vượt ngưỡng cảnh báo 5000 ms, timeout gần 10.000 ms).",
+   "Trong suốt thời gian gián đoạn từ t_rel = 810 s đến t_rel = 2550 s, queue_depth tăng tuyến tính với tốc độ ~0.8 batch/s (đạt đỉnh 1709.89 batch), trong khi flush_latency_ms duy trì ổn định ở mức publish timeout ~9000-9800 ms mà không rớt gói nào ra ngoài.",
+   "Sự kiện hồi phục bắt đầu từ t_rel = 2595 s, hàng đợi được xả sạch với tốc độ cao (~10.5 batch/s) về 0.0 batch tại t_rel = 2775 s, đồng thời flush_latency_ms trở lại mức nền bình thường ~800-950 ms.",
+   "Controller ghi nhận chuyển trạng thái từ NORMAL sang CRITICAL lúc t_rel = 810 s và hạ thang về NORMAL lúc t_rel = 2955 s."
+  ],
+  "impact": "Hệ thống lưu trữ dữ liệu tại biên theo cơ chế store-and-forward hoạt động chính xác tuyệt đối: toàn bộ dữ liệu trong thời gian đứt đường truyền WAN (tổng cộng 1709.89 batch) được gom vào hàng đợi đĩa và được xả thành công hoàn toàn sau khi WAN phục hồi, đảm bảo 0% mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN vật lý, thiết bị định tuyến (router) biên và các cấu hình QoS / shaping tại gateway.",
+   "Kiểm tra tình trạng mạng trung gian hoặc các quy tắc iptables / netem nếu đây là môi trường thử nghiệm/giả lập.",
+   "Giám sát chặt chẽ các chỉ báo queue_depth và flush_latency_ms để phát hiện sớm các đợt gián đoạn WAN tương tự trong tương lai."
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-810-138\n\n## Tóm tắt\nSự cố **INC-810-138** là một đợt **đứt hoàn toàn đường truyền WAN (wan_outage)** kéo dài gần 33 phút (từ $t_{rel} = 810\\text{ s}$ đến $t_{rel} = 2775\\text{ s}$). Nhờ cơ chế **store-and-forward** tại các gateway biên, toàn bộ dữ liệu trong thời gian mất kết nối đã được lưu trữ an toàn vào hàng đợi đĩa và được xả thành công ngay sau khi đường truyền WAN phục hồi hoàn toàn mà không xảy ra tình trạng mất dữ liệu ($0\\%$ mất dữ liệu).\n\n## Dòng thời gian\n- **$t_{rel} = 810\\text{ s}$**: Sự cố khởi phát. `queue_depth` tăng lên $28.98\\text{ batch}$ ($z = 6.33$) và `flush_latency_ms` nhảy vọt lên $9094.85\\text{ ms}$. Controller chuyển trạng thái từ **NORMAL** sang **CRITICAL**.\n- **$t_{rel} = 810\\text{ s} \\to 2550\\text{ s}$**: Giai đoạn đứt WAN. `queue_depth` tăng tuyến tính đều đặn với tốc độ trung bình $\\sim 0.8\\text{ batch/s}$, đạt đỉnh **$1709.89\\text{ batch}$** vào lúc $t_{rel} = 2550\\text{ s}$. `flush_latency_ms` duy trì ở mức publish timeout ($\\sim 9000 - 9800\\text{ ms}$).\n- **$t_{rel} = 2595\\text{ s} \\to 2775\\text{ s}$**: Đường truyền WAN phục hồi. Hàng đợi bắt đầu xả với tốc độ cao ($\\sim 10.5\\text{ batch/s}$), giảm từ $1581.38\\text{ batch}$ xuống hoàn toàn **$0.0\\text{ batch}$** vào lúc $t_{rel} = 2775\\text{ s}$. `flush_latency_ms` trở lại mức bình thường ($\\sim 750 - 950\\text{ ms}$).\n- **$t_{rel} = 2835\\text{ s} \\to 2955\\text{ s}$**: Controller tiến hành hạ thang qua trạng thái **DEGRADED** và chính thức đưa hệ thống trở về **NORMAL** vào lúc $t_{rel} = 2955\\text{ s}$.\n\n## Nguyên nhân gốc\n- **WAN Outage (Đứt hoàn toàn WAN)**: Các triệu chứng đặc trưng hoàn toàn khớp với kịch bản đứt WAN: `queue_depth` tăng tuyến tính đều đặn $\\sim 0.8\\text{ batch/s}$ và `flush_latency_ms` kẹt ở mức timeout $\\sim 10\\,000\\text{ ms}$ trong suốt thời gian gián đoạn, trong khi các chỉ số về phía Cloud hoàn toàn ổn định (`cloud_fail_rate` duy trì bằng 0).\n\n## Bằng chứng\n- `queue_depth` tăng từ $0\\text{ batch}$ lên đỉnh điểm $1709.89\\text{ batch}$ với tốc độ tuyến tính tiêu chuẩn của WAN outage ($\\sim 0.8\\text{ batch/s}$).\n- `flush_latency_ms` ghi nhận mức timeout ổn định trong khoảng $8842.99\\text{ ms}$ đến $9810.19\\text{ ms}$ (vượt ngưỡng cảnh báo $5000\\text{ ms}$).\n- Hàng đợi xả hoàn toàn về $0.0\\text{ batch}$ ngay sau khi WAN hồi phục, khôi phục độ trễ flush về nền $\\sim 800\\text{ ms}$.\n\n## Khuyến nghị\n1. **Kiểm tra hạ tầng mạng WAN**: Kiểm tra thiết bị định tuyến, đường truyền vật lý hoặc các kết nối internet tại khu vực biên (fog gateways).\n2. **Kiểm tra cấu hình mô phỏng (nếu có)**: Nếu đây là môi trường thử nghiệm, hãy kiểm tra các công cụ giả lập lỗi mạng như `tc` hoặc `netem`.\n3. **Duy trì giám sát**: Tiếp tục theo dõi sát sao hai chỉ số `queue_depth` và `flush_latency_ms` để phát hiện kịp thời các sự cố đường truyền tiếp theo."
+ },
+ "base_case": "wan_outage_v7",
+ "repeat": 0
+}

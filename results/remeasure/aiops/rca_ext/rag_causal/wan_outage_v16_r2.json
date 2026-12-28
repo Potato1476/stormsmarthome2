@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v16_r2",
+ "scenario": "wan_outage",
+ "seed": 20261741,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1050-179",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20075,
+  "output_tokens": 1343,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=990s lên đỉnh 1953.06 batch tại t=3240s, với tốc độ tăng tuyến tính khoảng 0.86 batch/s đúng đặc trưng WAN đứt hẳn",
+   "flush_latency_ms nhảy vọt từ ~767 ms lên mức publish timeout ~8400-9652 ms ngay tại t=1035s và duy trì ở mức cao này trong suốt thời gian sự cố",
+   "Incident kéo dài từ t=1050s đến t=3660s (tổng thời gian 2610 giây)",
+   "Sau khi WAN phục hồi vào khoảng t=3285s, queue_depth giảm về 0.0 batch tại t=3465s với tốc độ xả khoảng 10.5 batch/s"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy lên tới 1953.06 batch do kết nối WAN bị đứt hoàn toàn, flush latency kẹt ở mức timeout ~9.5s; tuy nhiên toàn bộ dữ liệu được lưu trữ an toàn trên đĩa và được xả thành công sau khi WAN hồi phục (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cáp vật lý giữa gateway biên và cloud",
+   "Kiểm tra trạng thái kết nối MQTT gateway lên cloud trong khoảng thời gian từ t=1050s đến t=3660s",
+   "Theo dõi log store-and-forward và tốc độ xả queue (xác nhận đạt ~10.5 batch/s khi khôi phục)"
+  ],
+  "report_vi": "# Báo cáo Sự cố Incident INC-1050-179\n\n## 1. Tóm tắt\nIncident `INC-1050-179` xảy ra từ giây thứ `1050` đến giây thứ `3660` (tổng thời gian 2610 giây). Hệ thống ghi nhận tình trạng mất kết nối WAN hoàn toàn (WAN outage), khiến dữ liệu tích tụ trong hàng đợi store-and-forward trên đĩa và độ trễ flush chạm mức publish timeout. Sau khi đường truyền hồi phục, toàn bộ dữ liệu đã được xả thành công về cloud mà không mất mát dữ liệu.\n\n## 2. Dòng thời gian\n- **t = 900s - 990s**: Hệ thống hoạt động bình thường (`queue_depth` = 0.0, `flush_latency_ms` ~673-767 ms).\n- **t = 1035s**: Phát hiện hiện tượng lệch tín hiệu (`onset`), `queue_depth` bắt đầu tăng và `flush_latency_ms` nhảy vọt lên `8987.06` ms.\n- **t = 1050s**: Controller chuyển mode từ `NORMAL` sang `CRITICAL` (mở incident `INC-1050-179`).\n- **t = 1050s - 3240s**: `queue_depth` tăng tuyến tính từ `13.02` batch lên đỉnh `1953.06` batch (~0.86 batch/s). `flush_latency_ms` duy trì ở mức timeout cao (dao động từ `8000` đến `9652.84` ms).\n- **t = 3285s**: Kết nối WAN phục hồi, `queue_depth` giảm nhanh từ `1795.56` batch xuống `1323.06` batch và tiếp tục giảm về `0.0` batch vào lúc **t = 3465s** với tốc độ xả ~10.5 batch/s.\n- **t = 3660s**: Controller hạ thang trạng thái về `NORMAL`, đóng incident.\n\n## 3. Nguyên nhân gốc\n- **Root Cause**: `wan_outage` (WAN đứt hẳn).\n- **Lập luận**: `queue_depth` tăng tuyến tính với tốc độ ~0.86 batch/s (đặc trưng của store-and-forward khi đứt WAN) kết hợp với `flush_latency_ms` bị kẹt ở mức timeout (~9.5s) trong khi các chỉ số cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường.\n\n## 4. Bằng chứng\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **`1953.06`** batch.\n- `flush_latency_ms` tăng vọt và duy trì ở mức đỉnh **`9652.84`** ms (vượt ngưỡng cảnh báo timeout).\n- Tốc độ tích lũy queue trong sự cố khớp với mức ~0.8-0.9 batch/s và tốc độ xả queue đạt ~10.5 batch/s khi hồi phục.\n\n## 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị router tại biên và đường truyền internet giữa fog gateway và cloud.\n2. Kiểm tra log MQTT client trên gateway biên trong khoảng thời gian incident để xác định nguyên nhân mất kết nối mạng.\n3. Giám sát cơ chế store-and-forward và đảm bảo các tệp batch trên đĩa được dọn dẹp đúng hạn sau khi xả."
+ },
+ "base_case": "wan_outage_v16",
+ "repeat": 2
+}

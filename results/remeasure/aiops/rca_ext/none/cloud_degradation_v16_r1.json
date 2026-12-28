@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v16_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261741,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-316",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18332,
+  "output_tokens": 1624,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần liên tục từ mức bình thường ~857.67 ms (t_rel = 1005) lên mức suy thoái nghiêm trọng đạt đỉnh 20997.49 ms (t_rel = 5655) vượt ngưỡng CRITICAL (>= 15000 ms)",
+   "queue_depth duy trì hoàn toàn bằng 0.0 xuyên suốt toàn bộ sự cố từ t_rel = 1005 đến t_rel = 6105",
+   "cloud_capacity dao động ổn định ở mức thấp (từ 0.03 đến 0.07, trung bình ~0.05), không có dấu hiệu quá tải bolt merge phía cloud",
+   "controller ghi nhận chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1215 do drift flush_latency_ms vượt 8.0σ, và leo thang lên CRITICAL tại t_rel = 4815 khi flush_latency_ms đạt 14769.57 ms >= warn 5000"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục (đạt đỉnh ~21 giây), làm chậm trễ quá trình đồng bộ dữ liệu thời gian thực nhưng không làm mất dữ liệu nhờ kết nối WAN vẫn truyền tải được (queue_depth = 0)",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (băng thông, độ suy hao gói tin, MTU, QoS)",
+   "Kiểm tra tài nguyên mạng và cấu hình tường lửa / proxy / gateway tại điểm tiếp nhận của cloud",
+   "Theo dõi sát sao tín hiệu flush_latency_ms và cấu hình lại núm phân bố GZIP hoặc flush interval nếu cần thiết"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1215-316\n\n## 1. Tóm tắt\nIncident **INC-1215-316** bắt đầu lúc `t_rel = 1215` khi vòng điều khiển MAPE-K phát hiện drift tích luỹ của `flush_latency_ms` vượt 8.0σ. Sự cố leo thang lên mức **CRITICAL** lúc `t_rel = 4815` khi độ trễ vượt ngưỡng cảnh báo và duy trì đến cuối phiên đo (`t_rel = 6120`). Nguyên nhân gốc được xác định là **WAN suy thoái (wan_degradation)**.\n\n## 2. Dòng thời gian\n- **t_rel = 1005 - 1200**: Hệ thống hoạt động bình thường, `flush_latency_ms` ở mức ~857 - 968 ms, `queue_depth = 0.0`.\n- **t_rel = 1215**: Phát hiện sự cố (`DEGRADED`), `flush_latency_ms` đạt 1016.33 ms (z = 1.49, CUSUM drift > 8.0σ).\n- **t_rel = 1215 - 4800**: `flush_latency_ms` trôi tăng dần đều từ ~1.0 s lên gần 14.5 s. `queue_depth` vẫn giữ nguyên ở 0.0.\n- **t_rel = 4815**: Controller leo thang lên `CRITICAL` khi `flush_latency_ms` chạm 14769.57 ms (vượt ngưỡng WARN 5000 ms).\n- **t_rel = 4980 - 6105**: `flush_latency_ms` đạt đỉnh ~20997.49 ms (`t_rel = 5655`) và dao động quanh ngưỡng ~19000 - 20800 ms. Sự cố bị đóng cưỡng bức lúc kết thúc phiên (`t_rel = 6120`).\n\n## 3. Nguyên nhân gốc\n**WAN suy thoái (wan_degradation)**. \n- Theo phân biệt then chốt của hệ thống: `flush_latency_ms` trôi **tăng dần liên tục** theo thời gian từ ~850 ms lên đến ~21 000 ms, trong khi `queue_depth` **duy trì hoàn toàn bằng 0.0** và `cloud_capacity` ổn định ở mức thấp (~0.05). \n- Điều này chứng tỏ kết nối WAN **vẫn sống** (dữ liệu vẫn đẩy được đi trực tiếp, không cần xếp hàng vào đĩa), nhưng đường truyền bị suy thoái nặng nề (nghẽn mạng, độ trễ cao, băng thông giảm sút) khiến việc gửi gói tin GZIP mất rất nhiều thời gian.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Tăng từ `857.67 ms` (t_rel = 1005) lên đỉnh `20997.49 ms` (t_rel = 5655).\n- **queue_depth**: Duy trì tuyệt đối `0.0` trong suốt toàn bộ incident (t_rel = 1005 đến 6105).\n- **cloud_capacity**: Dao động ổn định trong khoảng `0.03 - 0.07` (trung bình ~0.05), loại trừ nguyên nhân quá tải từ phía cloud bolt merge.\n- **Controller Decisions**: \n  - Chuyển `NORMAL -> DEGRADED` tại `t_rel = 1215` do `flush_latency_ms = 1016.33 ms` (CUSUM drift > 8.0σ).\n  - Chuyển `DEGRADED -> CRITICAL` tại `t_rel = 4815` do `flush_latency_ms = 14769.57 ms >= 5000 ms`.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra chất lượng đường truyền WAN (cáp quang, thiết bị định tuyến, tỷ lệ rớt gói, băng thông thực tế) giữa các gateway biên và cloud.\n2. Kiểm tra các thiết bị trung gian hoặc tường lửa/proxy xem có bị nghẽn cổ chai hoặc áp dụng chính sách QoS hạn chế lưu lượng MQTT.\n3. Theo dõi sát sao `flush_latency_ms` và xem xét điều chỉnh các núm phân bố nén GZIP hoặc tần suất flush nếu hiện tượng suy thoái WAN tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v16",
+ "repeat": 1
+}

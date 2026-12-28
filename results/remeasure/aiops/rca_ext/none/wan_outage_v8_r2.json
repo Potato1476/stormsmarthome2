@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v8_r2",
+ "scenario": "wan_outage",
+ "seed": 20261733,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1125-143",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 10900,
+  "output_tokens": 1179,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0062
+ },
+ "n_messages": 4,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.846,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch (tại t=1095s) lên đỉnh 2180.29 batch (tại t=3075s) với tốc độ ~1.06 batch/s đúng đặc trưng WAN đứt hẳn.",
+   "flush_latency_ms nhảy vọt từ nền ~800 ms lên mức publish timeout ~9000-10551.03 ms trong suốt thời gian gián đoạn (t=1140s đến t=3120s) và trở về bình thường 788.44 ms khi hồi phục.",
+   "Hàng đợi được xả thành công về 0.0 batch từ t=3390s, đánh dấu WAN hồi phục hoàn toàn."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong khoảng 35 phút (từ t=1140s đến t=3165s), dẫn đến tích lũy hàng đợi store-and-forward lên tới 2180.29 batch nhưng không mất dữ liệu nhờ cơ chế lưu trữ đệm tại biên.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và cáp kết nối vật lý giữa Fog gateway và Cloud.",
+   "Kiểm tra log mạng và cấu hình tường lửa (firewall/security group) đối với cổng MQTT.",
+   "Theo dõi tốc độ xả hàng đợi (drain rate) sau khi WAN khôi phục để đảm bảo hệ thống ổn định trở lại."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1125-143\n\n## Tóm tắt\nIncident **INC-1125-143** được ghi nhận ở mức đỉnh **CRITICAL** với tổng số 285 sự kiện thô. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)** kéo dài khoảng 35 phút, khiến dữ liệu không thể flush lên cloud và phải tích lũy vào hàng đợi store-and-forward ở biên.\n\n## Dòng thời gian\n- **t = 1005s - 1095s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` ~800 ms.\n- **t = 1125s**: Incident chính thức mở (WARNING) do `queue_depth` đạt 31.83 batch và `flush_latency_ms` đạt 10,177.28 ms.\n- **t = 1140s - 3120s**: WAN đứt hoàn toàn. `queue_depth` tăng liên tục tuyến tính từ 47.74 batch lên đỉnh **2180.29 batch** (tại t=3075s). `flush_latency_ms` duy trì ở mức timeout ~9,000 – 10,551.03 ms.\n- **t = 3165s - 3390s**: WAN hồi phục. `flush_latency_ms` giảm đột ngột về bình thường (788.44 ms), hàng đợi được xả sạch về **0.0 batch** vào t=3390s.\n- **t = 3555s**: Incident được đóng tự động khi các chỉ số trở về ngưỡng an toàn.\n\n## Nguyên nhân gốc\n**WAN đứt hoàn toàn (wan_outage)**. Bằng chứng rõ ràng là độ trễ flush kẹt ở mức timeout cố định (~10,000 ms) trong khi hàng đợi store-and-forward tăng tuyến tính đều đặn (~1 batch/s), phù hợp hoàn toàn với mô hình sự cố WAN outage.\n\n## Bằng chứng\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **2180.29 batch** (tốc độ tích lũy ~1.06 batch/s).\n- `flush_latency_ms` kẹt ở ngưỡng timeout cao (`10551.03 ms` tại đỉnh, so với mức nền `812.96 ms`).\n- Toàn bộ dữ liệu được giữ lại an toàn và xả sạch về 0 sau khi đường truyền phục hồi (0% mất dữ liệu).\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và đường truyền cáp quang kết nối fog gateway với cloud.\n2. Kiểm tra log thiết bị mạng xem có hiện tượng rớt gói tin hoàn toàn hoặc cấu hình sai routing/firewall trong khoảng thời gian incident diễn ra.\n3. Giám sát các chỉ số sau khi phục hồi để đảm bảo không có sự cố quá tải cloud capacity do tốc độ xả hàng đợi (`drain rate`)."
+ },
+ "base_case": "wan_outage_v8",
+ "repeat": 2
+}

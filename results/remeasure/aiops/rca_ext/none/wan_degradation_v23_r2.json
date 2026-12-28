@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v23_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261748,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-900-263",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 14318,
+  "output_tokens": 1481,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.008
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.826,
+ "grounded_numbers_checked": 23,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-900-263 bắt đầu từ t_rel = 900 s và kết thúc tại t_rel = 2895 s (tổng thời gian ~1995 s).",
+   "Queue depth tăng đều đặn từ 0.0 batch tại t_rel = 870 s lên đỉnh 455.54 batch tại t_rel = 2550 s (tốc độ tích lũy ~0.25 batch/s), sau đó xả toàn bộ về 0.0 batch tại t_rel = 2700 s.",
+   "Flush latency dao động trong khoảng 1,500 ms đến 3,433 ms (đỉnh đạt 3,433.36 ms), cao hơn đáng kể so với baseline ~783.75 ms nhưng không đạt mức publish timeout 10,000 ms.",
+   "Controller chuyển sang mode DEGRADED lúc t_rel = 900 s và leo thang lên CRITICAL lúc t_rel = 1965 s khi queue vượt ngưỡng cảnh báo 30 batch (ghi nhận 277.02 batch), trước khi hạ thang và hồi phục về NORMAL lúc t_rel = 2895 s."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy tới 455.54 batch do kết nối WAN bị suy thoái (tăng độ trễ flush từ nền ~783 ms lên 1.5–3.4 s), tuy nhiên không bị mất dữ liệu nhờ cơ chế store-and-forward và đã tự động xả hết sạch khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ mạng, packet loss) giữa fog gateway và cloud.",
+   "Kiểm tra trạng thái cấu hình mạng và thiết bị trung gian (router/switch) trên đường WAN.",
+   "Theo dõi các chỉ số tải mạng và tài nguyên mạng trên các nút biên."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố INC-900-263\n\n### 1. Tóm tắt\nIncident **INC-900-263** xảy ra trong khoảng thời gian từ `t_rel = 900 s` đến `t_rel = 2895 s` với đỉnh mức độ **CRITICAL**. Nguyên nhân gốc của sự cố là **WAN degradation** (suy thoái mạng WAN), làm độ trễ flush tăng cao và gây tích lũy dữ liệu tạm thời trong hàng đợi store-and-forward trên gateway biên. Toàn bộ dữ liệu đã được xả an toàn về 0 khi đường truyền hồi phục.\n\n### 2. Dòng thời gian (Timeline)\n- **t_rel = 870 s**: Hệ thống hoạt động bình thường, `queue_depth = 0.0`, `flush_latency_ms ~ 813.5 ms`.\n- **t_rel = 900 s**: Controller phát hiện bất thường (`queue_depth = 7.59`, `flush_latency_ms = 3184.36`), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1965 s**: Queue vượt ngưỡng `277.02 batch` (>= ngưỡng 30 batch), controller leo thang trạng thái lên `CRITICAL`.\n- **t_rel = 2550 s**: `queue_depth` đạt đỉnh cao nhất ở mức `455.54 batch` (peak thô ghi nhận 451.58 batch).\n- **t_rel = 2700 s**: Hàng đợi xả hoàn toàn về `0.0 batch`, độ trễ flush trở về mức nền (`847.49 ms`).\n- **t_rel = 2895 s**: Controller hạ thang qua các mốc và chính thức đóng incident, đưa hệ thống trở lại trạng thái `NORMAL`.\n\n### 3. Nguyên nhân gốc\n**WAN degradation (Suy thoái mạng WAN)**: Đường truyền WAN gặp sự cố suy giảm chất lượng (không đứt hẳn). Bằng chứng là `flush_latency_ms` dao động trong khoảng `1,500 ms – 3,433 ms` (cao hơn đáng kể so với mức baseline `~783.75 ms`, nhưng chưa chạm mốc timeout `10,000 ms` của WAN outage). Điều này khiến các gói tin vẫn được gửi đi nhưng với tốc độ chậm, dẫn đến việc dữ liệu dồn ứ dần vào hàng đợi store-and-forward với tốc độ tích lũy trung bình ~0.25 batch/s.\n\n### 4. Bằng chứng (Evidence)\n- **Queue Depth**: Tăng tuyến tính từ `0.0 batch` (t_rel = 870 s) lên đỉnh `455.54 batch` (t_rel = 2550 s) trước khi được xả sạch về `0.0 batch` (t_rel = 2700 s).\n- **Flush Latency**: Dao động cao liên tục trong khoảng `1,500 ms – 3,433 ms` trong suốt sự cố (baseline trung bình là `783.75 ms`).\n- **Quyết định của Controller**: Chuyển `DEGRADED` lúc `t_rel = 900 s`, leo thang `CRITICAL` lúc `t_rel = 1965 s` (queue = 277.02 batch), và hồi phục về `NORMAL` lúc `t_rel = 2895 s`.\n\n### 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (độ trễ, jitter, tỷ lệ mất gói) giữa gateway biên và cloud.\n2. Kiểm tra các thiết bị mạng trung gian (router, switch, tường lửa) trên tuyến WAN.\n3. Giám sát các chỉ số mạng định kỳ để phát hiện sớm các dấu hiệu suy thoái đường truyền."
+ },
+ "base_case": "wan_degradation_v23",
+ "repeat": 2
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v9_r0",
+ "scenario": "wan_outage",
+ "seed": 20261734,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-960-156",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 25596,
+  "output_tokens": 1425,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.1,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 945s, queue_depth bắt đầu tăng từ 0.0 lên 9.73 batch và flush_latency_ms nhảy vọt từ nền ~788ms lên 10581.58ms.",
+   "Đỉnh queue_depth đạt 1518.42 batch tại peak_mode CRITICAL, trong khi flush_latency_ms duy trì ở mức publish timeout khoảng ~11000ms (đỉnh 11904.59ms) suốt thời gian diễn ra sự cố.",
+   "Cloud capacity duy trì ổn định ở mức nền ~0.05 và cloud_fail_rate = 0.0, xác nhận cloud không bị suy thoái hay quá tải.",
+   "Hệ thống duy trì trạng thái sự cố cho đến t_rel = 3615s thì queue_depth xả sạch về 0.0 và hệ thống trở lại mode NORMAL."
+  ],
+  "impact": "Hàng đợi store-and-forward tăng cao đến 1518.42 batch do sự cố kết nối WAN khiến việc flush dữ liệu lên cloud bị chặn hoàn toàn (flush latency ~11s tương đương publish timeout), nhưng không có dữ liệu nào bị mất nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền mạng WAN, cáp quang, và thiết bị định tuyến giữa fog gateway và cloud.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc quy tắc định hình lưu lượng (tc/netem) có thể chặn cổng MQTT.",
+   "Theo dõi log của container MQTT client trên các gateway biên để phát hiện lỗi kết nối định kỳ."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-960-156\n\n## Tóm tắt\nIncident **INC-960-156** là một sự cố gián đoạn kết nối WAN nghiêm trọng (WAN outage) kéo dài từ giây thứ 945 đến giây thứ 3615 của phiên đo. Sự cố khiến hàng đợi store-and-forward tăng mạnh lên đỉnh điểm **1518.42 batch** và độ trễ flush (`flush_latency_ms`) kẹt ở ngưỡng timeout **~11.9 giây**. Nhờ cơ chế store-and-forward, dữ liệu được giữ lại an toàn và xả sạch khi kết nối hồi phục hoàn toàn vào t_rel = 3615s.\n\n## Dòng thời gian\n- **t_rel = 945s**: Khởi phát đồng thời; `queue_depth` tăng từ 0 lên 9.73 batch, `flush_latency_ms` nhảy vọt từ nền ~788ms lên 10581.58ms.\n- **t_rel = 960s**: Controller ghi nhận bất thường, chuyển mode từ `NORMAL` sang `CRITICAL` do `queue_depth` (19.47 batch) và `flush_latency_ms` (10671.19 ms).\n- **t_rel = 960s – 3495s**: Hệ thống duy trì trạng thái `CRITICAL`/`DEGRADED` khi queue tiếp tục tích lũy tuyến tính đạt đỉnh **1518.42 batch** trong khi `flush_latency_ms` duy trì ở mức timeout ~11s.\n- **t_rel = 3495s – 3615s**: Kết nối WAN hồi phục, queue được xả sạch về 0.0 batch.\n- **t_rel = 3615s**: Controller hạ thang toàn bộ và chuyển hệ thống về mode `NORMAL`.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt kết nối WAN hoàn toàn): Biểu hiện qua việc flush latency kẹt ổn định ở mức publish timeout (~11,000ms), kết hợp với hàng đợi `queue_depth` tăng liên tục tuyến tính. Trong khi đó, `cloud_capacity` (~0.05) và `cloud_fail_rate` (0.0) hoàn toàn bình thường, khẳng định không có lỗi từ phía Cloud.\n\n## Bằng chứng\n1. `queue_depth` bắt đầu tăng từ `t_rel = 945s` (0.0 lên 9.73 batch) và đạt đỉnh `1518.42 batch`.\n2. `flush_latency_ms` nhảy vọt lên `10581.58 ms` tại `t_rel = 945s` và duy trì quanh mức `11000 ms` (đỉnh `11904.59 ms`), khớp với mức publish timeout của WAN mất kết nối.\n3. `cloud_capacity` dao động ổn định quanh nền `0.05` và `cloud_fail_rate` giữ nguyên ở `0.0`.\n4. `queue_depth` giảm về `0.0` tại `t_rel = 3615s`, đánh dấu sự kết thúc của sự cố khi xả hàng đợi thành công.\n\n## Khuyến nghị\n1. Kiểm tra vật lý đường truyền WAN, cáp quang và thiết bị định tuyến giữa gateway biên và cloud.\n2. Kiểm tra log định tuyến mạng và các thiết bị tường lửa xem có hiện tượng rớt gói tin hoặc chặn cổng MQTT hay không.\n3. Theo dõi công cụ `tc`/`netem` (nếu đang chạy môi trường thử nghiệm giả lập mạng) để kiểm tra cấu hình cắt kết nối mạng."
+ },
+ "base_case": "wan_outage_v9",
+ "repeat": 0
+}

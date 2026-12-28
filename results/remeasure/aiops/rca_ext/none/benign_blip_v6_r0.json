@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v6_r0",
+ "scenario": "benign_blip",
+ "seed": 20261731,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2085-375",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 16512,
+  "output_tokens": 1364,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0084
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth xuất hiện các điểm nhảy đơn lẻ đột ngột đạt 17.97 batch tại các thời điểm t=2070s và t=2400s, trong khi các thời điểm khác queue_depth hoàn toàn bằng 0.0 tuyệt đối.",
+   "flush_latency_ms dao động ổn định quanh mức nền bình thường (~630ms đến 1001ms, trung bình nền học được là ~789.26ms), hoàn toàn không có hiện tượng tăng vọt hay kẹt timeout ở mức 10.000ms.",
+   "cloud_capacity dao động bình thường ở mức thấp từ 0.03 đến 0.07 (giá trị nền trung bình là ~0.049).",
+   "cloud_fail_rate duy trì ở mức 0.0 tuyệt đối trong suốt thời gian điều tra.",
+   "Cột mốc sự cố ghi nhận tại t=2085s do CUSUM phát hiện drift tích lũy vượt 8.0σ (z = -0.33) kích hoạt trạng thái DEGRADED ngắn hạn, sau đó tự hồi phục về NORMAL lúc t=2715s."
+  ],
+  "impact": "Incident INC-2085-375 gây chuyển trạng thái hệ thống sang DEGRADED từ t=2085s đến t=2715s (kéo dài 630 giây) do CUSUM phát hiện nhiễu thống kê/biến động nhỏ của queue_depth, không gây gián đoạn dịch vụ thực tế hay mất dữ liệu.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý sự cố (no-op) vì đây là hiện tượng báo động giả (false positive) do CUSUM nhạy cảm với các điểm nhảy đơn lẻ của hàng đợi.",
+   "Xem xét tinh chỉnh ngưỡng nhạy cảm hoặc bộ lọc CUSUM cho tín hiệu queue_depth để tránh kích hoạt các cảnh báo DEGRADED không cần thiết khi hệ thống vẫn hoạt động hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2085-375\n\n## Tóm tắt\nIncident **INC-2085-375** ghi nhận hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` từ giây thứ **2085** đến giây thứ **2715** (tổng thời gian 630 giây). Qua kiểm tra các số liệu vận hành chi tiết, đây là một trường hợp **báo động giả (false positive)** do bộ phát hiện CUSUM trên tín hiệu `queue_depth` phản ứng với các điểm dữ liệu nhiễu đơn lẻ. Hệ thống hoàn toàn không gặp sự cố WAN hay Cloud.\n\n## Dòng thời gian\n- **t = 2070s**: `queue_depth` ghi nhận điểm nhảy đơn lẻ `17.97` batch.\n- **t = 2085s**: CUSUM phát hiện drift tích lũy vượt ngưỡng `8.0σ`, controller chuyển trạng thái hệ thống từ `NORMAL` sang `DEGRADED`.\n- **t = 2400s**: Xuất hiện thêm một điểm nhảy đơn lẻ `17.97` batch của `queue_depth`.\n- **t = 2715s**: Hệ thống tự động hạ thang đánh giá và hồi phục trạng thái về `NORMAL`.\n\n## Nguyên nhân gốc\n**No Incident / False Positive (Không có sự cố thực tế)**: Các tín hiệu cốt lõi như `flush_latency_ms` (dao động quanh nền ~789 ms, không có hiện tượng tăng vọt hay timeout 10s), `cloud_capacity` (duy trì thấp ở mức 0.03–0.07), và `cloud_fail_rate` (0.0) đều hoàn toàn ổn định. Các điểm giá trị `17.97` xuất hiện chớp nhoáng tại `queue_depth` chỉ là các biến động/nhiễu ngắn hạn không phản ánh tình trạng đứt WAN hay nghẽn hệ thống.\n\n## Bằng chứng số liệu\n- `queue_depth`: Đa phần thời gian bằng `0.0`, chỉ có 2 điểm ghi nhận `17.97` tại t=2070s và t=2400s.\n- `flush_latency_ms`: Dao động trong khoảng bình thường từ `631.72 ms` đến `1001.14 ms` (so với baseline trung bình `789.26 ms`).\n- `cloud_capacity`: Duy trì ổn định từ `0.03` đến `0.07` (baseline trung bình `0.049`).\n- `cloud_fail_rate`: Bằng `0.0` tuyệt đối xuyên suốt thời gian đo.\n- `Decisions`: Controller ghi nhận chuyển trạng thái `NORMAL` $\\to$ `DEGRADED` tại t=2085s do CUSUM (`drift tích lũy vượt 8.0σ`) và hồi phục về `NORMAL` tại t=2715s.\n\n## Khuyến nghị\n1. Xác định đây là cảnh báo giả và không cần thực hiện thao tác khẩn cấp.\n2. Tinh chỉnh lại ngưỡng CUSUM hoặc bộ lọc tín hiệu cho `queue_depth` để giảm độ nhạy với các biến động đơn lẻ nhỏ."
+ },
+ "base_case": "benign_blip_v6",
+ "repeat": 0
+}

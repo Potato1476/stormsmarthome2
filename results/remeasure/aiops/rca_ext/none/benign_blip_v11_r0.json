@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v11_r0",
+ "scenario": "benign_blip",
+ "seed": 20261736,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2430-396",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 21212,
+  "output_tokens": 1391,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.0098
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.952,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2430-396 ghi nhận peak mode DEGRADED từ t_rel = 2430 đến t_rel = 2880 (thời gian 450s).",
+   "Cơ chế kích hoạt: detector CUSUM báo drift tích lũy vượt 8.0σ trên tín hiệu queue_depth (z = -0.33, giá trị ghi nhận 0.0, baseline mean = 0.063, variance = 1.555).",
+   "Truy vấn chuỗi thời gian queue_depth cho thấy queue luôn ở mức 0.0 tuyệt đối trong suốt thời gian diễn ra incident, ngoại trừ một spike nhỏ đơn lẻ 24.83 batch (tại t = 2415 và t = 3060) nhưng không duy trì.",
+   "Các tín hiệu vận hành khác hoàn toàn bình thường: flush_latency_ms dao động ổn định quanh nền 700–930 ms (baseline mean ~789.8 ms), cloud_capacity ổn định ở mức 0.03–0.08 (baseline mean ~0.047), cloud_fail_rate duy trì bằng 0 tuyệt đối."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hay dữ liệu; đây là cảnh báo giả (false positive) do thuật toán CUSUM nhạy cảm với dao động nhỏ hoặc drift tích lũy ngẫu nhiên khi hệ thống hoàn toàn bình thường.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh ngưỡng độ nhạy hoặc tham số drift của bộ phát hiện CUSUM trên tín hiệu queue_depth để tránh kích hoạt cảnh báo giả khi queue_depth = 0.",
+   "Không cần thực hiện hành động can thiệp hạ tầng hay khởi động lại dịch vụ vì các chỉ báo cốt lõi (flush latency, capacity, fail rate, queue depth thực tế) đều hoàn toàn ổn định."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-2430-396\n\n## Tóm tắt\nIncident **INC-2430-396** được hệ thống giám sát ghi nhận ở mức trạng thái **DEGRADED** từ giây thứ `2430` đến giây thứ `2880` (tổng thời gian 450 giây). Sau khi phân tích dữ liệu chuỗi thời gian, baselines và quyết định của controller, kết luận đây là một **cảnh báo giả (false positive)** do CUSUM nhạy cảm với nhiễu thống kê nhỏ trong khi toàn bộ hệ thống vận hành hoàn toàn bình thường.\n\n## Dòng thời gian\n- **t = 2415 s**: Ghi nhận một spike `queue_depth` ngắn đạt 24.83 batch nhưng lập tức trở về 0.\n- **t = 2430 s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do detector CUSUM báo cáo drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth` (giá trị thực tế lúc này là `0.0`, z = `-0.33`).\n- **t = 2880 s**: Controller hạ thang trạng thái, quay lại mode `NORMAL` sau khi kết thúc chu kỳ.\n- **t = 3060 s**: Xuất hiện một spike `queue_depth` tương tự (24.83 batch) nhưng không gây chuyển mode kéo dài.\n\n## Nguyên nhân gốc\n- **No Incident / False Positive**: Không có sự cố WAN, Cloud hay Edge overload nào xảy ra. Thuật toán CUSUM đã kích hoạt cảnh báo do drift tích lũy giả định trong điều kiện tín hiệu `queue_depth` thực tế duy trì ở mức `0.0` tuyệt đối.\n\n## Bằng chứng\n1. **Queue Depth**: Trị số `queue_depth` trong toàn bộ khoảng thời gian từ `2300s` đến `3100s` luôn duy trì ở `0.0` (baseline mean = `0.063`, variance = `1.555`), ngoại trừ 2 điểm spike nhỏ (24.83 batch tại t=2415 và t=3060).\n2. **Flush Latency**: Duy trì ổn định trong dải `622.72 ms` đến `942.39 ms`, hoàn toàn tương đồng với baseline trung bình (`789.81 ms`).\n3. **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động rất thấp từ `0.02` đến `0.08` (baseline mean `0.047`), và `cloud_fail_rate` duy trì ở mức `0.0` tuyệt đối.\n4. **Controller Decisions**: Nhật ký quyết định xác nhận việc chuyển mode `DEGRADED` chỉ dựa trên cảnh báo CUSUM của `queue_depth` mà không có sự suy giảm từ các tín hiệu khác.\n\n## Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh ngưỡng nhạy hoặc hệ số drift cho detector CUSUM của `queue_depth` để giảm thiểu các cảnh báo giả khi hàng đợi thực tế bằng 0.\n2. **Vận hành**: Không cần thực hiện bất kỳ hành động can thiệp phần cứng hay mạng nào vì hệ thống đang hoạt động ở trạng thái hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v11",
+ "repeat": 0
+}

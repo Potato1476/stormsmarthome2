@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v21_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261746,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-675-256",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 17144,
+  "output_tokens": 1513,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0089
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.812,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng từ 0 lên đỉnh 171.57 batch tại t=1740s (tốc độ tích lũy chậm khoảng 0.16 batch/s, không phải đứt hẳn WAN ~0.8 batch/s hay timeout 10000ms)",
+   "flush_latency_ms dao động ở mức cao bất thường (1682 ms đến 3483 ms, trung bình ~2500 ms) cao hơn baseline ~793 ms nhưng không đạt mức timeout 10000ms của WAN đứt",
+   "cloud_capacity ổn định ở mức nền thấp (~0.05, đỉnh 0.078) chứng tỏ phía cloud không bị quá tải",
+   "Incident kéo dài từ t=675s đến t=1920s thì queue được xả về 0 và hệ thống trở về mode NORMAL"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 171.57 batch do độ trễ flush tăng cao, nhưng không gây mất dữ liệu nhờ cơ chế store-and-forward và tự phục hồi về 0 sau khi sự cố chấm dứt tại t=1920s.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền mạng WAN (băng thông, độ suy hao gói tin) vì latency dao động trong khoảng 1.5s - 3.5s",
+   "Theo dõi các núm phân bố của controller (như tăng hệ số flush lên x2 hoặc x4 nếu hiện tượng suy thoái kéo dài)",
+   "Kiểm tra cấu hình QoS hoặc các thiết bị định tuyến trung gian trên đường truyền WAN giữa Fog và Cloud"
+  ],
+  "report_vi": "## Báo cáo Điều tra Incident INC-675-256\n\n### 1. Tóm tắt\nIncident **INC-675-256** được phát hiện vào thời điểm $t = 675\\text{ s}$ khi vòng điều khiển ghi nhận cảnh báo `queue_depth` ($z = 6.33$) và `flush_latency_ms` ($z = 3.26$), làm hệ thống chuyển sang mode `DEGRADED`. Sự cố kéo dài đến $t = 1920\\text{ s}$ thì hàng đợi được xả sạch về 0 và hệ thống tự động hồi phục về mode `NORMAL`.\n\n### 2. Dòng thời gian (Timeline)\n- **$t = 675\\text{ s}$**: Controller kích hoạt mode `DEGRADED` do `queue_depth` đạt $4.7\\text{ batch}$ ($z=6.33$) và `flush_latency_ms` đạt $2426.32\\text{ ms}$ ($z=3.26$).\n- **$t = 675\\text{ s} \\to 1740\\text{ s}$**: `queue_depth` tăng đều từ $2.35\\text{ batch}$ lên đỉnh $171.57\\text{ batch}$ (tốc độ tích lũy chậm ~0.16 batch/s). `flush_latency_ms` dao động liên tục trong khoảng $1682.44\\text{ ms}$ đến $3483.09\\text{ ms}$. `cloud_capacity` duy trì ổn định quanh mức nền $\\sim 0.05$.\n- **$t = 1770\\text{ s}$**: `queue_depth` giảm đột ngột về $0.0\\text{ batch}$, `flush_latency_ms` hạ về mức bình thường $698.12\\text{ ms}$.\n- **$t = 1920\\text{ s}$**: Controller ghi nhận hệ thống ổn định và chuyển trạng thái về `NORMAL`, kết thúc incident.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- Chẩn đoán: **WAN Degradation** (WAN suy thoái).\n- Lý do: `flush_latency_ms` tăng cao bất thường (dao động từ $1.5\\text{ s}$ đến $3.5\\text{ s}$) nhưng chưa đạt mức timeout kết nối ($\\sim 10\\,000\\text{ ms}$ của WAN đứt hẳn). Đồng thời, tốc độ tăng `queue_depth` chậm (~0.16 batch/s thay vì ~0.8 batch/s như khi đứt WAN). `cloud_capacity` hoàn toàn bình thường ($\\sim 0.05$), loại trừ khả năng quá tải cloud.\n\n### 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ $0$ lên đỉnh **$171.57\\text{ batch}$** tại $t = 1740\\text{ s}$ và được xả về $0$ tại $t = 1770\\text{ s}$.\n- `flush_latency_ms` dao động ở mức cao bất thường (peak **$3483.09\\text{ ms}$**, các điểm đo phổ biến trong khoảng $1500\\text{--}3500\\text{ ms}$) so với baseline mean là **$793.34\\text{ ms}$**.\n- `cloud_capacity` ổn định ở mức trung bình **$0.049$** (đỉnh **$0.078$**), nằm sâu dưới ngưỡng cảnh báo ($0.60$).\n- Quyết định controller tại $t = 675\\text{ s}$ chuyển sang `DEGRADED` và hồi phục về `NORMAL` tại $t = 1920\\text{ s}$.\n\n### 5. Khuyến nghị (Recommended Actions)\n- Kiểm tra chất lượng đường truyền mạng WAN (packet loss, jitter) giữa gateway biên và cloud.\n- Xem xét điều chỉnh các núm phân bố (tăng hệ số flush lên $\\times 2$ hoặc $\\times 4$) nếu hiện tượng WAN degradation tái diễn để giảm tốc độ tích lũy hàng đợi.\n- Kiểm tra thiết bị mạng trung gian / router biên."
+ },
+ "base_case": "wan_degradation_v21",
+ "repeat": 1
+}

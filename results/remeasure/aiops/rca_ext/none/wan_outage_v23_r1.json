@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v23_r1",
+ "scenario": "wan_outage",
+ "seed": 20261748,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1095-187",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14996,
+  "output_tokens": 1407,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.008
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính ổn định từ 0.0 batch tại t_rel=1065 lên đỉnh 884.56 batch tại t_rel=2565 (tốc độ tích lũy ~0.59 batch/s)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8659.73 ms - 10191.99 ms trong suốt thời gian sự cố (t_rel=1095 đến t_rel=2565) trong khi baseline chỉ là 828.55 ms",
+   "Hệ thống Store-and-forward xả dữ liệu hiệu quả từ t_rel=2595 (queue_depth giảm từ 884.56 về 0.0 batch tại t_rel=2685 với tốc độ xả ~10.5 batch/s) khi kết nối WAN được khôi phục"
+  ],
+  "impact": "Sự cố làm gián đoạn kết nối WAN kéo dài khoảng 28 phút (từ t_rel=1095 đến t_rel=2865), gây tích lũy 884.56 batch dữ liệu trong hàng đợi đĩa edge. Tuy nhiên nhờ cơ chế store-and-forward, toàn bộ dữ liệu đã được xả an toàn về cloud sau khi WAN hồi phục, không có dữ liệu nào bị mất.",
+  "recommended_actions": [
+   "Kiểm tra tuyến cáp WAN, thiết bị định tuyến (router) biên và trạng thái kết nối mạng giữa các gateway Fog và Cloud",
+   "Kiểm tra log của MQTT broker và tường lửa (firewall) xem có hiện tượng rớt gói hoặc chặn cổng đột ngột trong khoảng thời gian t_rel=1095 đến 2865",
+   "Theo dõi hiệu năng xả hàng đợi (drain rate) và đảm bảo các núm phân bố hoạt động bình thường nếu sự cố mạng tái diễn"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1095-187\n\n## 1. Tóm tắt\nIncident **INC-1095-187** được vòng điều khiển MAPE-K ghi nhận lúc `t_rel = 1095` và chính thức đóng lại lúc `t_rel = 2865`. Hệ thống chuyển lên trạng thái **CRITICAL** do `queue_depth` vượt ngưỡng và `flush_latency_ms` chạm mốc timeout. Nguyên nhân gốc xác định là **Mất kết nối WAN hoàn toàn (WAN Outage)**.\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 1005 - 1065**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms ~ 700 - 890 ms`).\n- **t_rel = 1095**: Phát hiện bất thường đầu tiên, `queue_depth` tăng lên 17.69 batch, `flush_latency_ms` nhảy vọt lên 8659.73 ms. Controller chuyển mode sang **CRITICAL**.\n- **t_rel = 1125 - 2565**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ 35.38 batch lên đỉnh **884.56 batch** tại `t_rel = 2565`. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức timeout cao (dao động từ 8650 ms đến 10192 ms).\n- **t_rel = 2595 - 2685**: WAN hồi phục. Hàng đợi được xả nhanh chóng về 0.0 batch (tốc độ xả ~10.5 batch/s). `flush_latency_ms` trở về mức nền bình thường (~700 - 900 ms).\n- **t_rel = 2865**: Controller hạ thang toàn bộ và đưa hệ thống trở lại trạng thái **NORMAL**.\n\n## 3. Nguyên nhân gốc\n**wan_outage (WAN đứt hẳn)**. Bằng chứng rõ ràng từ dữ liệu: `queue_depth` tăng tuyến tính ổn định trong suốt sự cố (đặc trưng của việc dữ liệu bị giữ lại ở hàng đợi đĩa do không gửi được lên cloud), kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout cao (~10,000 ms) và độ trễ phản hồi không dao động lơ lửng như WAN degradation.\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **884.56 batch** (tại `t_rel = 2565`).\n- `flush_latency_ms` tăng vọt và duy trì trong khoảng **8659.73 ms đến 10191.99 ms** (vượt xa baseline trung bình là **828.55 ms**).\n- Tốc độ xả hàng đợi đạt **~10.5 batch/s** sau `t_rel = 2595`, khôi phục `queue_depth` về 0.0 tuyệt đối tại `t_rel = 2685`.\n\n## 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang và thiết bị router biên tại các khu vực Fog gateway.\n2. Kiểm tra log của tường lửa (firewall) và MQTT broker xem có sự cố gián đoạn kết nối đột ngột hay không.\n3. Xác nhận cơ chế store-and-forward hoạt động tốt (đã minh chứng 0% mất dữ liệu trong sự cố này)."
+ },
+ "base_case": "wan_outage_v23",
+ "repeat": 1
+}

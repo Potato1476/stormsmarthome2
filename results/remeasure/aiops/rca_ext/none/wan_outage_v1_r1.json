@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v1_r1",
+ "scenario": "wan_outage",
+ "seed": 20261726,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1200-121",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 26317,
+  "output_tokens": 1622,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 12.6,
+  "cost_usd": 0.012
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0.0 batch ở t=1140s lên đỉnh 1192.12 batch ở t=3120s với tốc độ ~0.58 batch/s, sau đó xả sạch về 0.0 batch tại t=3240s",
+   "flush_latency_ms nhảy vọt từ mức bình thường ~744-901 ms lên quanh mức timeout ~8926 - 10206 ms kể từ t=1200s và duy trì suốt sự cố trước khi hồi phục về ~734 ms ở t=3180s",
+   "cloud_capacity duy trì ổn định ở mức thấp (~0.03 - 0.08) và cloud_fail_rate bằng 0.0 tuyệt đối trong toàn bộ thời gian sự cố"
+  ],
+  "impact": "Hàng đợi store-and-forward trên các gateway tích lũy tới 1192.12 batch do sự cố kết nối WAN đứt hoàn toàn trong hơn 30 phút, tuy nhiên không có dữ liệu nào bị mất nhờ cơ chế store-and-forward và hệ thống đã tự động xả hàng đợi thành công sau khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái kết nối WAN, thiết bị router biên, và đường truyền cáp quang giữa các gateway fog và Cloud",
+   "Kiểm tra cấu hình QoS, firewall hoặc công cụ giả lập lỗi mạng (như tc/netem) có thể gây ra việc drop gói tin hoặc timeout MQTT kết nối WAN",
+   "Giám sát logs trên các gateway fog để xác nhận thời điểm store-and-forward chuyển sang chế độ xả batch (drain) thành công"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1200-121\n\n## 1. Tóm tắt\nIncident **INC-1200-121** xảy ra trong khoảng thời gian từ $t = 1200\\text{s}$ đến $t = 3435\\text{s}$ ($peak\\_mode: \\text{CRITICAL}$). Hệ thống ghi nhận hiện tượng đứt kết nối WAN hoàn toàn, dẫn đến việc các gateway biên phải chuyển sang cơ chế store-and-forward, tích lũy dữ liệu vào hàng đợi đĩa trước khi tự động hồi phục và xả toàn bộ hàng đợi thành công.\n\n## 2. Dòng thời gian (Timeline)\n- **$t = 0\\text{s} - 1140\\text{s}$**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` dao động ổn định quanh nền ~700–900 ms.\n- **$t = 1200\\text{s}$**: Sự cố bắt đầu (`INC-1200-121` mở). `queue_depth` tăng lên 18.34 batch, `flush_latency_ms` chạm mức timeout **10,111.13 ms**. Vòng điều khiển chuyển mode sang CRITICAL.\n- **$t = 1260\\text{s} - 3120\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ 55.02 batch lên đỉnh **1192.12 batch** tại $t = 3120\\text{s}$ (tốc độ tăng ~0.58 batch/s). Trong khi đó, `flush_latency_ms` liên tục duy trì ở mức timeout cao (~8,926 ms đến 10,206 ms). `cloud_capacity` và `cloud_fail_rate` hoàn toàn không có bất thường (`cloud_fail_rate` = 0.0).\n- **$t = 3180\\text{s} - 3240\\text{s}$**: WAN hồi phục. `flush_latency_ms` giảm mạnh về 734.94 ms, `queue_depth` xả sạch về 0.0 batch tại $t = 3240\\text{s}$.\n- **$t = 3315\\text{s} - 3435\\text{s}$**: Hệ thống hạ thang trạng thái từ CRITICAL -> DEGRADED -> NORMAL, đóng incident hoàn toàn tại $t = 3435\\text{s}$.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt kết nối WAN hoàn toàn). \n- Bằng chứng rõ ràng phân biệt với suy thoái cloud (`cloud_degradation`) hay suy thoái WAN (`wan_degradation`): `flush_latency_ms` kẹt cứng ở mức timeout cao (~10 s) đồng thời `queue_depth` tăng tuyến tính liên tục, trong khi phía cloud hoàn toàn khỏe mạnh (`cloud_fail_rate` = 0.0 và `cloud_capacity` thấp ổn định ~0.03–0.08).\n\n## 4. Bằng chứng (Evidence)\n- **Queue Depth**: Tăng từ 0.0 batch lên đỉnh **1192.12 batch** (tại $t = 3120\\text{s}$) trước khi được xả sạch về 0.0 batch ($t = 3240\\text{s}$).\n- **Flush Latency**: Nhảy vọt từ mức bình thường (~807.86 ms) lên mức timeout **10,111.13 ms** (tại $t = 1200\\text{s}$) và duy trì suốt thời gian đứt mạng.\n- **Cloud Metrics**: `cloud_fail_rate` giữ nguyên mức **0.0** tuyệt đối và `cloud_capacity` duy trì ở mức thấp ổn định, chứng tỏ hạ tầng cloud hoàn toàn không bị quá tải hay suy thoái.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra trạng thái đường truyền WAN, thiết bị router biên và cáp quang kết nối từ các fog gateway lên cloud.\n2. Kiểm tra cấu hình tường lửa, QoS hoặc các quy tắc mạng (ví dụ `tc/netem`) có thể gây ra việc drop gói tin đột ngột.\n3. Xác nhận logs trên các fog gateway để đảm bảo cơ chế store-and-forward hoạt động tối ưu trong các sự cố mạng tương tự."
+ },
+ "base_case": "wan_outage_v1",
+ "repeat": 1
+}

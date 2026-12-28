@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v8_r2",
+ "scenario": "benign_blip",
+ "seed": 20261733,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1650-391",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 17071,
+  "output_tokens": 1309,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0084
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1650-391 kéo dài từ t_rel = 1650 đến 2325 (675 giây).",
+   "Đỉnh queue_depth ghi nhận là 14.68 tại các thời điểm t_rel = 1635, 1950, và 2040 (trong khi baseline mean gần như 0).",
+   "flush_latency_ms dao động ổn định quanh mức nền (mean ~787.6 ms), không có hiện tượng tăng cao hay timeout.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn bình thường, không có dấu hiệu suy thoái cloud.",
+   "Controller kích hoạt mode DEGRADED từ NORMAL tại t_rel = 1650 do CUSUM phát hiện drift tích lũy vượt 8.0σ trên tín hiệu queue_depth, và hạ thang về NORMAL tại t_rel = 2325 khi tín hiệu ổn định trở lại."
+  ],
+  "impact": "Ảnh hưởng nhẹ và chớp nhoáng (mode DEGRADED), hàng đợi store-and-forward tăng nhẹ thoáng qua (đỉnh 14.68 batch) nhưng không làm mất dữ liệu hay gây nghẽn hệ thống WAN/Cloud.",
+  "recommended_actions": [
+   "Theo dõi thêm biểu đồ queue_depth để kiểm tra xem các đỉnh 14.68 batch có lặp lại theo chu kỳ không.",
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm của CUSUM detector trên tín hiệu queue_depth nhằm hạn chế các cảnh báo giả (false positive) do các biến động nhỏ không đáng kể.",
+   "Không cần can thiệp phần cứng hay restart dịch vụ vì hệ thống tự phục hồi hoàn toàn."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1650-391\n\n## Tóm tắt\nIncident **INC-1650-391** được vòng điều khiển MAPE-K ghi nhận bắt đầu từ thời điểm $t_{rel} = 1650$ s và tự động đóng (hạ thang về NORMAL) lúc $t_{rel} = 2325$ s (tổng thời gian 675 giây). Đỉnh trạng thái hệ thống đạt mức `DEGRADED`. Sau khi kiểm tra dữ liệu chuỗi thời gian, đây là một biến động nhẹ thoáng qua, không có sự cố phần cứng hay suy thoái mạng/cloud thực sự.\n\n## Dòng thời gian\n- **$t_{rel} = 1635$ s**: Ghi nhận một điểm dữ liệu `queue_depth` đạt $14.68$ batch.\n- **$t_{rel} = 1650$ s**: CUSUM detector phát hiện drift tích lũy vượt $8.0\\sigma$ trên tín hiệu `queue_depth`, kích hoạt chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1950$ s & $2040$ s**: Xuất hiện thêm các điểm ghi `queue_depth` đạt mức $14.68$ batch.\n- **$t_{rel} = 2325$ s**: Hệ thống hạ thang trạng thái về `NORMAL` khi vòng điều khiển xác nhận tín hiệu đã ổn định.\n\n## Nguyên nhân gốc\nXác định nguyên nhân là **no_incident** (không có sự cố thực sự / cảnh báo nhiễu / biến động biên độ nhỏ thoáng qua). Tín hiệu `flush_latency_ms` duy trì ổn định quanh mức nền ($~787.6$ ms), `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường. Các đỉnh `queue_depth` xuất hiện ngắn ngủi ở mức $14.68$ batch không phản ánh tình trạng đứt WAN hay nghẽn hệ thống.\n\n## Bằng chứng\n- Trạng thái `queue_depth` có giá trị nền xấp xỉ $0$ ($mean \\approx 4.52 \\times 10^{-5}$), nhưng xuất hiện các điểm spike đơn lẻ đạt **$14.68$** tại các mốc $t = 1635, 1950, 2040$ s.\n- `flush_latency_ms` dao động bình thường trong khoảng $600 - 1000$ ms (không chạm ngưỡng cảnh báo WAN hay timeout $10000$ ms).\n- Nhật ký quyết định controller cho thấy chuyển đổi mode `NORMAL` $\\to$ `DEGRADED` tại $t = 1650$ s dựa trên drift CUSUM của `queue_depth` ($> 8.0\\sigma$), và tự hồi phục về `NORMAL` tại $t = 2325$ s.\n\n## Khuyến nghị\n1. **Theo dõi định kỳ**: Quan sát thêm tín hiệu `queue_depth` để đánh giá tính chu kỳ của các spike nhẹ.\n2. **Tinh chỉnh thuật toán**: Xem xét điều chỉnh ngưỡng nhạy cảm của CUSUM detector đối với `queue_depth` nhằm tránh tạo ra các cảnh báo giả (false positive) khi hệ thống chỉ dao động biên độ nhỏ.\n3. **Không cần can thiệp**: Không yêu cầu thao tác restart hay thay đổi núm phân bố hệ thống vì các dịch vụ vẫn vận hành hoàn hảo."
+ },
+ "base_case": "benign_blip_v8",
+ "repeat": 2
+}

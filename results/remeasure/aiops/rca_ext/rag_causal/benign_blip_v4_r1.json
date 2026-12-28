@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v4_r1",
+ "scenario": "benign_blip",
+ "seed": 20261729,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-990-370",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25917,
+  "output_tokens": 1368,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.909,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-990-370 xảy ra từ t_rel = 990 đến t_rel = 1440 s (thời gian kéo dài 450 s).",
+   "Bộ phát hiện CUSUM kích hoạt trạng thái WARNING do drift tích luỹ vượt 8.0σ trên tín hiệu queue_depth tại t_rel = 990 s với giá trị z = -0.33.",
+   "Toàn bộ các tín hiệu vận hành thực tế trong suốt cửa sổ sự cố (từ 900 s đến 1500 s) hoàn toàn bình thường: queue_depth duy trì ở mức 0.0 (ngoại trừ một điểm nhọn nhỏ 14.74 tại t_rel = 975 s nhưng nhanh chóng về 0.0), flush_latency_ms dao động ổn định quanh mức nền (mean ~786 ms, dao động từ 621.97 đến 981.97 ms, cách rất xa ngưỡng cảnh báo 5000 ms), cloud_capacity duy trì cực thấp quanh 0.03 - 0.07 (rào 0.60), và cloud_fail_rate luôn bằng 0.0.",
+   "Không có sự cố thực tế nào về WAN hay Cloud xảy ra; đây là hiện tượng kích hoạt nhầm (false positive) do CUSUM drift tích luỹ."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; các dịch vụ và luồng dữ liệu Fog-Cloud hoạt động hoàn toàn bình thường.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình tham số độ nhạy của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) khi tải ổn định.",
+   "Không cần thực hiện can thiệp phần cứng hay mạng do hệ thống không gặp sự cố thực tế."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-990-370\n\n## Tóm tắt\nIncident **INC-990-370** ghi nhận hệ thống chuyển từ mode `NORMAL` sang `DEGRADED` tại thời điểm $t_{rel} = 990$ s và tự động hồi phục về `NORMAL` tại $t_{rel} = 1440$ s (kéo dài 450 s). Qua kiểm tra dữ liệu chuỗi thời gian và quyết định của controller, đây là một **cảnh báo giả (false positive)** do bộ phát hiện CUSUM của tín hiệu `queue_depth` kích hoạt nhầm, trong khi toàn bộ hạ tầng vận hành hoàn toàn bình thường.\n\n## Dòng thời gian\n- **$t_{rel} = 975$ s**: Ghi nhận một điểm nhọn nhẹ ngắn hạn trên `queue_depth` đạt $14.74$ batch (dưới ngưỡng cảnh báo batch 30).\n- **$t_{rel} = 990$ s**: Vòng điều khiển ghi nhận sự kiện mở incident do CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ trên `queue_depth` (giá trị thực tế tại thời điểm này là $0.0$, $z = -0.33$), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 990 - 1440$ s**: Hệ thống duy trì ở mode `DEGRADED` trong khi tất cả các chỉ số vận hành đều ở mức nền bình thường.\n- **$t_{rel} = 1440$ s**: Incident đóng, controller chuyển trạng thái về `NORMAL`.\n\n## Nguyên nhân gốc\n- **no_incident** (Cảnh báo giả / False Positive do CUSUM drift tích luỹ). Không có sự cố hạ tầng WAN hay Cloud nào xảy ra.\n\n## Bằng chứng\n- **Queue Depth**: Duy trì hoàn toàn ở mức $0.0$ tuyệt đối trong toàn bộ cửa sổ (trừ điểm $14.74$ đơn lẻ tại $975$ s), không đạt ngưỡng WARN ($>=30$) hay CRIT ($>=300$).\n- **Flush Latency**: Dao động ổn định trong khoảng $621.97$ ms đến $981.97$ ms, bám sát mức nền trung bình ($\\sim786.2$ ms), không có hiện tượng tăng cao hay timeout ($10000$ ms).\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` duy trì ở mức thấp $0.03 - 0.07$ (dưới ngưỡng $0.60$), và `cloud_fail_rate` giữ vững ở mức $0.0$ tuyệt đối.\n- **Nhật ký Controller**: Ghi nhận quyết định chuyển mode dựa hoàn toàn vào cảnh báo CUSUM của `queue_depth` (`drift tích luỹ vượt 8.0σ`).\n\n## Khuyến nghị\n1. Tinh chỉnh lại ngưỡng hoặc tham số nhạy của thuật toán CUSUM cho tín hiệu `queue_depth` để hạn chế các cảnh báo giả khi hệ thống ở trạng thái ổn định.\n2. Không cần thực hiện thao tác xử lý sự cố mạng hay hạ tầng vì hệ thống không ghi nhận suy giảm hiệu năng thực tế."
+ },
+ "base_case": "benign_blip_v4",
+ "repeat": 1
+}

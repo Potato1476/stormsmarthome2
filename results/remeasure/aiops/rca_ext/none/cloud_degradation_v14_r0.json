@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v14_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261739,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1230-309",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19690,
+  "output_tokens": 2555,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0123
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục và trôi dần từ nền ~780.85 ms (tại t=1005s) lên mức đỉnh ~20985.89 ms (tại t=4155s và duy trì quanh ~20000ms cho đến cuối phiên).",
+   "queue_depth luôn giữ ở mức 0.0 tuyệt đối trong suốt toàn bộ khoảng thời gian diễn ra incident (từ t=1005s đến t=5880s).",
+   "Incident mở tại t=1230s khi flush_latency_ms đạt 1021.24 ms và chuyển sang CRITICAL tại t=3420s khi latency đạt 13454.37 ms."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây), gây suy giảm hiệu năng hệ thống phân tích thời gian thực nhưng không làm mất dữ liệu (nhờ hàng đợi store-and-forward duy trì ở mức 0 do WAN vẫn hoạt động).",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên và tải của Cloud EC2 / bolt merge service phía cloud.",
+   "Kiểm tra mạng kết nối Cloud và cấu hình băng thông hoặc tắc nghẽn đường truyền WAN (lưu ý WAN chưa đứt hẳn vì queue_depth vẫn bằng 0).",
+   "Theo dõi các chỉ số cloud_capacity và cloud_fail_rate để đánh giá thêm sức chịu tải của phía cloud.",
+   "Restart hoặc scale-out các service xử lý merge phía cloud nếu cần thiết."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1230-309\n\n## 1. Tóm tắt\nIncident `INC-1230-309` được kích hoạt lúc `t = 1230s` do tín hiệu `flush_latency_ms` có hiện tượng trôi tích luỹ vượt ngưỡng. Hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` rồi leo thang lên `CRITICAL` tại `t = 3420s`, đạt đỉnh `flush_latency_ms` là `20,985.89 ms`. Phiên đo kết thúc và đóng cưỡng bức tại `t = 5880s`.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 1005s - 1230s**: `flush_latency_ms` bắt đầu trôi tăng từ `780.85 ms` lên `1,021.24 ms`.\n- **t = 1230s**: Incident mở (`DEGRADED`), ghi nhận CUSUM drift tích luỹ vượt `8.0σ`.\n- **t = 2580s - 3180s**: Độ trễ vượt ngưỡng cảnh báo `5,000 ms`, tăng từ `5,111.09 ms` lên `9,856.97 ms`.\n- **t = 3420s**: Controller chuyển mode lên `CRITICAL` khi `flush_latency_ms` đạt `13,454.37 ms`.\n- **t = 4155s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức `20,904.89 ms` (và duy trì ổn định quanh ~20,000 ms cho đến hết phiên).\n- **t = 5880s**: Đóng cưỡng bức phiên đo.\n\n## 3. Nguyên nhân gốc (Root Cause)\nChẩn đoán: **Cloud Degradation (Cloud suy thoái)**.\n- Theo quy tắc phân biệt: `queue_depth` duy trì hoàn toàn ở mức `0.0` trong suốt incident, chứng tỏ kết nối WAN vẫn sống và dữ liệu vẫn được đẩy đi liên tục, không bị dồn vào hàng đợi (loại trừ trường hợp đứt WAN).\n- Tuy nhiên, `flush_latency_ms` tăng trôi dần từ mức bình thường (~800 ms) lên đến ~21,000 ms. Đây là đặc trưng điển hình của việc phía Cloud bị suy thoái hoặc quá tải (Bolt merge chậm, tài nguyên cloud bị nghẽn), làm chậm quá trình xử lý và phản hồi request flush.\n\n## 4. Bằng chứng (Evidence)\n- `flush_latency_ms` tăng tuyến tính và trôi từ `780.85 ms` (t=1005s) lên đỉnh `20,985.89 ms` (peak value).\n- `queue_depth` giữ nguyên ở mức `0.0` từ đầu đến cuối sự cố.\n- Quyết định controller ghi nhận chuyển `DEGRADED` tại t=1230s (latency `1,021.24 ms`) và `CRITICAL` tại t=3420s (latency `13,454.37 ms`).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra tài nguyên CPU, Memory và Disk I/O trên các EC2 instance / cụm Cloud xử lý merge dữ liệu.\n2. Kiểm tra log của các service nhận flush ở phía Cloud để tìm điểm nghẽn cổ chai (bottleneck).\n3. Theo dõi sát sao các chỉ số liên quan đến tải cloud để đánh giá khả năng phục hồi của hệ thống."
+ },
+ "base_case": "cloud_degradation_v14",
+ "repeat": 0
+}

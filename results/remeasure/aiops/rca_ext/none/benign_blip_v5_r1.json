@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v5_r1",
+ "scenario": "benign_blip",
+ "seed": 20261730,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1650-369",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 20848,
+  "output_tokens": 1246,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1650-369 ghi nhận peak_mode là DEGRADED, kéo dài từ t_rel=1650 đến t_rel=2100 (450 giây).",
+   "Tín hiệu queue_depth duy trì ở mức 0.0 (hoặc dao động rất nhỏ thoáng qua 22.79 batch tại t=1635 và t=2145), trong khi baseline mean queue_depth là 0.022.",
+   "Tín hiệu flush_latency_ms dao động ổn định quanh mức bình thường nền (750-924 ms, baseline mean = 777.7 ms).",
+   "Tín hiệu cloud_capacity dao động bình thường quanh mức 0.02 - 0.08 (baseline mean = 0.05).",
+   "Tín hiệu cloud_fail_rate hoàn toàn bằng 0.0 xuyên suốt incident.",
+   "CUSUM detector kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ mặc dù giá trị thực tế của tín hiệu không có sự suy giảm hay gián đoạn hệ thống nào đáng kể."
+  ],
+  "impact": "Hệ thống tự động chuyển mode từ NORMAL sang DEGRADED không cần thiết do độ nhạy của bộ phát hiện CUSUM đối với drift tích luỹ, không gây ảnh hưởng đến hiệu năng hay mất mát dữ liệu thực tế.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng cấu hình và độ nhạy của CUSUM detector đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive).",
+   "Theo dõi thêm các log quyết định chuyển mode của controller MAPE-K."
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident INC-1650-369\n\n#### 1. Tóm tắt\nIncident `INC-1650-369` được ghi nhận hệ thống chuyển trạng thái từ `NORMAL` sang `DEGRADED` từ thời điểm $t_{rel} = 1650$ đến $t_{rel} = 2100$ (tổng thời gian 450 giây). Qua kiểm tra số liệu vận hành và các tín hiệu hệ thống, đây là một cảnh báo giả (false positive) do bộ phát hiện CUSUM gây ra bởi drift tích luỹ vượt ngưỡng.\n\n#### 2. Dòng thời gian\n- **$t_{rel} = 1635$**: Ghi nhận một điểm nhấp nhô nhỏ ở `queue_depth` (22.79 batch).\n- **$t_{rel} = 1650$**: Controller nhận phiếu `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ trên `queue_depth`, chính thức mở incident.\n- **$t_{rel} = 1650 - 2100$**: Các tín hiệu vận hành (`flush_latency_ms`, `cloud_capacity`, `cloud_fail_rate`, `queue_depth`) hoàn toàn duy trì ổn định ở mức nền bình thường.\n- **$t_{rel} = 2100$**: Incident tự động đóng, chuyển về mode `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **No incident / False positive**: Không có sự cố thực tế về WAN, Cloud hay Edge. Hệ thống hoạt động bình thường, các chỉ số độ trễ và dung lượng đều nằm trong baseline học được. Việc chuyển mode do CUSUM kích hoạt nhầm dựa trên tích luỹ sai số nhỏ (drift).\n\n#### 4. Bằng chứng\n- **`queue_depth`**: Xuyên suốt incident, queue depth giữ ở mức `0.0` (baseline mean = $0.022$).\n- **`flush_latency_ms`**: Dao động ổn định trong khoảng $662\\text{ ms}$ đến $945\\text{ ms}$, khớp với baseline mean ($777.7\\text{ ms}$).\n- **`cloud_capacity`**: Dao động bình thường từ $0.02$ đến $0.08$ (baseline mean = $0.05$).\n- **`cloud_fail_rate`**: Duy trì tuyệt đối ở mức `0.0`.\n- **Chi tiết cảnh báo**: Mở incident do CUSUM báo `drift tích luỹ vượt 8.0σ` trong khi giá trị thực tế không đổi.\n\n#### 5. Khuyến nghị\n- Tinh chỉnh tham số của thuật toán CUSUM detector đối với `queue_depth` để giảm thiểu các cảnh báo giả khi hệ thống không có tải hoặc biến động nhỏ.\n- Không cần can thiệp thủ công vì hệ thống đã tự động hồi phục về mode `NORMAL`."
+ },
+ "base_case": "benign_blip_v5",
+ "repeat": 1
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v12_r0",
+ "scenario": "benign_blip",
+ "seed": 20261737,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2490-403",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23560,
+  "output_tokens": 1356,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0105
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 2475 và t_rel = 2730, queue_depth ghi nhận giá trị lẻ 25.83 batch trước khi lập tức về 0.0 trong các chu kỳ tiếp theo",
+   "flush_latency_ms dao động ổn định quanh mức nền 563.72 ms đến 917.05 ms (trung bình EWMA ~805.71 ms), không có hiện tượng tăng vọt hay timeout 10000 ms",
+   "cloud_capacity dao động bình thường ở mức thấp 0.03 - 0.07 (baseline ~0.05) và cloud_fail_rate hoàn toàn bằng 0.0",
+   "Hệ thống tự động chuyển mode từ NORMAL sang DEGRADED tại t_rel = 2490 do CUSUM phát hiện drift tích lũy vượt 8.0σ (value = 0.0, z = -0.33) và hồi phục về NORMAL tại t_rel = 3060"
+  ],
+  "impact": "Incident gây ra trạng thái cảnh báo giả (DEGRADED) trên hệ thống điều khiển MAPE-K do CUSUM bắt nhầm biến động nhỏ mang tính tức thời (blip đơn lẻ), không gây gián đoạn dịch vụ thực tế hay mất mát dữ liệu (queue_depth nhanh chóng trở về 0.0 tuyệt đối)",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và ngưỡng cấu hình của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh kích hoạt cảnh báo giả khi biến động biên độ nhỏ",
+   "Theo dõi thêm nhật ký hoạt động của gateway biên trong các khung thời gian tương tự",
+   "Không cần can thiệp hạ tầng phần cứng WAN hay Cloud vì các chỉ báo phần cứng và mạng hoàn toàn bình thường"
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố: INC-2490-403\n\n## 1. Tóm tắt\nIncident `INC-2490-403` được ghi nhận từ thời điểm `t_rel = 2490` đến `3060` với đỉnh trạng thái là `DEGRADED`. Vòng điều khiển MAPE-K đã chuyển mode do CUSUM phát hiện drift tích lũy trên tín hiệu `queue_depth`. Sau khi điều tra toàn diện các số liệu vận hành, sự cố này được xác định là một cảnh báo giả (false positive) do biến động vi mô thoáng qua.\n\n## 2. Dòng thời gian\n- **t_rel = 2475**: `queue_depth` xuất hiện spike nhỏ đạt `25.83` batch.\n- **t_rel = 2490**: Căn cứ vào tín hiệu CUSUM (drift tích lũy vượt 8.0σ), controller chuyển mode từ `NORMAL` sang `DEGRADED`, mở incident `INC-2490-403`.\n- **t_rel = 2730**: Ghi nhận một điểm spike `queue_depth` tương tự đạt `25.83` batch trước khi về `0.0`.\n- **t_rel = 3060**: Hệ thống tự động hạ thang trạng thái, chuyển từ `DEGRADED` về lại `NORMAL` và đóng incident.\n\n## 3. Nguyên nhân gốc\n**no_incident** (Không có sự cố thực tế). Các tín hiệu cốt lõi về mạng (flush latency), tài nguyên đám mây (cloud capacity) và lỗi xử lý (cloud fail rate) hoàn toàn ổn định và ở mức nền bình thường. Các giá trị `queue_depth` chỉ nhích lên nhẹ (`25.83`) trong tích tắc rồi lập tức trở về `0.0` tuyệt đối, không có hiện tượng tích lũy hàng đợi do đứt WAN hay nghẽn hệ thống.\n\n## 4. Bằng chứng số liệu\n- **queue_depth**: Duy trì `0.0` tuyệt đối trong toàn bộ phiên đo, ngoại trừ 2 điểm đo duy nhất đạt `25.83` tại `t_rel = 2475` và `t_rel = 2730`.\n- **flush_latency_ms**: Dao động ổn định từ `563.72 ms` đến `917.05 ms` (bám rất sát baseline EWMA mean là `805.71 ms`), hoàn toàn không có dấu hiệu timeout (mức 10,000 ms của đứt WAN).\n- **cloud_capacity**: Duy trì ở mức thấp từ `0.03` đến `0.07` (khớp hoàn hảo với baseline mean `0.049`).\n- **cloud_fail_rate**: Bằng `0.0` xuyên suốt thời gian diễn ra incident.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh lại ngưỡng độ nhạy của bộ phát hiện CUSUM trên tín hiệu `queue_depth` nhằm tránh hiện tượng kích hoạt nhầm (false alarm) khi xuất hiện các biến động nhỏ mang tính ngẫu nhiên.\n2. Giữ nguyên trạng thái vận hành hiện tại, không cần thực hiện các can thiệp phần cứng hay khởi động lại dịch vụ."
+ },
+ "base_case": "benign_blip_v12",
+ "repeat": 0
+}

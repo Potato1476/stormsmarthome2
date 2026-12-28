@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v6_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261731,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1110-222",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 39723,
+  "output_tokens": 1755,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0163
+ },
+ "n_messages": 8,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.95,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch (t=1065s) lên đỉnh 528.8 batch lúc t=2445s (tốc độ tăng tuyến tính ~0.37 batch/s), sau đó xả sạch về 0.0 batch từ t=2505s",
+   "flush_latency_ms dao động cao bất thường từ 1559.96 ms đến 3541.22 ms (trung bình ~2500 ms) trong suốt sự cố (t=1095s đến t=2475s), không đạt ngưỡng timeout ~10000 ms của wan_outage",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.03 - 0.07 (baseline mean 0.048) và cloud_fail_rate = 0.0 xuyên suốt sự cố, loại trừ cloud_degradation",
+   "Controller chuyển mode từ NORMAL sang DEGRADED tại t=1110s, lên CRITICAL tại t=1755s, và hồi phục về NORMAL tại t=2700s"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 528.8 batch dữ liệu do WAN bị suy thoái tốc độ gửi, làm chậm quá trình flush lên cloud (độ trễ dao động 1.5 - 3.5s) nhưng dữ liệu không bị mất mát nhờ cơ chế store-and-forward. Hệ thống tự động phục hồi hoàn toàn sau khi kết nối WAN trở lại bình thường.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (băng thông, độ trễ mạng, gói tin rơi).",
+   "Kiểm tra cấu hình QoS hoặc các quy tắc tc/netem trên tuyến mạng WAN nếu có giả lập sự cố mạng.",
+   "Theo dõi các núm phân bố (flush frequency, GZIP compression) để tối ưu hóa lưu lượng khi WAN bị suy thoái."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1110-222\n\n## Tóm tắt\nIncident **INC-1110-222** diễn ra từ giây thứ `1110` đến `2700` của phiên đo, đạt đỉnh mức **CRITICAL**. Nguyên nhân gốc rễ được xác định là **wan_degradation** (WAN suy thoái), khi đường truyền mạng giữa biên và cloud gặp hiện tượng nghẽn/chậm nhưng chưa đứt hoàn toàn.\n\n## Dòng thời gian\n- **t = 1065s - 1095s**: `queue_depth` bắt đầu rời khỏi mốc 0.0 batch, khởi phát tăng; `flush_latency_ms` nhảyọt từ mức nền ~788ms lên `3020.53ms`.\n- **t = 1110s**: Controller phát hiện bất thường qua Z-Score và CUSUM, chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1755s**: `queue_depth` vượt ngưỡng cảnh báo (đạt `261.49` batch), controller leo thang lên mức `CRITICAL`.\n- **t = 2445s - 2475s**: `queue_depth` đạt đỉnh cao nhất ở `528.8` batch; `flush_latency_ms` dao động trong khoảng 1.5s - 3.5s.\n- **t = 2505s**: Hàng đợi bắt đầu được xả (drain) nhanh chóng và về 0.0 batch tại `t = 2505s`.\n- **t = 2700s**: Controller hạ thang toàn bộ và đóng incident, hệ thống trở lại trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN Degradation (WAN suy thoái)**:\n- Hàng đợi `queue_depth` tăng từ từ với tốc độ tuyến tính ~0.37 batch/s, đạt đỉnh 528.8 batch thay vì tăng nhanh ~0.8 batch/s như WAN đứt hoàn toàn.\n- `flush_latency_ms` tăng cao bất thường (dao động từ 1,559.96 ms đến 3,541.22 ms) nhưng không chạm mốc timeout ~10,000 ms đặc trưng của `wan_outage`.\n- `cloud_capacity` duy trì ổn định (0.03 - 0.07) và `cloud_fail_rate` bằng 0, hoàn toàn loại trừ khả năng lỗi từ phía Cloud.\n\n## Bằng chứng chính\n1. **Queue Depth**: Tăng liên tục từ t=1095s (5.81 batch) lên đỉnh 528.8 batch (t=2445s) trước khi xả sạch về 0.0 batch (t=2505s).\n2. **Flush Latency**: Duy trì ở mức cao trung bình ~2,500 ms (dao động 1,559.96 ms - 3,541.22 ms) trong suốt thời gian diễn ra sự cố.\n3. **Cloud Metrics**: `cloud_capacity` trung bình ~0.05 và `cloud_fail_rate` = 0.0 xuyên suốt.\n\n## Khuyến nghị cho vận hành viên\n1. Kiểm tra chất lượng đường truyền mạng WAN (băng thông, độ trễ, jitter).\n2. Kiểm tra các thiết bị định tuyến hoặc quy tắc `tc/netem` nếu môi trường đang chạy giả lập sự cố mạng.\n3. Xem xét điều chỉnh cấu hình flush hoặc nén GZIP để giảm tải cho đường truyền WAN khi xảy ra hiện tượng suy thoái."
+ },
+ "base_case": "wan_degradation_v6",
+ "repeat": 1
+}

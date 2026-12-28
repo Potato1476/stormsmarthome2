@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v0_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261725,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1320-279",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 38681,
+  "output_tokens": 1810,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.4,
+  "cost_usd": 0.0161
+ },
+ "n_messages": 8,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức ~915 ms (rel 1200), bắt đầu khởi phát/drift từ rel 1455 vượt baseline mean (814.2 ms, sd 88.8) và đạt đỉnh CRITICAL ở 20,982.57 ms (rel 5625).",
+   "queue_depth duy trì hoàn toàn bằng 0.0 xuyên suốt toàn bộ incident (từ rel 1200 đến rel 6075), chứng tỏ store-and-forward queue không bị dồn ứ và WAN vẫn hoạt động (không bị đứt hẳn).",
+   "cloud_capacity dao động bình thường quanh mức ~0.05 và cloud_fail_rate luôn bằng 0.0, loại trừ khả năng quá tải hoặc lỗi phía cloud.",
+   "Controller ghi nhận chuyển mode NORMAL sang DEGRADED tại rel 1320 (CUSUM drift vượt 8.0σ) và leo thang lên CRITICAL tại rel 3510 khi flush_latency_ms đạt 13,879.3 ms (vượt ngưỡng cảnh báo WAN/flush)."
+  ],
+  "impact": "flush_latency_ms tăng cao nghiêm trọng (đạt đỉnh ~20.98 s), gây suy giảm hiệu năng truyền dữ liệu từ fog lên cloud trong suốt thời gianincident kéo dài từ rel 1320 đến rel 6105 (4785 giây). Tuy nhiên, do queue_depth giữ ở 0 nên không có dữ liệu smart-plug nào bị mất mát.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN (băng thông, độ trễ mạng, cấu hình tc/netem giữa fog gateway và cloud).",
+   "Kiểm tra cấu hình nén GZIP và các núm phân bố flush (thử điều chỉnh núm flush ×1/×2 hoặc tăng mức nén GZIP nếu cần thiết).",
+   "Theo dõi log kết nối MQTT và mạng giữa fog gateway và cloud EC2."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1320-279\n\n## 1. Tóm tắt\nIncident `INC-1320-279` được ghi nhận từ thời điểm `rel 1320` và bị cưỡng bức đóng tại `rel 6105` (tổng thời gian gần 4,785 giây), đạt đỉnh mode **CRITICAL**. Nguyên nhân gốc rễ là **WAN degradation** (WAN suy thoái/chậm nghiêm trọng), khi độ trễ flush (`flush_latency_ms`) tăng trôi dài đến mức timeout ~21 giây nhưng đường truyền vẫn sống (không đứt hẳn).\n\n## 2. Dòng thời gian\n- **rel 1200 – 1425**: Hệ thống ở trạng thái bình thường, `flush_latency_ms` dao động quanh mức ~915 ms đến ~1,165 ms, `queue_depth` = 0.\n- **rel 1455**: Thuật toán CUSUM phát hiện `flush_latency_ms` bắt đầu khởi phát/drift vượt ngưỡng (baseline mean = 814.2 ms, sd = 88.8).\n- **rel 1320**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM phát hiện drift tích lũy vượt 8.0σ của `flush_latency_ms` (giá trị 1022.2 ms).\n- **rel 3510**: Controller leo thang lên `CRITICAL` khi `flush_latency_ms` đạt 13,879.3 ms (vượt ngưỡng WARN 5000 ms).\n- **rel 5625**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20,982.57 ms**.\n- **rel 6105**: Incident kết thúc phiên đo và bị đóng cưỡng bức để phân tích.\n\n## 3. Nguyên nhân gốc\n**WAN degradation (WAN suy thoái)**: \n- `flush_latency_ms` tăng trôi dần từ ~915 ms lên ngưỡng timeout ~21,000 ms.\n- Tuy nhiên, `queue_depth` duy trì tuyệt đối ở mức **0.0** trong toàn bộ incident, chứng tỏ các batch dữ liệu vẫn được đẩy đi qua WAN thành công mà không phải xếp hàng trên đĩa (phân biệt rõ với sự cố `wan_outage` khi queue tăng tuyến tính).\n- Các chỉ số phía cloud như `cloud_capacity` (~0.05) và `cloud_fail_rate` (0.0) hoàn toàn bình thường, loại trừ khả năng quá tải hay lỗi phía cloud.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Khởi phát drift từ `rel 1455`, đạt đỉnh **20,982.57 ms** tại `rel 5625`.\n- **queue_depth**: Giữ nguyên ở mức **0.0** từ `rel 1200` đến `rel 6075`.\n- **cloud_capacity**: Duy trì ổn định quanh mức `0.05` - `0.08`.\n- **cloud_fail_rate**: Bằng `0.0` xuyên suốt incident.\n- **Controller Decisions**: Chuyển `DEGRADED` tại `rel 1320` và `CRITICAL` tại `rel 3510`.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra chất lượng đường truyền WAN giữa các fog gateway và cloud (băng thông, packet loss, jitter).\n2. Kiểm tra thiết lập mạng (ví dụ: công cụ `tc`/`netem` nếu chạy trên môi trường test/fog giả lập).\n3. Xem xét điều chỉnh các núm phân bố flush (ví dụ: tinh chỉnh tần suất flush hoặc mức nén GZIP) để giảm tải cho đường truyền WAN đang bị suy thoái."
+ },
+ "base_case": "cloud_degradation_v0",
+ "repeat": 2
+}

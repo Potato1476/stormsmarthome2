@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v4_r0",
+ "scenario": "benign_blip",
+ "seed": 20261729,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-990-360",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 14968,
+  "output_tokens": 1240,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0076
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-990-360 được mở vào thời điểm t_rel = 990 s và đóng vào t_rel = 1440 s (kéo dài 450 s).",
+   "Tín hiệu queue_depth duy trì ở mức 0.0 tuyệt đối (ngoại trừ một blip nhỏ 14.74 tại t_rel = 975 s nhưng nhanh chóng về 0.0).",
+   "Flush latency dao động ổn định quanh mức nền ~700-981 ms (mean baseline là ~786.2 ms), không có dấu hiệu tăng cao hay timeout.",
+   "Cloud capacity duy trì ở mức rất thấp ~0.03 - 0.07 (mean baseline là ~0.047), hoàn toàn bình thường.",
+   "CUSUM trigger cảnh báo do drift tích lũy vượt 8.0σ của CUSUM trên queue_depth do một blip ngắn hạn, nhưng không phản ánh một sự cố hệ thống thực sự."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; đây là một cảnh báo giả (false positive) do thuật toán CUSUM nhạy cảm với biến động nhỏ thoáng qua.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý sự cố vì đây là incident giả (no_incident).",
+   "Theo dõi độ nhạy của bộ dò CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả tương tự trong tương lai."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-990-360\n\n## 1. Tóm tắt\nIncident **INC-990-360** được hệ thống tự động ghi nhận và chuyển mode từ `NORMAL` sang `DEGRADED` vào thời điểm $t_{rel} = 990$ s, sau đó tự hồi phục về `NORMAL` tại $t_{rel} = 1440$ s (tổng thời gian tồn tại là 450 s). Qua kiểm tra dữ liệu đo lường thực tế, đây là một **incident giả (false positive)** do bộ dò CUSUM nhạy cảm với một biến động nhỏ thoáng qua.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 975$ s**: Xuất hiện một biến động nhỏ thoáng qua trên `queue_depth` đạt giá trị `14.74` trước khi lập tức quay về `0.0` ở mốc tiếp theo.\n- **$t_{rel} = 990$ s**: Controller ghi nhận drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth`, kích hoạt chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 990$ s – 1440 s**: Hệ thống duy trì trạng thái `DEGRADED` dù toàn bộ các chỉ số vận hành đều hoàn toàn bình thường.\n- **$t_{rel} = 1440$ s**: Controller tự động hạ thang và đóng incident, đưa hệ thống trở lại mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\nXác định nguyên nhân gốc là **`no_incident`** (không có sự cố thực sự). \nNguyên nhân mở incident hoàn toàn do thuật toán phát hiện CUSUM trên tín hiệu `queue_depth` kích hoạt nhầm (false positive) từ một biến động nhỏ mang tính thời điểm (`14.74` tại $t_{rel} = 975$ s), trong khi hệ thống không hề gặp lỗi WAN, cloud hay suy thoái tài nguyên.\n\n## 4. Bằng chứng cụ thể\n- **Trạng thái Incident**: Mở tại $t_{rel} = 990$ s, đóng tại $t_{rel} = 1440$ s với tổng cộng `23` raw events.\n- **Queue Depth**: Duy trì ổn định ở mức `0.0` trong toàn bộ chuỗi thời gian (ngoại trừ blip ngắn `14.74` tại $t_{rel} = 975$ s).\n- **Flush Latency**: Dao động trong khoảng `621.97 ms` đến `981.97 ms`, nằm hoàn toàn trong ngưỡng nền bình thường (mean baseline ~`786.2 ms`).\n- **Cloud Capacity**: Duy trì ổn định ở mức `0.03` - `0.07` (mean baseline ~`0.047`), không có dấu hiệu quá tải.\n\n## 5. Khuyến nghị\n- Không cần thực hiện bất kỳ hành động can thiệp phần cứng hay cấu hình nào do hệ thống hoạt động hoàn toàn bình thường.\n- Xem xét tinh chỉnh ngưỡng hoặc độ nhạy của bộ dò CUSUM đối với tín hiệu `queue_depth` để hạn chế các cảnh báo giả tương tự."
+ },
+ "base_case": "benign_blip_v4",
+ "repeat": 0
+}

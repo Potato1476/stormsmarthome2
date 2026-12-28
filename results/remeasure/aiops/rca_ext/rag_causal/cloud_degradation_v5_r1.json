@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v5_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261730,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-900-293",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31618,
+  "output_tokens": 1686,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.1,
+  "cost_usd": 0.0137
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng từ t_rel = 960 s (vượt baseline mean 812.55 ms), trôi dần liên tục và đạt đỉnh 20981.71 ms tại t_rel = 3510 s.",
+   "queue_depth duy trì ở mức 0.0 tuyệt đối xuyên suốt từ t_rel = 810 s đến 4950 s.",
+   "cloud_capacity dao động bình thường ở mức thấp (từ 0.02 đến 0.09, trung bình ~0.048), không vượt ngưỡng cảnh báo (>= 0.60).",
+   "cloud_fail_rate = 0.0 tuyệt đối.",
+   "Controller chuyển trạng thái sang DEGRADED lúc t_rel = 900 s và leo thang lên CRITICAL lúc t_rel = 2820 s khi flush_latency_ms đạt 13130.8 ms (vượt ngưỡng WARN 5000 ms)."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây), kích hoạt chế độ CRITICAL của vòng điều khiển, làm giảm tốc độ truyền tải dữ liệu thời gian thực mặc dù hàng đợi store-and-forward vẫn an toàn ở mức 0 do WAN chưa bị đứt hẳn.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ mạng, packet loss) giữa các fog gateway và cloud.",
+   "Kiểm tra tải trên các tiến trình/tầng mạng trung gian WAN (proxy, gateway router).",
+   "Kiểm tra hiệu năng xử lý mạng tại tầng tiếp nhận của Cloud EC2."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-900-293\n\n## Tóm tắt\nIncident `INC-900-293` được ghi nhận từ `t_rel = 900` đến `4965` giây, đạt mức đỉnh `CRITICAL`. Nguyên nhân gốc rễ là **cloud_degradation** (Cloud suy thoái/nghẽn mạng trung gian), trong đó độ trễ flush (`flush_latency_ms`) trôi tăng dần liên tục trong khi hàng đợi store-and-forward (`queue_depth`) vẫn duy trì ở mức 0 tuyệt đối và tài nguyên cloud capacity ổn định ở mức thấp.\n\n## Dòng thời gian\n- **t_rel = 900 s**: Controller phát hiện drift CUSUM của `flush_latency_ms` (vượt 8.0σ) và chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 960 s**: Tín hiệu `flush_latency_ms` bắt đầu khởi phát tăng rõ rệt khỏi baseline (`mean = 812.55 ms`, `sd = 74.93 ms`).\n- **t_rel = 2820 s**: Controller chuyển trạng thái từ `DEGRADED` sang `CRITICAL` do `flush_latency_ms` đạt `13130.8 ms` (vượt ngưỡng WARN `5000 ms`).\n- **t_rel = 3510 s**: `flush_latency_ms` đạt đỉnh cao nhất là `20981.71 ms`.\n- **t_rel = 4965 s**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n## Nguyên nhân gốc\n**Cloud degradation (Suy thoái Cloud / nghẽn mạng trung gian)**. \nPhân biệt theo quy tắc hệ thống:\n1. `queue_depth` luôn bằng **0.0** xuyên suốt toàn bộ incident chứng tỏ WAN vẫn sống và đẩy dữ liệu đi được (không bị đứt hẳn như WAN outage).\n2. `flush_latency_ms` tăng trôi dần đều từ ~950 ms lên đến hơn 20.000 ms.\n3. `cloud_capacity` dao động ở mức thấp (`0.02 – 0.09`, không vượt ngưỡng `0.60`) và `cloud_fail_rate = 0.0`. Điều này cho thấy hệ thống cloud chịu áp lực về độ trễ xử lý/truyền dẫn chứ chưa cạn kiệt capacity hay sập bolt merge.\n\n## Bằng chứng\n- `flush_latency_ms`: Tăng từ khởi phát tại `t_rel = 960 s` và đạt đỉnh `20981.71 ms` tại `t_rel = 3510 s`.\n- `queue_depth`: Giữ nguyên ở `0.0` từ `t_rel = 810 s` đến `4950 s`.\n- `cloud_capacity`: Duy trì trong khoảng `0.02 – 0.09` (baseline mean `0.0485`).\n- `cloud_fail_rate`: Bằng `0.0` xuyên suốt incident.\n- Quyết định Controller: Chuyển `DEGRADED` tại `t_rel = 900 s` và `CRITICAL` tại `t_rel = 2820 s`.\n\n## Khuyến nghị\n1. Kiểm tra tình trạng mạng WAN và các tuyến cáp quang/router trung gian giữa biên (Fog) và Cloud.\n2. Kiểm tra hiệu năng mạng, card mạng (NIC) và các tiến trình endpoint tiếp nhận dữ liệu tại phía Cloud EC2.\n3. Theo dõi sát các núm phân bố GZIP và flush nếu hiện tượng suy thoái tiếp tục tái diễn."
+ },
+ "base_case": "cloud_degradation_v5",
+ "repeat": 1
+}

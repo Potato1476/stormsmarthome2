@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v24_r0",
+ "scenario": "wan_outage",
+ "seed": 20261749,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-825-201",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20334,
+  "output_tokens": 1485,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0098
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.769,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-825-201 bắt đầu tại t_rel = 810 s khi queue_depth và flush_latency_ms đồng thời lệch khỏi nền.",
+   "Queue_depth tăng liên tục đạt đỉnh 1635.87 batch (tương đương tốc độ tăng ~0.8 batch/s trong suốt sự cố) và flush_latency_ms kẹt ở mức publish timeout xấp xỉ 9500-10194 ms (vượt ngưỡng CRIT >= 15000 / WARN >= 5000 ms).",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn ổn định, không có hiện tượng bất thường (no_onset).",
+   "Sự cố kéo dài từ t_rel = 825 s đến t_rel = 3375 s (khoảng 2550 s), sau đó queue_depth xả sạch về 0.0 tuyệt đối."
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên phình to lên đến 1635.87 batch do kết nối WAN bị gián đoạn hoàn toàn (mất kết nối mạng diện rộng), khiến các lần flush lên cloud không thể hoàn thành và chạm mốc timeout ~10 giây. Không có dữ liệu bị mất mát nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái kết nối WAN, cáp mạng quang và cấu hình giao diện mạng tại các gateway biên (fog).",
+   "Kiểm tra các quy tắc tường lửa (firewall), thiết bị định tuyến (router) hoặc dịch vụ mạng trung gian trên đường truyền WAN tới Cloud.",
+   "Kiểm tra logs của MQTT broker và dịch vụ mạng tại các gateway trong khoảng thời gian từ t_rel = 825 s đến t_rel = 3375 s."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (Incident INC-825-201)\n\n## Tóm tắt\nIncident **INC-825-201** xảy ra tại thời điểm `t_rel = 825 s` và được giải quyết hoàn toàn lúc `t_rel = 3375 s` (tổng thời gian kéo dài khoảng 2550 giây). Đỉnh trạng thái đạt mức **CRITICAL** với lượng hàng đợi tích lũy lớn và độ trễ flush tăng cao do **mất kết nối WAN hoàn toàn (WAN Outage)**. Nhờ cơ chế store-and-forward, toàn bộ dữ liệu đã được lưu trữ tạm trên đĩa và tự động xả sạch về 0 sau khi đường truyền phục hồi, đảm bảo không mất mát dữ liệu IoT.\n\n## Dòng thời gian sự cố\n- **`t_rel = 810 s`**: Phát hiện khởi phát đồng thời (`simultaneous`) của `queue_depth` và `flush_latency_ms` khi cả hai tín hiệu lệch vượt ngưỡng so với nền.\n- **`t_rel = 825 s`**: Controller ghi nhận sự cố, chuyển trạng thái hệ thống từ **NORMAL** sang **CRITICAL** (`queue_depth = 22.11 batch`, `flush_latency_ms = 9513.19 ms`).\n- **`t_rel = 1005 s - 1110 s`**: Hệ thống dao động giữa các mode `DEGRADED` và `CRITICAL` khi queue tiếp tục tăng cao.\n- **`t_rel = 3255 s - 3375 s`**: `queue_depth` giảm dần về `0.0` batch, controller hạ mức cảnh báo và chính thức đóng incident tại `t_rel = 3375 s` (`NORMAL`).\n\n## Nguyên nhân gốc\n- **wan_outage (Mất kết nối WAN hoàn toàn)**: Đường truyền từ các gateway biên lên Cloud bị đứt/gián đoạn hoàn toàn. Bằng chứng rõ ràng là `queue_depth` tăng tuyến tính ổn định với tốc độ khoảng ~0.8 batch/s (đạt đỉnh `1635.87 batch`) kết hợp với `flush_latency_ms` kẹt cứng ở mức timeout khoảng `9500 – 10194 ms`.\n- Các tín hiệu phía cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường (`no_onset`), khẳng định hạ tầng Cloud không gặp sự cố, vấn đề nằm hoàn toàn ở đường truyền WAN.\n\n## Bằng chứng cụ thể từ dữ liệu\n1. **Queue Depth**: Tăng từ nền `0.0` lên đỉnh `1635.87 batch` (vượt xa ngưỡng CRIT >= 300). Sau sự cố (từ `t_rel = 3210 s` trở đi), queue_depth trở về `0.0` hoàn toàn.\n2. **Flush Latency**: Tăng vọt từ nền trung bình ~811.5 ms lên mức `9513.19 ms` lúc mở incident và đạt đỉnh `10194.48 ms` (vượt ngưỡng WARN 5000 ms và tiệm cận mức timeout publish 10 giây).\n3. **Cloud Metrics**: `cloud_capacity` và `cloud_fail_rate` ghi nhận không có bất kỳ dấu hiệu bất thường nào (`no_onset`).\n\n## Khuyến nghị cho người vận hành\n1. **Kiểm tra đường truyền WAN**: Kiểm tra cáp quang, thiết bị định tuyến (router), và trạng thái kết nối mạng tại các gateway biên.\n2. **Kiểm tra thiết bị mạng trung gian / Firewall**: Rà soát các chính sách tường lửa hoặc quy tắc định tuyến có thể đã chặn cổng MQTT/TCP trong khoảng thời gian incident diễn ra.\n3. **Giám sát Store-and-Forward**: Đảm bảo dung lượng đĩa tại các gateway luôn đủ lớn để chịu tải trong các sự cố WAN kéo dài tương tự trong tương lai."
+ },
+ "base_case": "wan_outage_v24",
+ "repeat": 0
+}

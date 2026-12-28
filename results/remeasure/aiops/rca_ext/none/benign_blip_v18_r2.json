@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v18_r2",
+ "scenario": "benign_blip",
+ "seed": 20261743,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1170-433",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25588,
+  "output_tokens": 1401,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.6,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.818,
+ "grounded_numbers_checked": 22,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1170-433 kéo dài từ t_rel=1170 đến t_rel=1800 (630 giây) với peak_mode=DEGRADED và 36 raw_events.",
+   "Tín hiệu queue_depth chỉ xuất hiện chớp nhoáng 2 điểm đạt 13.98 batch (tại t_rel=1155 và t_rel=1485), còn lại luôn ở mức 0.0 tuyệt đối. Giá trị này nằm dưới ngưỡng WARNING (30) và CRITICAL (300).",
+   "Tín hiệu flush_latency_ms dao động ổn định quanh mức nền (mean ~789.28 ms), peak cao nhất chỉ đạt 1062.01 ms (tại t_rel=1665), hoàn toàn dưới ngưỡng WARNING (5000 ms).",
+   "Cloud capacity duy trì ở mức thấp ổn định (~0.04 - 0.07, so với nền ~0.048) và cloud_fail_rate luôn bằng 0.0.",
+   "CUSUM detector kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ dẫn đến chuyển mode tạm thời sang DEGRADED, nhưng không có sự cố thực sự về hạ tầng WAN hay Cloud."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống. Các dịch vụ thu thập và truyền dữ liệu hoạt động bình thường, không có độ trễ lớn hay mất mát dữ liệu (queue_depth chủ yếu bằng 0).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh lại ngưỡng nhạy cảm hoặc trọng số của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do dao động thống kê nhỏ.",
+   "Giữ nguyên cấu hình các núm phân bố hiện tại vì không có suy giảm hiệu năng thực tế."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1170-433\n\n## Tóm tắt\nIncident **INC-1170-433** được ghi nhận bắt đầu từ thời điểm $t_{rel} = 1170$ s và kết thúc vào $t_{rel} = 1800$ s (tổng thời gian 630 giây) với trạng thái đỉnh là `DEGRADED`. Tuy nhiên, qua phân tích chi tiết các chỉ số vận hành và baseline, đây là một **cảnh báo giả (false positive)** do bộ phát hiện CUSUM nhạy cảm với các biến động nhỏ tích luỹ, không phải sự cố hạ tầng thực tế.\n\n## Dòng thời gian\n- **$t_{rel} = 1155$ s**: `queue_depth` ghi nhận điểm chớp nhoáng đạt $13.98$ batch.\n- **$t_{rel} = 1170$ s**: Vòng điều khiển MAPE-K nhận phiếu cảnh báo từ CUSUM (`drift tích luỹ vượt 8.0σ`) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1485$ s**: `queue_depth` xuất hiện thêm một điểm chớp nhoáng $13.98$ batch.\n- **$t_{rel} = 1800$ s**: Incident tự động đóng, hệ thống chuyển trạng thái trở lại `NORMAL`.\n\n## Nguyên nhân gốc\n- **`no_incident`**: Hệ thống hoàn toàn khỏe mạnh. Cả WAN và Cloud đều không gặp sự cố. Nguyên nhân dẫn đến việc chuyển mode là do độ nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` đã kích hoạt nhầm cảnh báo dựa trên các biến động thống kê rất nhỏ.\n\n## Bằng chứng\n1. **Queue Depth**: Ngoại trừ 2 thời điểm chớp nhoáng đạt $13.98$ batch (tại $1155$ s và $1485$ s), `queue_depth` duy trì ở mức **$0.0$ tuyệt đối** trong toàn bộ thời gian còn lại, thấp hơn nhiều so với ngưỡng cảnh báo `WARNING` ($\\ge 30$).\n2. **Flush Latency**: `flush_latency_ms` dao động ổn định quanh mức nền (`mean` ~ $789.28$ ms), đỉnh cao nhất chỉ đạt $1062.01$ ms, cách rất xa ngưỡng `WARNING` ($5000$ ms).\n3. **Cloud Metrics**: `cloud_capacity` ổn định ở mức thấp ($0.04 - 0.07$) và `cloud_fail_rate` bằng $0.0$ xuyên suốt sự cố.\n4. **Controller Log**: Quyết định chuyển mode chỉ dựa thuần túy trên tín hiệu CUSUM (`drift tích luỹ vượt 8.0σ`) mà không có sự suy giảm tương ứng của các tín hiệu mạng hay cloud.\n\n## Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh lại tham số drift/độ nhạy của detector CUSUM đối với tín hiệu `queue_depth` để hạn chế các cảnh báo giả khi hệ thống đang vận hành ổn định ở trạng thái lý tưởng ($\\text{queue} = 0$).\n2. **Vận hành**: Không cần thực hiện hành động can thiệp hạ tầng nào do các chỉ số đều nằm trong vùng an toàn tuyệt đối."
+ },
+ "base_case": "benign_blip_v18",
+ "repeat": 2
+}

@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v12_r2",
+ "scenario": "wan_outage",
+ "seed": 20261737,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-750-167",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 18951,
+  "output_tokens": 1348,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở t=705s lên đỉnh 657.02 batch ở t=1845s với tốc độ ~0.58 batch/s, sau đó giảm về 0.0 batch lúc t=1935s khi WAN hồi phục",
+   "flush_latency_ms nhảy vọt từ nền ~754.65 ms lên mức publish timeout ~10000 - 11211.9 ms liên tục từ t=735s đến t=1845s",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định ở mức nền (không có sự cố từ phía cloud)"
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên tăng đến 657.02 batch do mất kết nối WAN hoàn toàn trong thời gian từ t=735s đến t=1875s (tổng cộng ~1140 giây), toàn bộ dữ liệu được lưu trữ cục bộ và xả thành công sau khi đường truyền hồi phục mà không mất mát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra hạ tầng đường truyền WAN, thiết bị định tuyến (router) hoặc switch biên giữa khu vực Fog và Cloud trong khoảng thời gian từ t=735s đến t=1875s.",
+   "Kiểm tra cấu hình netem / tc trên các interface mạng WAN nếu đang thực hiện kiểm thử giả lập lỗi mạng.",
+   "Theo dõi log xả hàng đợi store-and-forward (drain) để đảm bảo không có bất kỳ ngoại lệ nào xảy ra ở các gateway biên sau sự cố."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-750-167\n\n## Tóm tắt\nIncident **INC-750-167** xảy ra trong khoảng thời gian từ $t=735\\text{s}$ đến $t=2115\\text{s}$ (đỉnh điểmạt chế độ `CRITICAL` với queue_depth đạt 657.02 batch và flush_latency_ms đạt 11211.9 ms). Nguyên nhân gốc rễ là **WAN đứt hẳn (wan_outage)**.\n\n## Dòng thời gian\n- **$t = 705\\text{s}$**: Hệ thống vận hành bình thường (`queue_depth = 0.0`, `flush_latency_ms = 754.65 ms`).\n- **$t = 735\\text{s}$**: `queue_depth` bắt đầu tăng lên (8.76 batch) và `flush_latency_ms` nhảy vọt lên mức publish timeout (10426.7 ms).\n- **$t = 750\\text{s}$**: Controller ghi nhận sự cố, chuyển trạng thái sang `CRITICAL` (mở incident).\n- **$t = 735\\text{s}$ đến $t = 1845\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn (từ 8.76 batch lên đỉnh **657.02 batch**), trong khi `flush_latency_ms` duy trì ổn định ở mức timeout cao (~10000–11211.9 ms).\n- **$t = 1875\\text{s}$**: Đường truyền WAN phục hồi, `queue_depth` giảm mạnh xuống 342.02 batch và `flush_latency_ms` rớt về mức bình thường (935.34 ms).\n- **$t = 1935\\text{s}$**: `queue_depth` về lại 0.0 batch (hoàn tất xả hàng đợi store-and-forward).\n- **$t = 2115\\text{s}$**: Trạng thái hệ thống trở về `NORMAL` (incident đóng).\n\n## Nguyên nhân gốc\n**WAN đứt hẳn (wan_outage)**. Bằng chứng rõ ràng phân biệt với suy thoái cloud hoặc suy thoái WAN là `queue_depth` tăng tuyến tính liên tục (tốc độ ~0.58 batch/s) kết hợp với `flush_latency_ms` nằm phẳng ở ngưỡng timeout cao (~10000 ms), trong khi các chỉ số phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn không có bất kỳ biến động nào.\n\n## Bằng chứng số liệu\n- `queue_depth`: Tăng từ nền 0.0 batch lên đỉnh **657.02 batch** (tại $t=1845\\text{s}$).\n- `flush_latency_ms`: Nhảy vọt lên mức timeout **11211.9 ms** (tại đỉnh $t=1755\\text{s}$) và duy trì suốt thời gian mất kết nối.\n- Kiến trúc store-and-forward hoạt động chính xác: 0% mất dữ liệu, tự động xả sạch hàng đợi sau khi WAN thông trở lại.\n\n## Khuyến nghị\n1. Kiểm tra cáp quang, thiết bị định tuyến WAN hoặc cấu hình mạng (tc/netem) giữa Fog và Cloud trong khung thời gian sự cố.\n2. Xác nhận cơ chế store-and-forward trên các gateway biên hoạt động ổn định và không cần can thiệp thủ công thêm do hệ thống đã tự động hồi phục hoàn toàn vào lúc $t=1935\\text{s}$."
+ },
+ "base_case": "wan_outage_v12",
+ "repeat": 2
+}

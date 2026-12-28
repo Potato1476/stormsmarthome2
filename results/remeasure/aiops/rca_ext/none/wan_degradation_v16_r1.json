@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v16_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261741,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-630-241",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 15099,
+  "output_tokens": 1431,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.7,
+  "cost_usd": 0.0081
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.792,
+ "grounded_numbers_checked": 24,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-630-241 bắt đầu tại t_rel = 630s và kết thúc tại t_rel = 3000s (kéo dài 2370 giây).",
+   "Queue depth tăng đều đặn từ 0 batch lên đỉnh 428.75 batch tại t_rel = 2760s với tốc độ tăng ~0.19 batch/s (ví dụ: 8.93 batch ở t_rel=645s, 223.31 batch ở t_rel=1725s, 428.75 batch ở t_rel=2760s), sau đó xả sạch về 0.0 batch ngay khi hồi phục.",
+   "Flush latency dao động trong khoảng 1,732 ms đến 4,095 ms (trung bình ~2,500-3,000 ms), thấp hơn ngưỡng timeout WAN đứt hẳn (~10,000 ms).",
+   "Controller chuyển mode từ NORMAL sang DEGRADED lúc t_rel = 630s và leo thang lên CRITICAL lúc t_rel = 2010s (khi queue vượt ngưỡng cảnh báo), sau đó hạ thang và trở về NORMAL lúc t_rel = 3000s."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy tối đa 428.75 batch dữ liệu do WAN suy thoái (giảm băng thông / tăng độ trễ mạng), gây chậm trễ việc gửi dữ liệu lên cloud nhưng không làm mất mát dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và các thiết bị định tuyến trung gian giữa gateway biên và cloud.",
+   "Kiểm tra cấu hình QoS hoặc các quy tắc traffic shaping (ví dụ: tc/netem) trên đường WAN.",
+   "Theo dõi các núm phân bố của controller (flush rate, GZIP compression) để tối ưu hóa lưu lượng khi WAN suy thoái."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-630-241\n\n## 1. Tóm tắt\nIncident **INC-630-241** ghi nhận sự cố suy thoái đường truyền WAN (**wan_degradation**) kéo dài từ giây thứ **630** đến giây thứ **3000** của phiên đo (tổng thời gian 2370 giây). Hệ thống đã tự động kích hoạt vòng điều khiển MAPE-K, chuyển từ mode `NORMAL` sang `DEGRADED` rồi lên `CRITICAL`, và tự phục hồi hoàn toàn về trạng thái `NORMAL` sau khi sự cố chấm dứt. Không có dữ liệu bị mất nhờ cơ chế store-and-forward.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 630s**: Phát hiện bất thường (queue_depth z = 6.3, flush_latency_ms drift tích lũy vượt ngưỡng), controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 630s – 2010s**: Queue depth tăng tuyến tính từ 0 lên ~279.9 batch, flush latency dao động cao trong khoảng 1,700 ms – 4,000 ms.\n- **t = 2010s**: Queue vượt ngưỡng cảnh báo, controller leo thang lên mode `CRITICAL`.\n- **t = 2760s**: Queue đạt đỉnh tại **428.75 batch**, flush latency ở mức 3,732 ms.\n- **t = 2805s – 2850s**: WAN phục hồi, hàng đợi được xả nhanh chóng về **0.0 batch**.\n- **t = 3000s**: Controller hạ thang qua `DEGRADED` và chính thức đóng incident, trở về trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **wan_degradation (WAN suy thoái)**: Khác với sự cố đứt hẳn WAN (queue tăng nhanh ~0.8 batch/s và flush latency kẹt ở mức timeout ~10,000 ms), trong incident này queue tăng chậm hơn với tốc độ ~0.19 batch/s và flush latency dao động từ 1.7s đến 4.1s (dưới mức timeout). Điều này chứng tỏ đường WAN vẫn duy trì kết nối nhưng bị nghẽn/suy giảm hiệu năng nghiêm trọng.\n\n## 4. Bằng chứng (Evidence)\n- **Queue depth**: Tăng từ `0.0 batch` (t = 510s) lên đỉnh `428.75 batch` (t = 2760s), sau đó xả sạch về `0.0 batch` (t = 2805s).\n- **Flush latency**: Dao động từ `1,718.0 ms` đến `4,094.4 ms`, cao hơn mức nền bình thường (~809 ms) nhưng chưa đạt mức timeout đứt mạng (~10,000 ms).\n- **Quyết định Controller**: Chuyển `DEGRADED` lúc t = 630s, `CRITICAL` lúc t = 2010s, và trở về `NORMAL` lúc t = 3000s.\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, băng thông và thiết bị định tuyến giữa fog gateway và cloud.\n2. Kiểm tra cấu hình QoS hoặc các rule traffic shaping (như `tc/netem`) có thể đang bóp băng thông WAN.\n3. Theo dõi hiệu quả của các núm phân bố (tăng tần suất flush hoặc mức nén GZIP) để giảm tải cho đường truyền WAN khi xảy ra suy thoái."
+ },
+ "base_case": "wan_degradation_v16",
+ "repeat": 1
+}

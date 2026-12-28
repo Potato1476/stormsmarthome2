@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v11_r2",
+ "scenario": "wan_outage",
+ "seed": 20261736,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-735-164",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 23219,
+  "output_tokens": 1624,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.011
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-735-164 bắt đầu lúc t_rel = 720 s khi queue_depth và flush_latency_ms đồng thời khởi phát lệch khỏi nền.",
+   "queue_depth tăng liên tục đạt đỉnh 812.23 batch (bình thường mean ~0.001), chứng tỏ hàng đợi store-and-dispatch hoạt động tích lũy do không gửi được dữ liệu lên cloud.",
+   "flush_latency_ms tăng vọt lên mức publish timeout ~11180.40 ms (đỉnh baseline ~807.91 ms), kết hợp với queue_depth tăng tuyến tính phản ánh hiện tượng WAN đứt hẳn (wan_outage).",
+   "Incident kéo dài từ t_rel = 735 s đến t_rel = 1920 s (tổng thời gian 1185 s), sau đó hệ thống phục hồi hoàn toàn với queue_depth về 0 và flush_latency_ms trở lại mức nền ~792.40 ms tại t_rel = 1920 s."
+  ],
+  "impact": "Hệ thống ghi nhận sự cố gián đoạn kết nối diện rộng (WAN outage) trong 1185 giây, khiến dữ liệu phải dồn vào hàng đợi đĩa (store-and-forward) với đỉnh queue_depth lên tới 812.23 batch, nhưng không bị mất dữ liệu nhờ cơ chế lưu trữ cục bộ.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và các rule packet filtering/firewall tại biên.",
+   "Kiểm tra dịch vụ mạng cục bộ và kết nối internet gateway của 8 fog gateway trong khoảng thời gian t_rel 735 - 1920 s.",
+   "Theo dõi cơ chế xả hàng đợi (drain) sau khi kết nối phục hồi để đảm bảo không có nghẽn dòng chảy dữ liệu đột ngột lên cloud."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-735-164\n\n## Tóm tắt\nIncident **INC-735-164** là sự cố đứt kết nối mạng diện rộng nghiêm trọng (**WAN outage**). Sự cố khởi phát lúc `t_rel = 720 s` và được hệ thống MAPE-K phát hiện, chuyển sang trạng thái **CRITICAL** lúc `t_rel = 735 s` với đỉnh `queue_depth` đạt **812.23 batch** và `flush_latency_ms` đạt **11,180.40 ms**. Sự cố được giải quyết và đóng hoàn toàn vào lúc `t_rel = 1920 s`.\n\n## Dòng thời gian\n- **t_rel = 705 s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms = 877.65 ms`).\n- **t_rel = 720 s**: `queue_depth` và `flush_latency_ms` đồng thời khởi phát lệch khỏi nền (`queue_depth` bắt đầu tăng từ 0 lên 13.1 batch; `flush_latency_ms` tăng vọt lên 10,325.83 ms).\n- **t_rel = 735 s**: Incident mở, controller chuyển mode từ `NORMAL` sang `CRITICAL` do `queue_depth` đạt 26.2 batch (`z = 6.33`) và `flush_latency_ms` đạt 9,681.0 ms (vượt ngưỡng cảnh báo 5000 ms).\n- **t_rel = 750 – 1795 s**: `queue_depth` tiếp tục tích lũy tăng đều (đạt đỉnh **812.23 batch**) trong khi `flush_latency_ms` duy trì ở mức timeout ~11,000 ms do WAN bị đứt hoàn toàn.\n- **t_rel = 1800 s**: Controller bắt đầu hạ thang độ ưu tiên (`CRITICAL` -> `DEGRADED`) khi hàng đợi được xả.\n- **t_rel = 1920 s**: Incident chính thức đóng (`DEGRADED` -> `NORMAL`), `queue_depth` về 0.0 batch và `flush_latency_ms` hồi phục về mức bình thường ~792.40 ms.\n\n## Nguyên nhân gốc\n- **wan_outage (Mất kết nối WAN hoàn toàn)**: Biểu thị qua việc `flush_latency_ms` chạm mức publish timeout (~11.18 s) và `queue_depth` tăng liên tục theo thời gian (đạt đỉnh 812.23 batch) trong khi các tín hiệu cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường (không có onset).\n\n## Bằng chứng\n1. **Khởi phát đồng thời**: `queue_depth` và `flush_latency_ms` cùng khởi phát lệch khỏi nền tại `t_rel = 720 s`.\n2. **Flush Latency (Timeout WAN)**: Đạt đỉnh `11,180.40 ms` (vượt xa baseline mean `807.91 ms` và vượt ngưỡng guard 5000 ms).\n3. **Queue Depth**: Tích lũy lên tới `812.23 batch` (baseline mean `0.001 batch`), minh chứng cho việc các gói tin phải dồn vào hàng đợi đĩa (store-and-forward) do không thể truyền lên cloud.\n4. **Cloud ổn định**: `cloud_capacity` (mean ~0.05) và `cloud_fail_rate` (0.0) không có hiện tượng bất thường hay onset, khẳng định lỗi không xuất phát từ phía Cloud.\n\n## Khuyến nghị\n1. Kiểm tra trạng thái kết nối vật lý và đường truyền WAN của 8 gateway biên trong khoảng thời gian diễn ra sự cố (`t_rel` từ 720 đến 1920 s).\n2. Kiểm tra log của các thiết bị định tuyến mạng (router/switch) và cấu hình tường lửa (firewall) xem có hiện tượng rớt gói hoặc chặn kết nối MQTT/TCP định kỳ không.\n3. Theo dõi sát sao hiệu năng xả hàng đợi (drain rate) khi có sự cố WAN phục hồi để đảm bảo Cloud không bị quá tải cục bộ."
+ },
+ "base_case": "wan_outage_v11",
+ "repeat": 2
+}

@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v13_r2",
+ "scenario": "wan_outage",
+ "seed": 20261738,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-885-170",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 21376,
+  "output_tokens": 1319,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.688,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-885-170 bắt đầu tại t_rel = 870 s và kéo dài đến t_rel = 3240 s (tổng thời gian 2370 s).",
+   "Queue depth tăng mạnh đồng thời với flush latency tại t_rel = 870 s, đạt đỉnh 1284.94 batch (vượt xa ngưỡng CRIT >= 300).",
+   "Flush latency nhảyọt lên mức publish timeout xấp xỉ ~10,700 - 11,564 ms (đạt đỉnh 11564.6 ms, vượt ngưỡng CRIT >= 15000 / WARN >= 5000 ms), trong khi cloud_fail_rate giữ nguyên ở mức 0.0 và cloud_capacity không có bất thường.",
+   "Controller chuyển từ NORMAL sang CRITICAL tại t_rel = 885 s và hạ thang về NORMAL lúc t_rel = 3240 s."
+  ],
+  "impact": "Hàng đợi Store-and-Forward tăng cao đến 1284.94 batch do kết nối WAN bị gián đoạn hoàn toàn (mất kết nối mạng cục bộ/WAN), khiến các gói tin không thể flush lên cloud và phải lưu trữ tạm thời trên đĩa. Không có dữ liệu bị mất (0% data loss) nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra tuyến kết nối mạng WAN, cáp quang hoặc router giữa các gateway biên (fog) và Cloud.",
+   "Kiểm tra trạng thái dịch vụ MQTT broker cục bộ và cấu hình mạng (tc / netem) nếu đang mô phỏng sự cố WAN.",
+   "Theo dõi quá trình xả hàng đợi (drain queue) khi kết nối WAN đã hồi phục (tốc độ xả bình thường khoảng ~10.5 batch/s).",
+   "Không cần can thiệp vào cloud capacity hay EC2 instance vì Cloud không gặp sự cố (cloud_fail_rate = 0.0)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-885-170\n\n## Tóm tắt\nIncident **INC-885-170** xảy ra từ thời điểm `t_rel = 870 s` đến `t_rel = 3240 s` (tổng thời gian 2370 s). Hệ thống ghi nhận trạng thái **CRITICAL** do gián đoạn kết nối WAN hoàn toàn, dẫn đến việc dữ liệu phải dồn vào hàng đợi store-and-forward trên đĩa trong khi flush latency chạm ngưỡng timeout (~11 giây).\n\n## Dòng thời gian\n- **t_rel = 870 s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset), đánh dấu thời điểm mất kết nối WAN.\n- **t_rel = 885 s**: Vòng điều khiển MAPE-K ghi nhận cảnh báo và chuyển mode từ `NORMAL` sang `CRITICAL` (queue = 18.76 batch, flush latency = 10,715.68 ms).\n- **t_rel = 1080 s - 1230 s**: Controller dao động giữa `CRITICAL` và `DEGRADED` khi queue tiếp tục tăng (đạt đỉnh 1284.94 batch).\n- **t_rel = 3120 s - 3240 s**: Hàng đợi được xả xong, hệ thống ổn định trở lại và controller chuyển về mode `NORMAL` lúc `t_rel = 3240 s`.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: Kết nối mạng giữa gateway biên và Cloud bị gián đoạn hoàn toàn. Bằng chứng rõ ràng là `queue_depth` tăng liên tục kết hợp với `flush_latency_ms` kẹt ở mức timeout (~11,000 ms), trong khi `cloud_fail_rate = 0.0` và `cloud_capacity` bình thường chứng tỏ phía Cloud hoàn toàn khỏe mạnh.\n\n## Bằng chứng\n- **Queue Depth**: Đạt đỉnh **1284.94 batch** (vượt xa ngưỡng CRIT >= 300).\n- **Flush Latency**: Tăng vọt lên mức timeout **11,564.6 ms** (vượt ngưỡng WARN >= 5000 ms).\n- **Cloud Metrics**: `cloud_fail_rate` duy trì ở mức **0.0** trong suốt sự cố; `cloud_capacity` không có bất thường.\n- **Controller Decisions**: Chuyển `CRITICAL` tại `t_rel = 885 s` và phục hồi về `NORMAL` tại `t_rel = 3240 s`.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang hoặc thiết bị định tuyến (router) kết nối giữa Fog gateway và Cloud.\n2. Kiểm tra log của MQTT broker và tường lửa (firewall) tại các gateway biên.\n3. Giám sát tiến trình xả hàng đợi store-and-forward để đảm bảo hệ thống quay lại trạng thái hoạt động bình thường."
+ },
+ "base_case": "wan_outage_v13",
+ "repeat": 2
+}

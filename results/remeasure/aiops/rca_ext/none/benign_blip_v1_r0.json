@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v1_r0",
+ "scenario": "benign_blip",
+ "seed": 20261726,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1020-348",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26380,
+  "output_tokens": 1372,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "INC-1020-348 ghi nhận sự cố mở lúc t=1020 và đóng lúc t=1635 (thời gian tồn tại 615 giây)",
+   "queue_depth có các điểm chạm dữ liệu nhỏ tại t=1005 (18.09) và t=1305 (18.09), còn lại các thời điểm khác duy trì ở mức tuyệt đối 0.0",
+   "flush_latency_ms ổn định quanh mức nền từ 610.16 ms đến 933.65 ms (mean baseline ~808.36 ms), không có dấu hiệu tăng cao hay timeout",
+   "cloud_capacity duy trì rất thấp ở mức 0.02 - 0.07 (mean baseline ~0.05) và cloud_fail_rate = 0.0 tuyệt đối",
+   "CUSUM phát hiện drift tích lũy vượt 8.0σ tại t=1020 dẫn đến chuyển mode tạm thời sang DEGRADED rồi tự hạ thang về NORMAL lúc t=1635"
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hay mất dữ liệu; các chỉ báo hiệu năng (flush latency, cloud capacity, fail rate) hoàn toàn bình thường, đây là hiện tượng báo động giả (false positive) do CUSUM nhạy cảm với dao động thống kê nhỏ.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng cấu hình và độ nhạy của thuật toán phát hiện CUSUM cho queue_depth để giảm thiểu hiện tượng báo động giả (false positive)",
+   "Không cần thực hiện thay đổi cấu trúc hay khởi động lại hệ thống do các dịch vụ WAN, Cloud và Store-and-forward vẫn hoạt động hoàn toàn bình thường"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-1020-348\n\n### Tóm tắt\nIncident **INC-1020-348** ghi nhận trạng thái cảnh báo **DEGRADED** trong khoảng thời gian từ $t=1020$ đến $t=1635$ (tổng thời gian 615 giây). Sau khi kiểm tra toàn bộ các tín hiệu vận hành, hệ thống **không ghi nhận sự cố thực tế** (no incident / false positive) mà chỉ là hiện tượng CUSUM kích hoạt nhầm do sai số thống kê tích lũy nhỏ.\n\n### Dòng thời gian\n- **$t=1005$**: Ghi nhận một điểm dữ liệu `queue_depth` đạt $18.09$ (trong khi các thời điểm trước và sau đó đều bằng $0.0$).\n- **$t=1020$**: Vòng điều khiển ghi nhận sự kiện mở incident do CUSUM báo cáo drift tích lũy vượt $8.0\\sigma$ ($z = -0.33$, severity WARNING), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t=1305$**: Ghi nhận thêm một điểm chạm `queue_depth` bằng $18.09$ thoáng qua.\n- **$t=1635$**: Hệ thống tự động hạ thang và đóng incident, chuyển trạng thái về `NORMAL`.\n\n### Nguyên nhân gốc\n**Không có sự cố (No Incident / False Positive)**: Thuật toán phát hiện CUSUM trên tín hiệu `queue_depth` quá nhạy cảm với các biến động hoặc nhiễu đo lường nhỏ, dẫn đến tích lũy drift giả tạo vượt ngưỡng $8.0\\sigma$ dù hàng đợi thực tế luôn duy trì ở mức $0.0$.\n\n### Bằng chứng số liệu\n1. **`queue_depth`**: Duy trì ở mức tuyệt đối `0.0` trong toàn bộ phiên đo, ngoại trừ hai điểm ngắn ngủi đạt `18.09` tại $t=1005$ và $t=1305$.\n2. **`flush_latency_ms`**: Dao động ổn định trong biên độ `610.16 ms` đến `933.65 ms`, bám sát giá trị baseline trung bình (`808.36 ms`), hoàn toàn không có hiện tượng nghẽn mạng WAN hay timeout.\n3. **`cloud_capacity` & `cloud_fail_rate`**: Capacity duy trì rất thấp từ `0.02` đến `0.07` (baseline ~`0.05`), và `cloud_fail_rate` bằng `0.0` tuyệt đối, chứng tỏ tầng Cloud hoàn toàn khỏe mạnh.\n4. **Nhật ký Controller (`read_decisions`)**: Xác nhận việc chuyển mode sang `DEGRADED` hoàn toàn dựa trên cảnh báo CUSUM của `queue_depth` tại $t=1020$ và tự động khôi phục về `NORMAL` tại $t=1635$.\n\n### Khuyến nghị\n1. **Tinh chỉnh thuật toán CUSUM**: Điều chỉnh tham số độ nhạy hoặc thêm bộ lọc nhiễu (debounce/hysteresis) cho CUSUM trên `queue_depth` để tránh các cảnh báo giả do dao động thống kê biên độ nhỏ.\n2. **Vận hành**: Không cần thực hiện thêm hành động khắc phục nào trên hạ tầng WAN, Cloud hay Gateway biên vì hệ thống hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v1",
+ "repeat": 0
+}

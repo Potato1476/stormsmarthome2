@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v9_r2",
+ "scenario": "wan_outage",
+ "seed": 20261734,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-960-158",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20064,
+  "output_tokens": 1371,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch tại t=900s lên đỉnh 1518.42 batch tại t=3240s (tốc độ tích lũy ~0.65 batch/s)",
+   "flush_latency_ms nhảy vọt từ mức nền 812.59 ms lên ~10500-11700 ms (xấp xỉ mức publish timeout 10000 ms) ngay tại thời điểm bắt đầu t=945s và duy trì suốt sự cố",
+   "cloud_capacity duy trì ổn định ở mức nền ~0.05 và cloud_fail_rate = 0.0 (không có dấu hiệu suy thoái cloud)",
+   "Hệ thống tự động hồi phục hoàn toàn (queue_depth về 0.0 batch, flush_latency về ~857.43 ms) vào khoảng t=3420s và controller đóng incident ở t=3615s"
+  ],
+  "impact": "Hàng đợi lưu trữ store-and-forward trên fog gateway tăng cao (đạt đỉnh 1518.42 batch) do không thể flush dữ liệu lên cloud trong suốt thời gian gián đoạn WAN (~2475 giây). Tuy nhiên, kiến trúc store-and-forward đã bảo vệ hệ thống không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa fog gateway và cloud",
+   "Kiểm tra các quy tắc traffic shaping (ví dụ netem hoặc iptables) nếu có thử nghiệm giả lập sự cố mạng",
+   "Theo dõi logs kết nối MQTT giữa gateway và cloud để phát hiện nguyên nhân mất kết nối mạng diện rộng (wan_outage)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-960-158\n\n## Tóm tắt\nIncident **INC-960-158** xảy ra từ giây thứ **960** đến giây thứ **3615** (tổng thời gian 2655 giây, đỉnh mode CRITICAL). Nguyên nhân gốc được xác định là **wan_outage** (mất kết nối WAN hoàn toàn), khiến các fog gateway không thể gửi dữ liệu lên cloud và phải chuyển sang cơ chế store-and-forward.\n\n## Dòng thời gian\n- **t = 900s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms = 812.59 ms`).\n- **t = 945s**: Phát hiện bất thường đầu tiên khi `queue_depth` bắt đầu tăng và `flush_latency_ms` nhảy vọt lên `10581.58 ms`.\n- **t = 960s**: Controller kích hoạt mức **CRITICAL** do `queue_depth` đạt 19.47 batch và `flush_latency_ms` vượt ngưỡng cảnh báo (10671.2 ms).\n- **t = 960s – 3240s**: Đường truyền WAN bị đứt hoàn toàn; `queue_depth` tăng tuyến tính từ 9.73 batch lên đỉnh **1518.42 batch** (tại t=3240s), trong khi `flush_latency_ms` kẹt ở mức timeout ~10000–11700 ms.\n- **t = 3285s – 3420s**: Kết nối WAN hồi phục, hệ thống xả hàng đợi nhanh chóng (`queue_depth` giảm từ 1360.92 batch về **0.0 batch**), latancy trở về mức nền ~715–968 ms.\n- **t = 3615s**: Controller hạ thang trạng thái về **NORMAL** và đóng incident.\n\n## Nguyên nhân gốc\n**wan_outage** (Mất kết nối WAN). Bằng chứng rõ ràng phân biệt với suy thoái cloud hay suy thoái WAN là `flush_latency_ms` kẹt ngay ở mức timeout ~10–11 giây (đặc trưng của WAN đứt hẳn gây timeout MQTT publish) kết hợp với việc `queue_depth` tăng tuyến tính đều đặn (~0.65 batch/s) và `cloud_fail_rate = 0.0` (phía cloud hoàn toàn bình thường, không quá tải).\n\n## Bằng chứng\n1. `flush_latency_ms` tăng vọt từ nền `812.59 ms` lên `10581.58 ms` tại t=945s và duy trì ở mức cao suốt thời gian sự cố (đạt đỉnh `11904.59 ms`).\n2. `queue_depth` tăng liên tục từ `0.0 batch` (t=900s) lên đỉnh `1518.42 batch` (t=3240s).\n3. Các tín hiệu `cloud_capacity` (~0.05) và `cloud_fail_rate` (0.0) không có bất kỳ sự thay đổi hay bất thường nào, loại trừ khả năng lỗi từ Cloud.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến giữa fog gateway và cloud.\n2. Kiểm tra log mạng hoặc công cụ giả lập mạng (như `netem`) nếu đây là bài toán thử nghiệm sự cố có chủ đích.\n3. Xác nhận cơ chế store-and-forward đã hoạt động chính xác (không mất dữ liệu, xả hàng đợi thành công khi mạng hồi phục)."
+ },
+ "base_case": "wan_outage_v9",
+ "repeat": 2
+}

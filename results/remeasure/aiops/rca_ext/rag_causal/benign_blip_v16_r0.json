@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v16_r0",
+ "scenario": "benign_blip",
+ "seed": 20261741,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1755-428",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25945,
+  "output_tokens": 1378,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0112
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1755-428 kéo dài từ t_rel = 1755 đến t_rel = 2205 (tổng thời gian 450 giây).",
+   "Tín hiệu queue_depth duy trì ở mức 0.0 tuyệt đối trong toàn bộ incident (ngoại trừ một điểm nhẹ 21.74 batch tại t_rel = 1740 trước khi mở incident, sau đó lập tức về 0.0), không có hiện tượng tích lũy hàng đợi.",
+   "Flush latency dao động ổn định quanh nền bình thường (mean ~818.6 ms, thực tế dao động từ 553.9 ms đến 959.1 ms), không có hiện tượng trôi tăng dần hoặc chạm ngưỡng timeout.",
+   "Cloud capacity duy trì ở mức nền rất thấp (~0.04 đến 0.07, so với baseline mean ~0.048).",
+   "Cloud fail_rate giữ nguyên ở mức 0.0 tuyệt đối.",
+   "Cơ chế phát hiện CUSUM kích hoạt cảnh báo do drift tích lũy vượt 8.0σ của queue_depth trong khi giá trị thực tế không vượt ngưỡng vận hành (queue = 0.0), dẫn đến controller chuyển mode tạm thời sang DEGRADED rồi tự hạ thang về NORMAL tại t_rel = 2205."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay dữ liệu vận hành (0% mất dữ liệu, hệ thống hoạt động hoàn toàn bình thường trong trạng thái giả định DEGRADED).",
+  "recommended_actions": [
+   "Kiểm tra độ nhạy và thông số tham chiếu của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do drift tích lũy nhỏ.",
+   "Không cần can thiệp hạ tầng phần cứng WAN hay Cloud vì đây là một sự cố giả (no incident thực tế)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1755-428\n\n## 1. Tóm tắt\nIncident **INC-1755-428** được hệ thống tự động ghi nhận và chuyển mode lên **DEGRADED** từ thời điểm $t_{rel} = 1755$ đến $t_{rel} = 2205$ (kéo dài 450 giây). Tuy nhiên, qua phân tích toàn diện các tín hiệu vận hành thực tế qua tool, không có sự cố hạ tầng, mạng WAN hay Cloud nào xảy ra. Đây là một cảnh báo giả (false positive) do thuật toán CUSUM kích hoạt nhầm.\n\n## 2. Dòng thời gian sự kiện\n- **$t_{rel} = 1740$**: Xuất hiện một biến động nhỏ thoáng qua trên hàng đợi (`queue_depth = 21.74` batch), sau đó lập tức trở về `0.0`.\n- **$t_{rel} = 1755$**: Vòng điều khiển (controller) ghi nhận cảnh báo từ CUSUM (`queue_depth` drift tích lũy vượt $8.0\\sigma$) và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 1755 \\to 2205$**: Hệ thống duy trì trạng thái `DEGRADED` dù toàn bộ các chỉ số vận hành đều hoàn toàn bình thường.\n- **$t_{rel} = 2205$**: Controller tự động hạ thang và đưa hệ thống trở lại mode `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **Root Cause**: `no_incident` (Không có sự cố thực tế). \n- Sự cố xuất phát từ độ nhạy tích lũy của bộ dò CUSUM trên tín hiệu `queue_depth` dẫn đến việc tạo cảnh báo giả khi hệ thống hoàn toàn ổn định.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Duy trì tuyệt đối ở mức `0.0` trong toàn bộ incident (ngoại trừ một điểm đo đơn lẻ đạt `21.74` tại $t_{rel} = 1740$), không có hiện tượng nghẽn hay tích lũy hàng đợi (rào cảnh báo WARN $\\ge 30$).\n- **Flush Latency**: Dao động ổn định trong dải bình thường từ `553.94 ms` đến `959.13 ms` (so với baseline mean là `818.61 ms`), không chạm ngưỡng timeout hay suy thoái.\n- **Cloud Capacity**: Duy trì ổn định từ `0.02` đến `0.07` (khớp hoàn toàn với baseline mean `~0.048`).\n- **Cloud Fail Rate**: Giữ nguyên ở mức `0.0` tuple fail/s xuyên suốt thời gian đo.\n\n## 5. Khuyến nghị cho người vận hành\n1. **Tinh chỉnh thuật toán CUSUM**: Xem xét lại hệ số tích lũy và ngưỡng $\\sigma$ của bộ dò CUSUM đối với `queue_depth` nhằm hạn chế hiện tượng báo động giả khi các biến động nhỏ tích tụ.\n2. **Không cần can thiệp hạ tầng**: Không có thao tác restart hay cấu hình lại WAN/Cloud nào được yêu cầu vì hệ thống vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v16",
+ "repeat": 0
+}

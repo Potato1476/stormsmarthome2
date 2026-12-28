@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v19_r2",
+ "scenario": "wan_outage",
+ "seed": 20261744,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-945-188",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19689,
+  "output_tokens": 1525,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.9,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở t=900s lên đỉnh 1477.02 batch tại t=2925s (tốc độ tích lũy ~0.74 batch/s), sau đó xả sạch về 0 ở t=3105s với tốc độ ~10.5 batch/s.",
+   "flush_latency_ms nhảy vọt từ nền ~703-816 ms lên mức publish timeout ~8704.86 ms đến 9689.52 ms từ t=945s đến t=2925s, rồi trở về nền ~743-941 ms khi sự cố kết thúc.",
+   "Incident kéo dài từ t=945s đến t=3285s (tổng thời gian 2340 giây), hoàn toàn khớp với đặc trưng sự cố đứt hoàn toàn kết nối WAN (WAN outage) và cơ chế Store-and-Forward hoạt động chuẩn xác (0% mất dữ liệu)."
+  ],
+  "impact": "Hệ thống ghi nhận trạng thái CRITICAL trong phần lớn thời gian sự cố (từ t=945s đến t=3165s). Hàng đợi Store-and-Forward tích lũy tối đa 1477.02 batch dữ liệu do WAN bị đứt hoàn toàn, nhưng không gây mất dữ liệu nhờ tính năng lưu trữ cục bộ và xả thành công về 0 tại thời điểm t=3105s khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra kết nối vật lý và đường truyền WAN giữa gateway biên (fog) và Cloud.",
+   "Kiểm tra trạng thái của các dịch vụ mạng, router/firewall và quy tắc định tuyến trên đường uplink.",
+   "Theo dõi log MQTT broker và các quy tắc timeout/reconnect của gateway trong khoảng t=900s đến t=3300s."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-945-188\n\n## 1. Tóm tắt\nIncident **INC-945-188** xảy ra trong khoảng thời gian tương đối từ **t = 945s** đến **t = 3285s** (tổng thời gian 2340 giây). Hệ thống chuyển sang trạng thái **CRITICAL** do đường truyền WAN bị đứt hoàn toàn, dẫn đến việc dữ liệu phải tích lũy trong hàng đợi cục bộ (Store-and-Forward) và thời gian phản hồi flush chạm ngưỡng timeout. Sau khi WAN hồi phục vào khoảng t=2970s, hàng đợi đã được xả sạch thành công với tốc độ cao (~10.5 batch/s), đảm bảo **0% mất dữ liệu**.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 900s**: Hệ thống hoạt động bình thường (`queue_depth` = 0.0, `flush_latency_ms` = 703.81 ms).\n- **t = 930s**: Phát hiện hiện tượng lệch nền đồng thời trên `queue_depth` và `flush_latency_ms`.\n- **t = 945s**: Vòng điều khiển ghi nhận sự cố, chuyển trạng thái hệ thống từ **NORMAL** sang **CRITICAL** (`queue_depth` = 21.88 batch, `flush_latency_ms` = 8704.86 ms).\n- **t = 1125s - 2925s**: `queue_depth` tăng tuyến tính đều đặn từ 153.17 batch lên đỉnh **1477.02 batch**, trong khi `flush_latency_ms` duy trì ở mức timeout cao ổn định quanh ngưỡng ~8000–9600 ms.\n- **t = 2970s**: Kết nối WAN hồi phục, `flush_latency_ms` giảm mạnh về nền (~787 ms) và quá trình xả hàng đợi bắt đầu diễn ra nhanh chóng.\n- **t = 3105s**: `queue_depth` giảm hoàn toàn về **0.0 batch**.\n- **t = 3285s**: Hệ thống chính thức đóng incident, chuyển trạng thái về **NORMAL**.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt kết nối WAN hoàn toàn): Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính đều đặn (~0.74 batch/s) kết hợp với `flush_latency_ms` duy trì ổn định ở mức publish timeout cao (~8700–9600 ms) trong suốt thời gian sự cố, và hàng đợi xả sạch ngay lập tức khi mạng thông suốt trở lại.\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **1477.02 batch** (tại t=2925s) và xả về 0 ở t=3105s với tốc độ ~10.5 batch/s.\n- `flush_latency_ms` nhảy vọt từ nền (~703-816 ms) lên mức timeout **8704.86 ms** (t=945s) và đạt đỉnh **9689.52 ms**, duy trì suốt sự cố trước khi trở về nền ~743 ms.\n- Nhật ký quyết định controller ghi nhận chuyển mode sang **CRITICAL** tại t=945s do vi phạm ngưỡng guard (`queue_depth` = 21.88 >= 30/warn, `flush_latency_ms` = 8704.9 ms >= 5000 ms).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra trạng thái đường truyền WAN, thiết bị định tuyến (router) và tường lửa (firewall) tại các gateway biên.\n2. Kiểm tra log của MQTT broker và giao thức kết nối uplink trong khoảng thời gian t = 900s đến t = 3300s.\n3. Giám sát các cảnh báo liên quan đến độ trễ mạng và tỷ lệ rớt gói tin trên tuyến kết nối Fog-Cloud."
+ },
+ "base_case": "wan_outage_v19",
+ "repeat": 2
+}

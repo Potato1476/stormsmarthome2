@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v6_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261731,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1305-295",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24268,
+  "output_tokens": 1445,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.7,
+  "cost_usd": 0.0109
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng trôi từ mức nền ~824.5 ms tại t = 1515s và liên tục tăng dần lên đỉnh 16173.85 ms tại t = 4920s",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong suốt toàn bộ thời gian diễn ra sự cố (từ t = 1200s đến t = 4920s)",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.07) và cloud_fail_rate giữ ở mức 0.0",
+   "Controller ghi nhận chuyển mode DEGRADED lúc t = 1305s do CUSUM drift tích lũy và chuyển sang CRITICAL lúc t = 4755s khi flush_latency_ms (13648.2ms) vượt ngưỡng cảnh báo 5000ms"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao dần liên tục từ dưới 1s lên tới hơn 16s, gây ảnh hưởng đến hiệu suất đường ống dữ liệu thời gian thực nhưng không làm mất dữ liệu nhờ kết nối WAN vẫn duy trì hoạt động (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên và tải của cụm EC2 / cloud service nhận dữ liệu (Cloud degradation)",
+   "Theo dõi các chỉ số mạng giữa gateway biên và cloud để phát hiện các điểm nghẽn tiềm ẩn",
+   "Điều chỉnh các núm phân bố GZIP hoặc kích thước cửa sổ flush nếu cần thiết để giảm tải flush"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-1305-295)\n\n## 1. Tóm tắt\nSự cố **INC-1305-295** bắt đầu từ thời điểm $t = 1305\\text{s}$ và kéo dài đến khi phiên đo kết thúc tại $t = 4920\\text{s}$ (đóng cưỡng bức). Hệ thống ghi nhận mức độ nghiêm trọng đạt đỉnh **CRITICAL** do tín hiệu `flush_latency_ms` tăng trôi liên tục vượt ngưỡng cảnh báo. \n\n## 2. Dòng thời gian\n- **$t = 1305\\text{s}$**: Controller kích hoạt chuyển mode từ `NORMAL` lên `DEGRADED` dựa trên cảnh báo CUSUM của `flush_latency_ms` (`value = 993.28 ms`, drift tích lũy vượt $8.0\\sigma$).\n- **$t = 1515\\text{s}$**: Tín hiệu `flush_latency_ms` chính thức khởi phát lệch khỏi nền (`baseline_mean = 824.55 ms`, `sd = 71.13 ms`).\n- **Từ $t = 1515\\text{s}$ đến $t = 4920\\text{s}$**: Độ trễ flush tăng trôi đều đặn từ ~1.0s lên đến đỉnh `16173.85 ms`.\n- **$t = 4755\\text{s}$**: Controller nâng mức cảnh báo lên `CRITICAL` khi `flush_latency_ms` đạt `13648.23 ms` (vượt ngưỡng WARN $\\ge 5000\\text{ms}$).\n\n## 3. Nguyên nhân gốc\nXác định nguyên nhân gốc là **cloud_degradation** (Cloud suy thoái). \n- *Lập luận phân biệt*: `flush_latency_ms` tăng trôi tăng dần đều theo thời gian nhưng `queue_depth` vẫn giữ nguyên ở mức tuyệt đối **0.0** trong toàn bộ sự cố, đồng thời `cloud_capacity` và `cloud_fail_rate` không có bất thường. Điều này chứng tỏ kết nối WAN vẫn hoàn toàn bình thường (không bị đứt hay suy thoái WAN), nhưng phía Cloud (bộ thu/merge bolt) đang bị quá tải hoặc suy giảm hiệu năng xử lý, làm cho mỗi lần flush mất nhiều thời gian hơn.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Tăng trôi từ nền ~824.5 ms lên đỉnh `16173.85 ms` tại $t = 4920\\text{s}$.\n- **queue_depth**: Duy trì phẳng ở mức `0.0` trong suốt thời gian diễn ra sự cố (từ $t = 1200\\text{s}$ đến $4920\\text{s}$).\n- **cloud_capacity & cloud_fail_rate**: Không có hiện tượng tăng vọt bất thường (capacity dao động ổn định quanh mức 0.04 - 0.07, fail rate = 0).\n- **Controller Decisions**: Chuyển trạng thái sang `DEGRADED` lúc $t = 1305\\text{s}$ và `CRITICAL` lúc $t = 4755\\text{s}$ (`flush_latency_ms = 13648.2 ms >= 5000 ms`).\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên CPU/Memory của các node Cloud EC2 hoặc dịch vụ xử lý luồng dữ liệu (bolt merge).\n2. Tối ưu hóa xử lý phía Cloud hoặc xem xét cấu hình lại các núm phân bố GZIP / chiến lược flush (ví dụ tăng nén GZIP lên mức 9 hoặc điều chỉnh chu kỳ flush) để giảm áp lực cho phía nhận dữ liệu.\n3. Theo dõi sát sao chỉ số `flush_latency_ms` và `cloud_capacity` sau khi thực hiện scale-up hệ thống cloud."
+ },
+ "base_case": "cloud_degradation_v6",
+ "repeat": 0
+}

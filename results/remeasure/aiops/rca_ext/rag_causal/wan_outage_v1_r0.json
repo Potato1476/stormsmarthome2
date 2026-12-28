@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v1_r0",
+ "scenario": "wan_outage",
+ "seed": 20261726,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1200-131",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27192,
+  "output_tokens": 1704,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.8,
+  "cost_usd": 0.0124
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1200-131 bắt đầu tại t_rel = 1185 giây và kết thúc giải quyết tại t_rel = 3435 giây (tổng thời gian 2250 giây).",
+   "Độ sâu hàng đợi (queue_depth) tăng đều từ 0.0 batch lên đỉnh 1192.12 batch tại t_rel = 3120 s với tốc độ tích lũy tuyến tính, sau đó xả sạch về 0.0 batch tại t_rel = 3255 s.",
+   "Độ trễ xả (flush_latency_ms) tăng vọt vượt ngưỡng publish timeout lên mức ổn định quanh 9000 - 10745.55 ms (đỉnh 10745.55 ms tại t_rel = 2175 s) trong suốt thời gian xảy ra sự cố, trong khi mức nền bình thường là ~766.19 ms.",
+   "Controller ghi nhận chuyển sang CRITICAL tại t_rel = 1200 s với queue_depth = 18.34 batch (z = 6.33) và flush_latency_ms = 10111.13 ms (>= warn 5000).",
+   "Tín hiệu cloud_capacity và cloud_fail_rate không có bất kỳ sự lệch pha hay bất thường nào (onsets = []), loại trừ nguyên nhân từ phía Cloud."
+  ],
+  "impact": "Hàng đợi dữ liệu tích lũy tối đa lên tới 1192.12 batch do sự cố đứt kết nối WAN hoàn toàn, hệ thống tự động chuyển sang chế độ CRITICAL trong 2250 giây trước khi khôi phục và xả toàn bộ hàng đợi an toàn mà không mất mát dữ liệu (0% mất dữ liệu nhờ cơ chế store-and-forward).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa các gateway biên (fog) và cloud (cáp quang, thiết bị định tuyến, tường lửa).",
+   "Kiểm tra cấu hình netem / tc hoặc các quy tắc giới hạn mạng trên các interface WAN.",
+   "Theo dõi log kết nối MQTT và trạng thái bộ đệm đĩa store-and-forward trên các gateway."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1200-131\n\n## 1. Tóm tắt\nIncident **INC-1200-131** ghi nhận sự cố đứt kết nối WAN hoàn toàn (WAN outage) kéo dài 2250 giây (từ t_rel = 1185 s đến t_rel = 3435 s). Cơ chế store-and-forward hoạt động chính xác, giữ lại toàn bộ dữ liệu trên đĩa không bị mất mát, sau đó xả toàn bộ hàng đợi thành công khi kết nối được khôi phục.\n\n## 2. Dòng thời gian\n- **t_rel = 1185 s**: Phát hiện khởi phát đồng thời trên `queue_depth` (tăng từ nền 0 lên 9.17 batch) và `flush_latency_ms` (vọt lên 9431.24 ms).\n- **t_rel = 1200 s**: Controller ghi nhận sự kiện chuyển trạng thái sang **CRITICAL** (queue_depth = 18.34 batch, z = 6.33; flush_latency_ms = 10111.13 ms).\n- **t_rel = 1230 s đến 3120 s**: Hàng đợi tích lũy liên tục theo tuyến tính từ 36.68 batch lên đỉnh **1192.12 batch** tại t_rel = 3120 s. Độ trễ flush duy trì ở mức publish timeout (~9000 - 10745.55 ms).\n- **t_rel = 3165 s**: Kết nối WAN phục hồi, hàng đợi bắt đầu xả nhanh xuống 719.62 batch, rồi về 0.0 batch tại t_rel = 3255 s.\n- **t_rel = 3435 s**: Vòng điều khiển hạ thang trạng thái từ DEGRADED về **NORMAL**, đóng incident thành công.\n\n## 3. Nguyên nhân gốc\n- **wan_outage (Mất kết nối WAN hoàn toàn)**: Bằng chứng rõ ràng là `flush_latency_ms` chạm ngưỡng timeout liên tục (~10 s) kết hợp với việc `queue_depth` tăng tuyến tính đều đặn trong suốt thời gian sự cố. Các chỉ số cloud hoàn toàn bình thường, khẳng định hệ thống cloud không gặp sự cố.\n\n## 4. Bằng chứng\n- `flush_latency_ms` nhảy vọt lên mức timeout **10745.55 ms** (so với nền ~766.19 ms).\n- `queue_depth` tăng tuyến tính lên đỉnh **1192.12 batch**.\n- Không có bất kỳ cảnh báo nào từ `cloud_capacity` hay `cloud_fail_rate` (onsets trống).\n\n## 5. Khuyến nghị\n1. Kiểm tra vật lý và trạng thái thiết bị mạng WAN tại các biên (gateway fog).\n2. Kiểm tra cấu hình QoS, tường lửa hoặc các công cụ giả lập mạng (netem) có thể gây ngắt quãng kết nối đột ngột.\n3. Giám sát log xả batch store-and-forward để đảm bảo hiệu suất xả ổn định sau khi khôi phục mạng."
+ },
+ "base_case": "wan_outage_v1",
+ "repeat": 0
+}

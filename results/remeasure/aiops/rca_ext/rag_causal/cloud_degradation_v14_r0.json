@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v14_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261739,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1230-319",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31772,
+  "output_tokens": 1375,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.013
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ nền ~802 ms tại t=1005 s lên đỉnh 20985.89 ms tại t=4155 s (onset lúc t=1350 s)",
+   "queue_depth duy trì ổn định ở mức 0.0 tuyệt đối trong suốt toàn bộ phiên đo từ t=1005 s đến t=5880 s",
+   "cloud_capacity dao động bình thường quanh 0.02 - 0.08 (dưới ngưỡng cảnh báo 0.60)",
+   "cloud_fail_rate giữ nguyên ở mức 0.0 tuple fail/s"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao liên tục (đạt đỉnh ~20.98 giây), kích hoạt cảnh báo CRITICAL từ t=3420 s đến t=5880 s, nhưng không gây mất mát dữ liệu nhờ hàng đợi disk store-and-forward duy trì ở queue_depth = 0 do WAN vẫn hoạt động.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tải của cloud EC2/bolt merge service phía Cloud",
+   "Kiểm tra các cấu hình nén GZIP hoặc băng thông đường truyền WAN (tuy WAN chưa đứt nhưng có hiện tượng trôi độ trễ flush)",
+   "Theo dõi sát tín hiệu flush_latency_ms và cloud_capacity sau khi hệ thống tự động phục hồi"
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident INC-1230-319\n\n#### 1. Tóm tắt\nIncident `INC-1230-319` được ghi nhận từ thời điểm `t = 1230 s` đến `t = 5880 s` (tổng thời gian 4650 giây), đạt đỉnh trạng thái **CRITICAL**. Nguyên nhân gốc rễ của sự cố là **cloud_degradation** (suy thoái dịch vụ phía cloud), trong khi kết nối WAN vẫn duy trì hoạt động tốt và không xảy ra tình trạng đứt nghẽn hàng đợi (store-and-forward queue).\n\n#### 2. Dòng thời gian sự kiện\n- **t = 1005 s - 1300 s**: Hệ thống ở trạng thái NORMAL, `flush_latency_ms` ở mức nền ~780 - 1127 ms, `queue_depth` = 0.0.\n- **t = 1350 s**: `flush_latency_ms` chính thức khởi phát lệch khỏi nền (`baseline_mean` = 802.29 ms, `baseline_sd` = 79.59 ms) với xu hướng tăng dần.\n- **t = 1230 s**: Controller chuyển mode từ NORMAL sang DEGRADED do CUSUM phát hiện drift tích lũy vượt ngưỡng trên tín hiệu `flush_latency_ms`.\n- **t = 3420 s**: `flush_latency_ms` vượt ngưỡng cảnh báo nghiêm trọng (đạt 13454.4 ms), controller chuyển mode lên **CRITICAL**.\n- **t = 4155 s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20985.89 ms**.\n- **t = 5880 s**: Phiên đo kết thúc và incident được đóng cưỡng bức để phân tích.\n\n#### 3. Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái phía Cloud)**: Tín hiệu `flush_latency_ms` trôi tăng dần liên tục từ mức nền ~800 ms lên tới ~21 giây mà không kèm theo hiện tượng tăng hàng đợi (`queue_depth` luôn giữ nguyên ở mức **0.0** tuyệt đối). \n- Đồng thời, các tín hiệu `cloud_capacity` dao động bình thường ở mức thấp (0.02 - 0.08, dưới ngưỡng 0.60) và `cloud_fail_rate` bằng 0.0. Điều này chứng minh rằng kết nối WAN hoàn toàn bình thường, các gói tin vẫn được truyền đi liên tục nhưng thời gian xử lý/merge phía Cloud bị suy giảm hiệu năng (trôi độ trễ).\n\n#### 4. Bằng chứng định lượng\n- **flush_latency_ms**: Tăng từ nền ~802.29 ms (t=1005 s) lên đỉnh **20985.893 ms** (t=4155 s).\n- **queue_depth**: Duy trì ổn định ở mức **0.0** trong suốt toàn bộ sự cố (`n = 66` mẫu đo đều bằng 0).\n- **cloud_capacity**: Dao động từ **0.02 đến 0.08**, không vượt ngưỡng capacity.\n- **cloud_fail_rate**: Cố định ở mức **0.0** fail/s.\n\n#### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tài nguyên và hiệu năng của dịch vụ bolt merge / EC2 instance phía Cloud.\n2. Kiểm tra log ứng dụng cloud xem có hiện tượng nghẽn luồng xử lý dữ liệu đến (incoming batch processing bottleneck) hay không.\n3. Theo dõi sát các chỉ số sau khi khởi động lại hoặc khi cloud tự phục hồi."
+ },
+ "base_case": "cloud_degradation_v14",
+ "repeat": 0
+}

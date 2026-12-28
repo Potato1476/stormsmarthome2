@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v14_r1",
+ "scenario": "wan_outage",
+ "seed": 20261739,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-900-160",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 17994,
+  "output_tokens": 1779,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0098
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 26.11 batch lúc t=900s lên đỉnh 1553.35 batch lúc t=2655s với tốc độ ~0.87 batch/s, đúng đặc trưng WAN đứt hẳn.",
+   "flush_latency_ms kẹt ở mức timeout ~8300-10247 ms (baseline ~836 ms) trong suốt thời gian sự cố (từ t=900s đến t=2655s).",
+   "cloud_fail_rate duy trì bằng 0 tuyệt đối suốt sự cố, xác nhận cloud hoàn toàn bình thường và không bị lỗi phía server.",
+   "queue_depth giảm nhanh về 0.0 batch từ t=2700s đến t=2835s (tốc độ xả ~10.5 batch/s) khi WAN hồi phục.",
+   "Controller chuyển từ NORMAL sang CRITICAL lúc t=900s và hạ thang về NORMAL lúc t=3000s."
+  ],
+  "impact": "Sự cố gián đoạn kết nối diện rộng (WAN outage) kéo dài từ t=900s đến t=2655s (~29.25 phút). Trong thời gian này, dữ liệu từ fog gateway không thể gửi lên cloud mà được Store-and-Forward vào hàng đợi đĩa (đạt đỉnh 1553.35 batch). Không có dữ liệu nào bị mất nhờ cơ chế store-and-forward. Sau khi WAN hồi phục lúc t=2700s, toàn bộ hàng đợi đã được xả sạch về 0 vào t=2835s.",
+  "recommended_actions": [
+   "Kiểm tra hạ tầng mạng WAN, cáp quang hoặc thiết bị định tuyến giữa fog gateway và cloud.",
+   "Kiểm tra cấu hình firewall / tắc nghẽn đường truyền MQTT giữa fog và cloud.",
+   "Theo dõi các log kết nối MQTT trên các gateway biên trong khoảng thời gian t=900s đến t=2655s."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-900-160\n\n## 1. Tóm tắt\nSự cố **INC-900-160** xảy ra từ thời điểm $t = 900\\text{s}$ đến $t = 3000\\text{s}$ (đỉnh điểm kết thúc lúc $t = 2655\\text{s}$). Hệ thống ghi nhận trạng thái **CRITICAL** do mất kết nối WAN hoàn toàn (WAN outage), khiến dữ liệu phải lưu trữ tạm thời tại hàng đợi đĩa (Store-and-Forward) và flush timeout. Sau khi đường truyền phục hồi tại $t = 2700\\text{s}$, hệ thống đã xả toàn bộ hàng đợi thành công và trở lại trạng thái bình thường mà không mất dữ liệu.\n\n## 2. Dòng thời gian (Timeline)\n- **$t = 810\\text{s} - 855\\text{s}$**: Hệ thống ở trạng thái bình thường (`queue_depth` = 0.0, `flush_latency_ms` $\\approx 718\\text{--}877\\text{ms}$).\n- **$t = 900\\text{s}$**: Phát hiện sự cố, vòng điều khiển chuyển từ `NORMAL` sang `CRITICAL`. `queue_depth` tăng lên **26.11 batch** ($z = 6.33$), `flush_latency_ms` nhảy lên **8337.41 ms** (vượt ngưỡng cảnh báo $\\ge 5000\\text{ ms}$).\n- **$t = 900\\text{s} - 2655\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ 26.11 batch lên mức đỉnh **1553.35 batch** (~0.87 batch/s). `flush_latency_ms` dao động ở mức timeout cao ($\\sim 8300\\text{--}10247\\text{ ms}$). `cloud_fail_rate` duy trì ở mức 0.0.\n- **$t = 2700\\text{s}$**: WAN hồi phục, `queue_depth` bắt đầu giảm mạnh từ 1080.85 batch xuống 608.35 batch ($t=2745\\text{s}$) và về 0.0 batch vào $t = 2835\\text{s}$ với tốc độ xả $\\sim 10.5\\text{ batch/s}$. `flush_latency_ms` trở lại mức nền ($\\sim 861.82\\text{ ms}$).\n- **$t = 2880\\text{s}$**: Controller hạ thang từ `CRITICAL` xuống `DEGRADED`.\n- **$t = 3000\\text{s}$**: Controller chuyển về `NORMAL`, sự cố chính thức đóng.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **WAN Outage (Đứt WAN hoàn toàn)**: Đường truyền mạng từ fog gateway lên cloud bị cắt đứt hoàn toàn trong khoảng thời gian ~29 phút. \n- Bằng chứng kinh điển của mô hình này: `queue_depth` tăng tuyến tính đều đặn (~0.87 batch/s, khớp với mức lý thuyết ~0.8 batch/s của hệ thống khi mất WAN), kết hợp với `flush_latency_ms` kẹt ở mức publish timeout ($\\sim 8.3\\text{--}10.2\\text{ s}$) và `cloud_fail_rate` bằng 0 tuyệt đối (chứng tỏ cloud hoàn toàn khỏe mạnh, không nhận được request nên không trả về lỗi).\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ 0.0 lên đỉnh **1553.35 batch** tại $t = 2655\\text{s}$ và xả về 0.0 lúc $t = 2835\\text{s}$.\n- `flush_latency_ms` kẹt ở mức cao từ **8337.41 ms** lên đỉnh **10247.14 ms** (so với baseline trung bình là **836.54 ms**).\n- `cloud_fail_rate` giữ nguyên ở giá trị **0.0** trong suốt toàn bộ phiên đo.\n- Nhật ký quyết định (Decisions log) ghi nhận chuyển `CRITICAL` tại $t = 900\\text{s}$ và hồi phục về `NORMAL` tại $t = 3000\\text{s}$.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang hoặc thiết bị định tuyến kết nối giữa fog gateway và cloud.\n2. Kiểm tra log firewall / thiết bị mạng tại thời điểm $t = 900\\text{s}$ đến $t = 2655\\text{s}$ để tìm nguyên nhân mất kết nối đột ngột.\n3. Xác thực tính ổn định của các dịch vụ định tuyến MQTT gateway biên."
+ },
+ "base_case": "wan_outage_v14",
+ "repeat": 1
+}

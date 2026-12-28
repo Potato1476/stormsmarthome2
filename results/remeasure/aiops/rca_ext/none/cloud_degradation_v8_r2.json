@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v8_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261733,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1395-293",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 23198,
+  "output_tokens": 1471,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0106
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth giữ nguyên tuyệt đối ở 0.0 batch trong suốt toàn bộ incident (từ t = 0s đến t = 6555s)",
+   "flush_latency_ms tăng trôi dần từ nền ~800 ms lên đỉnh 20,986.10 ms tại t = 4020s",
+   "cloud_capacity duy trì ổn định ở mức nền thấp ~0.05 trong toàn bộ phiên đo",
+   "controller chuyển từ NORMAL sang DEGRADED tại t = 1395s do CUSUM phát hiện drift tích luỹ vượt 8.0σ của flush_latency_ms (giá trị 1097.31 ms) và leo thang lên CRITICAL tại t = 3375s khi flush_latency_ms đạt 13533.93 ms vượt ngưỡng cảnh báo 5000 ms"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao đáng kể (đỉnh điểm đạt ~20,986 ms), kích hoạt cảnh báo CRITICAL và làm controller chuyển mode, nhưng không gây mất mát dữ liệu hay kẹt hàng đợi (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra tình trạng tài nguyên, CPU/Memory hoặc hiệu năng xử lý của các dịch vụ nhận dữ liệu phía Cloud (EC2/Bolt merge)",
+   "Kiểm tra chất lượng đường truyền mạng WAN (độ trễ băng thông, jitter) giữa Fog gateway và Cloud",
+   "Theo dõi xu hướng trôi của flush_latency_ms và cân nhắc điều chỉnh ngưỡng cảnh báo nếu hiện tượng này nằm trong biên độ chấp nhận được của hạ tầng"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-1395-293\n\n### 1. Tóm tắt\nIncident **INC-1395-293** bắt đầu từ giây `1395` và bị đóng cưỡng bức tại giây `6555` với trạng thái đỉnh là `CRITICAL`. Nguyên nhân gốc được xác định là **Cloud Degradation** (suy thoái hiệu năng phía cloud), thể hiện qua việc độ trễ flush (`flush_latency_ms`) tăng trôi liên tục trong khi độ sâu hàng đợi (`queue_depth`) vẫn duy trì ở mức 0 tuyệt đối (WAN vẫn hoạt động bình thường, không bị đứt).\n\n### 2. Dòng thời gian\n- **t = 0s – 1380s**: Hệ thống hoạt động bình thường ở mode `NORMAL`. `flush_latency_ms` dao động ổn định ở mức nền quanh ~800 ms. `queue_depth` = 0.0.\n- **t = 1395s**: Controller ghi nhận drift tích luỹ của `flush_latency_ms` vượt `8.0σ` (giá trị 1097.31 ms), kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 3375s**: `flush_latency_ms` tăng lên 13533.93 ms, vượt ngưỡng cảnh báo 5000 ms, khiến controller leo thang từ `DEGRADED` lên `CRITICAL`.\n- **t = 4020s**: `flush_latency_ms` đạt đỉnh điểm ở mức **20,986.10 ms**.\n- **t = 6555s**: Phiên đo kết thúc và incident bị đóng cưỡng bức để phân tích.\n\n### 3. Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**:\n- Theo phân biệt then chốt trong hệ thống: Queue vẫn giữ nguyên ở mức 0 đồng thời độ trễ flush tăng trôi dần là đặc trưng của việc Cloud yếu đi / chậm xử lý (Cloud degradation), trong khi WAN vẫn sống và đẩy dữ liệu được.\n- `cloud_capacity` duy trì ổn định ở mức thấp (`~0.05`), cho thấy khả năng xử lý của bolt merge phía cloud bị chậm trễ về mặt thời gian phản hồi (latency) thay vì cạn kiệt tài nguyên tính toán (capacity).\n\n### 4. Bằng chứng cụ thể\n- **Queue Depth**: Duy trì hoàn toàn ở mức `0.0` batch trong suốt toàn bộ incident từ `t = 0s` đến `t = 6555s`.\n- **Flush Latency**: Tăng từ mức nền `~800 ms`, chạm mốc `1097.31 ms` lúc mở incident, vượt ngưỡng `5000 ms` lúc leo thang CRITICAL (`13533.93 ms`), và đạt đỉnh `20,986.10 ms` lúc `t = 4020s`.\n- **Cloud Capacity**: Ổn định ở mức trung bình `0.05` (nền học được: mean = 0.051).\n- **Controller Decisions**: Chuyển mode `NORMAL -> DEGRADED` tại `t = 1395s` (CUSUM phát hiện drift) và `DEGRADED -> CRITICAL` tại `t = 3375s` (`flush_latency_ms` = 13533.93 ms >= 5000 ms).\n\n### 5. Khuyến nghị\n1. Kiểm tra tải CPU, I/O hoặc hiệu năng xử lý của các service nhận dữ liệu và lưu trữ phía Cloud (EC2 / Bolt).\n2. Kiểm tra các hop mạng trung gian giữa Fog Gateway và Cloud xem có hiện tượng nghẽn cổ chai hoặc tăng latency định tuyến.\n3. Cân nhắc điều chỉnh các núm phân bố GZIP hoặc cửa sổ flush nếu cần thiết để giảm tải xử lý cho cloud trong các giai đoạn suy thoái."
+ },
+ "base_case": "cloud_degradation_v8",
+ "repeat": 2
+}

@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v20_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261745,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-327",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 7776,
+  "output_tokens": 1345,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.5,
+  "cost_usd": 0.0057
+ },
+ "n_messages": 2,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~800 ms tại t_rel = 0 lên 1037.8 ms tại t_rel = 1020 kích hoạt chuyển mode sang DEGRADED",
+   "flush_latency_ms tiếp tục leo thang đều đặn vượt ngưỡng cảnh báo 5000 ms ở t_rel = 2550 (5558.4 ms) và chạm ngưỡng CRITICAL tại t_rel = 3375 (13155.4 ms), đỉnh điểm đạt 20997.0 ms",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong suốt toàn bộ phiên đo (từ t_rel = 0 đến 5625)",
+   "cloud_capacity ổn định ở mức nền thấp (~0.04 - 0.07) và cloud_fail_rate giữ nguyên ở mức 0.0"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng nghiêm trọng tới xấp xỉ 21 giây, đẩy hệ thống lên trạng thái CRITICAL. Tuy nhiên không có hiện tượng mất mát dữ liệu hay tồn đọng hàng đợi nhờ WAN vẫn duy trì truyền tải thành công (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra băng thông WAN, các tuyến đường truyền mạng và cấu hình QoS giữa fog gateway và cloud",
+   "Kiểm tra các rule traffic shaping (như tc/netem) nếu đang chạy môi trường thử nghiệm",
+   "Theo dõi tài nguyên mạng trên các Cloud EC2 instance nhận dữ liệu MQTT"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1020-327\n\n## Tóm tắt\nIncident **INC-1020-327** được ghi nhận bắt đầu từ thời điểm $t_{rel} = 1020$ s và được giữ ở mức đỉnh **CRITICAL** trước khi phiên đo kết thúc. Nguyên nhân gốc rễ là **suy thoái WAN (wan_degradation)**.\n\n## Dòng thời gian\n- **$t_{rel} = 0 - 975$ s**: Hệ thống hoạt động bình thường, `flush_latency_ms` duy trì ở mức nền ~700 - 900 ms, `queue_depth` = 0.\n- **$t_{rel} = 1020$ s**: Controller phát hiện drift tích luỹ của `flush_latency_ms` vượt 8.0 $\\sigma$ (giá trị 1037.8 ms), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 2550$ s**: `flush_latency_ms` vượt ngưỡng cảnh báo 5000 ms (đạt 5558.4 ms).\n- **$t_{rel} = 3375$ s**: `flush_latency_ms` đạt 13155.4 ms, vượt ngưỡng CRITICAL, kích hoạt chuyển mode sang `CRITICAL`.\n- **$t_{rel} = 3825$ s trở đi**: Độ trễ đạt đỉnh ~20997.0 ms và duy trì ổn định ở mức cao đến hết phiên đo.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- `flush_latency_ms` tăng trôi dần từ mức nền ~800 ms lên đến ~21000 ms.\n- Trong khi đó, `queue_depth` luôn giữ nguyên tuyệt đối ở mức **0.0** trong toàn bộ phiên đo, đồng thời `cloud_capacity` ổn định ở mức thấp (~0.05) và `cloud_fail_rate` = 0.0. \n- Theo đặc tả kiến trúc Fog-Cloud, hiện tượng độ trễ tăng cao dần nhưng queue không tích tụ chứng tỏ WAN vẫn sống và truyền được dữ liệu, nhưng đường truyền bị nghẽn/suy thoái nặng nề (chưa phải đứt hoàn toàn).\n\n## Bằng chứng\n1. `flush_latency_ms` tăng từ ~800.28 ms ($t=0$) lên 1037.86 ms ($t=1020$), 5558.46 ms ($t=2550$), 13155.39 ms ($t=3375$) và đỉnh điểm 20997.05 ms.\n2. `queue_depth` duy trì hoàn toàn ở giá trị `0.0` trong suốt 76 điểm đo ($t=0$ đến $5625$).\n3. `cloud_capacity` dao động bình thường ở mức thấp ($0.04 - 0.07$) và `cloud_fail_rate` = $0.0$.\n\n## Khuyến nghị\n1. Kiểm tra băng thông, đường truyền mạng WAN và các thiết bị định tuyến giữa fog gateway và cloud.\n2. Kiểm tra các quy tắc kiểm soát lưu lượng mạng (ví dụ: cấu hình `tc/netem` nếu đây là môi trường mô phỏng sự cố mạng).\n3. Kiểm tra tải mạng trên các Cloud EC2 instance tiếp nhận kết nối MQTT."
+ },
+ "base_case": "cloud_degradation_v20",
+ "repeat": 0
+}

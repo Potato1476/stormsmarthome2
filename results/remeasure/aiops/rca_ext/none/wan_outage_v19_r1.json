@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v19_r1",
+ "scenario": "wan_outage",
+ "seed": 20261744,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-945-175",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14882,
+  "output_tokens": 1500,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.3,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 lên đỉnh 1477.02 batch với tốc độ ~0.8 batch/s trong suốt sự cố (từ t=945s đến t=2925s)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8500-9400 ms (vượt ngưỡng cảnh báo 5000 ms) trong toàn bộ thời gian sự cố và trở về mức nền ~800 ms sau t=2970s",
+   "Hệ thống xả hàng đợi (drain) với tốc độ ~10.5 batch/s từ t=2925s đến t=3105s, đưa queue_depth về 0 hoàn toàn",
+   "Controller ghi nhận 278 raw events, chuyển trạng thái lên CRITICAL lúc t=945s và hạ thang về NORMAL lúc t=3285s"
+  ],
+  "impact": "Hàng đợi store-and-forward lưu trữ cục bộ tích lũy đến 1477 batch do gián đoạn kết nối WAN, nhưng không xảy ra mất dữ liệu nhờ cơ chế store-and-forward và tự động xả hàng đợi khi WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và tường lửa giữa Fog gateway và Cloud",
+   "Chạy kiểm tra mạng bằng các công cụ tc/netem để phát hiện rớt gói hoặc gián đoạn kết nối định kỳ",
+   "Kiểm tra logs của MQTT broker trên gateway và cloud để xác định nguyên nhân mất kết nối mạng WAN trong khoảng t=945s đến t=2925s",
+   "Theo dõi dung lượng đĩa của gateway biên để đảm bảo không bị đầy trong các sự cố WAN kéo dài tương tự"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-945-175\n\n## 1. Tóm tắt\nIncident **INC-945-175** ghi nhận sự cố gián đoạn mạng WAN nghiêm trọng kéo dài khoảng 38 phút (từ $t = 945\\text{s}$ đến $t = 3285\\s$). Trong thời gian này, kết nối WAN bị đứt hoàn toàn, khiến dữ liệu không thể flush lên cloud mà phải tích lũy vào hàng đợi store-and-forward trên ổ đĩa của gateway biên. Sau khi kết nối WAN được khôi phục lúc khoảng $t = 2925\\text{s}$, hàng đợi đã được xả thành công về 0 mà không làm mất dữ liệu.\n\n## 2. Dòng thời gian (Timeline)\n- **$t = 945\\text{s}$**: Hệ thống phát hiện bất thường, `queue_depth` tăng lên $21.88\\text{batch}$ ($z = 6.33$) và `flush_latency_ms` nhảy vọt lên $8704.86\\text{ms}$ (vượt ngưỡng cảnh báo $5000\\text{ms}$). Controller chuyển mode từ `NORMAL` sang `CRITICAL`.\n- **$t = 945\\text{s} \\to 2925\\text{s}$**: `queue_depth` tăng tuyến tính liên tục với tốc độ ổn định khoảng $0.8\\text{batch/s}$, đạt đỉnh **$1477.02\\text{batch}$**. `flush_latency_ms` duy trì ở mức timeout từ $8000\\text{ms}$ đến $9457\\text{ms}$.\n- **$t = 2925\\text{s} \\to 3105\\text{s}$**: Kết nối WAN hồi phục. Hàng đợi bắt đầu được xả với tốc độ nhanh khoảng $10.5\\text{batch/s}$ (`queue_depth` giảm từ $1466.08\\text{batch}$ về $0$).\n- **$t = 2970\\text{s}$**: `flush_latency_ms` trở về mức nền bình thường (~$787\\text{ms}$).\n- **$t = 3285\\text{s}$**: Controller hạ thang trạng thái từ `DEGRADED` về `NORMAL` sau khi hệ thống ổn định hoàn toàn.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt hoàn toàn đường truyền WAN): Bằng chứng rõ ràng qua việc `flush_latency_ms` kẹt ở mức timeout (~$9000\\text{ms}$) kết hợp với `queue_depth` tăng tuyến tính chuẩn xác theo mô hình đứt WAN (~$0.8\\text{batch/s}$) trong khi các chỉ số cloud (`cloud_capacity`) hoàn toàn bình thường (~$0.079$).\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng đều từ $0$ lên đỉnh **$1477.02\\text{batch}$** trong suốt thời gian sự cố.\n- `flush_latency_ms` đạt giá trị đỉnh **$9689.52\\text{ms}$** (vượt xa ngưỡng CRIT $15000\\text{ms}$ / WARN $5000\\text{ms}$ do timeout publish MQTT).\n- Tốc độ xả hàng đợi đạt ~**$10.5\\text{batch/s}$** từ $t = 2925\\text{s}$, đưa toàn bộ queue về $0$ vào lúc $t = 3105\\text{s}$.\n- Tổng số raw events ghi nhận trong incident là $278$.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và nhà cung cấp dịch vụ viễn thông tại khu vực đặt gateway biên.\n2. Kiểm tra log của MQTT broker và tường lửa (firewall) xem có hiện tượng rớt kết nối TCP kéo dài hay không.\n3. Giám sát dung lượng đĩa cục bộ của gateway để phòng ngừa rủi ro tràn đĩa nếu xảy ra sự cố WAN kéo dài hơn trong tương lai."
+ },
+ "base_case": "wan_outage_v19",
+ "repeat": 1
+}

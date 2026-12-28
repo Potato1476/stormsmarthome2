@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v21_r2",
+ "scenario": "benign_blip",
+ "seed": 20261746,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1680-443",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26551,
+  "output_tokens": 1544,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0118
+ },
+ "n_messages": 7,
+ "predicted": "edge_overload",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.87,
+ "grounded_numbers_checked": 23,
+ "diagnosis": {
+  "root_cause": "edge_overload",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1680-443 ghi nhận peak_mode = DEGRADED, opened_at_rel = 1680s, resolved_at_rel = 2400s (thời gian tồn tại 720s).",
+   "Tín hiệu queue_depth có các điểm spike đạt 29.69 batch tại các mốc thời gian t_rel = 1665s, 1830s, và 2190s, vượt ngưỡng cảnh báo CUSUM (drift tích lũy vượt 8.0σ) nhưng dưới ngưỡng nguy hiểm CRIT >= 300.",
+   "Các tín hiệu khác hoàn toàn ổn định trong suốt incident: flush_latency_ms dao động bình thường từ 611.57 ms đến 1047.6 ms (nền EWMA ~815.11 ms, không có hiện tượng timeout 10000 ms hay trôi tăng dần), cloud_capacity duy trì ở mức thấp 0.03 - 0.07 (nền EWMA ~0.05, dưới rào 0.60), và cloud_fail_rate giữ nguyên ở mức 0.0 tuyệt đối.",
+   "Controller ghi nhận chuyển từ NORMAL sang DEGRADED tại t_rel = 1680s do CUSUM phát hiện drift queue_depth, và hạ thang về NORMAL tại t_rel = 2400s (sau 8 phiếu hạ thang)."
+  ],
+  "impact": "Hệ thống kích hoạt mode DEGRADED trong 720 giây do CUSUM phát hiện drift tích lũy của queue_depth (đạt đỉnh 29.69 batch), tuy nhiên không gây gián đoạn dịch vụ thực tế vì WAN và Cloud vẫn hoạt động hoàn toàn bình thường (không có lỗi flush hay quá tải cloud).",
+  "recommended_actions": [
+   "Theo dõi sát các cảnh báo CUSUM giả hoặc các đợt spike nhẹ của queue_depth do biến động nhỏ trong chu kỳ flush fog-cloud.",
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm của detector CUSUM cho tín hiệu queue_depth nếu hiện tượng này lặp lại thường xuyên mà không kèm theo suy thoái WAN/Cloud.",
+   "Không cần can thiệp phần cứng hoặc khởi động lại container vì các chỉ số WAN và Cloud đều ở mức tối ưu."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1680-443\n\n## Tóm tắt\nIncident INC-1680-443 diễn ra từ `t_rel = 1680s` đến `t_rel = 2400s` (tổng thời gian 720 giây) với đỉnh trạng thái là `DEGRADED`. Nguyên nhân được xác định là do CUSUM phát hiện drift tích lũy ở hàng đợi (`queue_depth`) đạt đỉnh `29.69 batch`, kích hoạt quy tắc chuyển mode của controller. Tuy nhiên, khảo sát toàn bộ các tín hiệu vận hành cho thấy đây là một sự cố nhẹ/cảnh báo nhạy cảm do biến động hàng đợi ngắn hạn, trong khi hạ tầng WAN và Cloud hoàn toàn khỏe mạnh.\n\n## Dòng thời gian\n- **t_rel = 1665s - 1680s**: `queue_depth` xuất hiện spike `29.69 batch`. Controller ghi nhận cảnh báo CUSUM (drift tích lũy vượt `8.0σ`) và chuyển mode từ `NORMAL` sang `DEGRADED` tại `t_rel = 1680s`.\n- **t_rel = 1830s & 2190s**: `queue_depth` tiếp tục ghi nhận các điểm spike `29.69 batch`.\n- **t_rel = 2400s**: Sau khi tích lũy đủ phiếu hạ thang, controller chuyển trạng thái về `NORMAL`, đóng incident.\n\n## Nguyên nhân gốc\n**Edge Overload (Cảnh báo nhạy cảm / Biến động hàng đợi nhẹ)**: Hệ thống ghi nhận các đợt tăng hàng đợi tạm thời (`queue_depth` đạt `29.69 batch`) làm CUSUM kích hoạt cảnh báo. Tuy nhiên, do `flush_latency_ms`, `cloud_capacity`, và `cloud_fail_rate` hoàn toàn ổn định, đây không phải là sự cố đứt WAN hay suy thoái Cloud mà là hiện tượng dao động hàng đợi tích lũy nhẹ vượt ngưỡng thống kê của detector.\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Đạt đỉnh `29.69 batch` tại các mốc `1665s`, `1830s`, và `2190s` (ngưỡng WARN là `>= 30`, CRIT là `>= 300`).\n2. **Flush Latency**: Duy trì trong khoảng `611.57 ms` đến `1047.6 ms` (nền EWMA là `815.11 ms`), không xuất hiện hiện tượng tăng vọt đến mức timeout `10000 ms`.\n3. **Cloud Capacity**: Duy trì ổn định ở mức `0.03 - 0.07` (nền EWMA `~0.05`, cách xa rào cản `0.60`).\n4. **Cloud Fail Rate**: Giữ mức `0.0` tuyệt đối trong toàn bộ phiên đo.\n5. **Controller Decisions**: Chuyển `DEGRADED` tại `t_rel = 1680s` dựa trên tín hiệu `queue_depth` (z = `-0.33`, detector CUSUM) và hồi phục về `NORMAL` tại `t_rel = 2400s`.\n\n## Khuyến nghị\n1. Theo dõi tần suất xuất hiện các cảnh báo CUSUM của `queue_depth` để đánh giá độ nhạy của detector.\n2. Không cần thực hiện can thiệp hạ tầng hay khởi động lại dịch vụ do WAN và Cloud hoạt động bình thường."
+ },
+ "base_case": "benign_blip_v21",
+ "repeat": 2
+}

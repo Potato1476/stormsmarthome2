@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v9_r0",
+ "scenario": "benign_blip",
+ "seed": 20261734,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1455-392",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26028,
+  "output_tokens": 1412,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1455-392 xảy ra từ t_rel = 1455 đến 1905 giây với peak_mode là DEGRADED.",
+   "CUSUM ghi nhận drift tích luỹ vượt 8.0σ trên queue_depth (giá trị đo được 0.0), dẫn đến chuyển mode giả (false positive do nhạy cảm CUSUM).",
+   "Tất cả các tín hiệu vận hành thực tế đều hoàn toàn bình thường trong suốt sự cố: queue_depth dao động ở mức 0.0 (ngoại trừ 1 điểm nhiễu 13.93 tại t_rel = 1440 và 1920), flush_latency_ms ổn định quanh nền ~700-900 ms (thấp hơn nhiều ngưỡng cảnh báo 5000 ms), cloud_capacity duy trì ổn định ở mức ~0.04 - 0.07 (dưới ngưỡng 0.60), và cloud_fail_rate luôn bằng 0.0.",
+   "Bảng onsets cho thấy không có tín hiệu nào lệch khỏi nền thực sự (no_onset cho tất cả các tín hiệu)."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hoặc người dùng; đây là một cảnh báo giả (false positive) do thuật toán CUSUM nhạy cảm với sai số tích lũy nhỏ.",
+  "recommended_actions": [
+   "Kiểm tra và điều chỉnh tham số độ nhạy của thuật toán CUSUM trên tín hiệu queue_depth để tránh kích hoạt cảnh báo giả khi hệ thống hoạt động ổn định ở mức 0.",
+   "Kiểm tra lại logic hysteresis và ngưỡng chuyển mode của controller MAPE-K để giảm thiểu các incident DEGRADED không cần thiết."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1455-392\n\n## 1. Tóm tắt\nIncident **INC-1455-392** ghi nhận trạng thái **DEGRADED** từ thời điểm $t_{rel} = 1455$ đến $1905$ giây. Tuy nhiên, qua kiểm tra dữ liệu thực tế bằng các công cụ đo lường, hệ thống hoàn toàn bình thường và không có sự cố phần cứng/mạng/cloud nào xảy ra. Đây là một ca **cảnh báo giả (false positive)** do bộ dò CUSUM nhạy cảm với drift tích lũy.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1410 - 1440$ s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 (ngoại trừ một điểm nhiễu nhỏ 13.93 tại $t = 1440$ s), `flush_latency_ms` ổn định ở mức ~720–938 ms.\n- **$t_{rel} = 1455$ s**: Controller mở incident `INC-1455-392` chuyển mode sang **DEGRADED** do CUSUM báo cáo drift tích luỹ vượt $8.0\\sigma$ trên `queue_depth` (dù giá trị thực tế là 0.0).\n- **$t_{rel} = 1455 - 1890$ s**: Tất cả các tín hiệu (`queue_depth`, `flush_latency_ms`, `cloud_capacity`, `cloud_fail_rate`) duy trì hoàn toàn ổn định ở mức nền.\n- **$t_{rel} = 1905$ s**: Incident đóng, controller hạ thang về **NORMAL**.\n\n## 3. Nguyên nhân gốc\n- **no_incident (Cảnh báo giả / False Positive)**: Thuật toán CUSUM tích lũy sai số nhỏ theo thời gian và kích hoạt cảnh báo `WARNING` trên tín hiệu `queue_depth` dù hàng đợi thực tế hoàn toàn trống ($0.0$).\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Duy trì tuyệt đối ở mức `0.0` trong toàn bộ sự cố (chỉ có 1 điểm duy nhất đạt 13.93 tại $t=1440$ và $1920$, nằm rất xa ngưỡng cảnh báo CRIT >= 300).\n- **Flush Latency**: Dao động trong khoảng từ `592.82 ms` đến `938.06 ms`, thấp hơn rất nhiều so với ngưỡng cảnh báo WARN (5000 ms).\n- **Cloud Capacity**: Duy trì ổn định từ `0.03` đến `0.07` (nền ~0.05), rất an toàn so với ngưỡng 0.60.\n- **Cloud Fail Rate**: Bằng `0.0` tuyệt đối trong suốt thời gian đo.\n- **Onsets**: Bảng phân tích onsets xác nhận `no_onset` cho tất cả các tín hiệu, chứng tỏ không có sự thay đổi thực sự nào từ hạ tầng.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh thuật toán CUSUM**: Điều chỉnh ngưỡng nhạy cảm hoặc bộ lọc nhiễu cho tín hiệu `queue_depth` để tránh các đợt kích hoạt cảnh báo giả khi hệ thống không có tải tích lũy.\n2. **Kiểm tra Controller MAPE-K**: Rà soát lại cơ chế đánh giá phiếu chuyển mode để đảm bảo các biến động nhỏ không làm hệ thống chuyển sang trạng thái DEGRADED oan phí."
+ },
+ "base_case": "benign_blip_v9",
+ "repeat": 0
+}

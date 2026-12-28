@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v17_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261742,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-735-256",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25595,
+  "output_tokens": 1589,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0117
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 11,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Queue_depth tăng liên tục từ 0 lên đỉnh 284.06 batch tại t=2445s rồi xả về 0 lúc t=2475s",
+   "Flush_latency_ms dao động tăng cao trong khoảng 1.494 ms đến 3.281 ms (so với baseline trung bình ~801.7 ms) nhưng không đạt ngưỡng timeout 10.000 ms của wan_outage",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn bình thường (không có bất thường khởi phát)",
+   "Incident kéo dài từ t=735s đến t=2685s với đỉnh mode CRITICAL"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng tối đa 284.06 batch do tốc độ flush chậm hơn tốc độ thu thập dữ liệu, gây chậm trễ trong việc truyền dữ liệu lên cloud nhưng không làm mất dữ liệu (0% mất dữ liệu) nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối mạng WAN giữa gateway biên và cloud (băng thông, độ trễ, packet loss)",
+   "Kiểm tra tải trên các container gateway fog và cấu hình núm phân bố flush/GZIP",
+   "Giám sát các rule tc/netem nếu có giả lập mạng yếu trên môi trường thử nghiệm"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-735-256\n\n## 1. Tóm tắt\nIncident **INC-735-256** bắt đầu lúc `t = 735s` và kết thúc hoàn toàn lúc `t = 2685s` với đỉnh mode đạt **CRITICAL**. Nguyên nhân gốc rễ của sự cố là **WAN degradation** (WAN suy thoái), khi đường truyền mạng giữa gateway biên và cloud bị suy giảm hiệu năng (flush latency tăng cao dao động từ 1.494 ms đến 3.281 ms), dẫn đến việc hàng đợi store-and-forward tích luỹ dần đến đỉnh `284.06 batch` tại `t = 2445s` trước khi xả xong và hồi phục về bình thường.\n\n## 2. Dòng thời gian\n- **t = 720s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (`onsets_rel = 720`).\n- **t = 735s**: Controller ghi nhận bất thường, chuyển mode từ `NORMAL` sang `DEGRADED` (queue_depth = 4.9 batch, flush_latency_ms = 2.991 ms).\n- **t = 735s -> 2445s**: `queue_depth` tăng đều đặn từ ~4.9 batch lên đỉnh `284.06 batch`. `flush_latency_ms` dao động cao liên tục (1.494 ms - 3.281 ms).\n- **t = 2445s**: Mode chuyển từ `DEGRADED` sang `CRITICAL` do `queue_depth` vượt ngưỡng cảnh báo CRIT (`284.06 batch >= 30`).\n- **t = 2475s**: Hàng đợi (`queue_depth`) được xả sạch về `0.0 batch`.\n- **t = 2565s - 2685s**: Controller hạ thang mode từ `CRITICAL` -> `DEGRADED` -> `NORMAL` khi các tín hiệu hoàn toàn ổn định trở lại.\n\n## 3. Nguyên nhân gốc\n- **wan_degradation** (WAN suy thoái): \n  - Khác với `wan_outage` (khi WAN đứt hẳn, queue tăng nhanh ~0.8 batch/s và flush kẹt ở mức timeout ~10.000 ms), trong ca này `flush_latency_ms` chỉ dao động ở mức trung bình cao (1.494 ms - 3.281 ms) và `queue_depth` tăng chậm, cho thấy kết nối WAN vẫn truyền dữ liệu được nhưng bị suy yếu nghiêm trọng (nghẽn mạng/băng thông kém).\n  - Phía cloud hoàn toàn bình thường (`cloud_capacity` và `cloud_fail_rate` không có onset), loại trừ khả năng lỗi từ phía Cloud.\n\n## 4. Bằng chứng\n- `queue_depth`: Tăng từ mức nền `0.09 batch` lên đỉnh `284.06 batch` tại `t = 2445s` rồi xả về `0.0 batch` lúc `t = 2475s`.\n- `flush_latency_ms`: Tăng vượt baseline trung bình `801.7 ms` lên các mức dao động từ `1.494 ms` đến `3.281 ms`, không chạm mốc timeout 10.000 ms.\n- Quyết định điều khiển (`read_decisions`): Ghi nhận chuyển mode `DEGRADED` tại `t = 735s`, leo thang `CRITICAL` tại `t = 2445s`, và hạ thang về `NORMAL` tại `t = 2685s`.\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ, hiện tượng nghẽn hoặc packet drop).\n2. Xem xét điều chỉnh các núm phân bố flush (tăng hệ số flush hoặc mức nén GZIP) nếu hiện tượng WAN suy thoái diễn ra thường xuyên.\n3. Kiểm tra các thiết lập mạng (`tc/netem`) nếu đây là môi trường thử nghiệm giả lập."
+ },
+ "base_case": "wan_degradation_v17",
+ "repeat": 2
+}

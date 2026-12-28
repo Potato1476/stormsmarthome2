@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v7_r1",
+ "scenario": "benign_blip",
+ "seed": 20261732,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1980-379",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 7167,
+  "output_tokens": 1333,
+  "n_calls": 2,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.3,
+  "cost_usd": 0.0055
+ },
+ "n_messages": 2,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "CUSUM detector ghi nhận drift tích luỹ vượt 8.0σ tại t=1980 giây dù queue_depth thực tế là 0.0",
+   "queue_depth chỉ xuất hiện 2 điểmspike nhỏ rời rạc (20.18 batch tại t=1965 và t=2295 s), phần lớn thời gian còn lại duy trì tuyệt đối ở mức 0.0",
+   "flush_latency_ms dao động ổn định quanh nền bình thường ~800 ms (từ 600 đến 1042 ms, không vượt ngưỡng cảnh báo 5000 ms)",
+   "cloud_capacity ổn định ở mức ~0.05 và cloud_fail_rate = 0.0 xuyên suốt sự cố",
+   "Hệ thống tự động hồi phục về mode NORMAL tại t=2610 giây mà không cần can thiệp"
+  ],
+  "impact": "Không có tác động thực tế đến vận hành hệ thống; đây là sự cố cảnh báo giả (false positive) do CUSUM nhạy cảm với các biến động nhiễu thống kê nhỏ trong khi hàng đợi thực tế hoàn toàn trống.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình tham số độ nhạy (sensitivity / threshold) của bộ phát hiện CUSUM trên tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do nhiễu thống kê nhỏ",
+   "Giữ nguyên các núm phân bố và không cần can thiệp hạ tầng vì WAN và cloud hoạt động hoàn toàn bình thường"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1980-379\n\n## 1. Tóm tắt\nIncident **INC-1980-379** được vòng điều khiển MAPE-K ghi nhận chuyển sang mode `DEGRADED` từ giây thứ **1980** và tự động hạ thang về `NORMAL` tại giây thứ **2610** (kéo dài 630 giây). Sau khi phân tích các tín hiệu vận hành, đây là một **cảnh báo giả (false positive)** do thuật toán CUSUM kích hoạt nhầm, trong khi hệ thống vận hành hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **t = 1965 s**: Xuất hiện một điểm dữ liệu `queue_depth` ghi nhận 20.18 batch (mặc dù các mốc xung quanh và trước đó đều là 0.0).\n- **t = 1980 s**: Bộ phát hiện CUSUM kích hoạt cảnh báo `WARNING` với lý do *\"drift tích luỹ vượt 8.0σ\"* (mặc dù `queue_depth` tại thời điểm này đo được là `0.0`). Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 2295 s**: Xuất hiện thêm một điểm `queue_depth` đạt 20.18 batch, sau đó lập tức trở về 0.0.\n- **t = 2610 s**: Vòng điều khiển ghi nhận hệ thống ổn định và tự động chuyển trạng thái về `NORMAL`, đóng incident.\n\n## 3. Nguyên nhân gốc\n- **No Incident / False Positive**: Không có sự cố thực tế nào xảy ra về mạng WAN, thiết bị biên hay cloud. Độ sâu hàng đợi (`queue_depth`) duy trì ở mức `0.0` tuyệt đối trong toàn bộ chuỗi thời gian, ngoại trừ hai điểm spike nhiễu nhỏ (20.18 batch) xuất hiện chớp nhoáng. Bộ phát hiện CUSUM đã tích lũy drift và kích hoạt nhầm.\n\n## 4. Bằng chứng cụ thể\n- **queue_depth**: Duy trì ở mức `0.0` tại các thời điểm quan trọng (ví dụ tại t=1980 s giá trị là `0.0`), chỉ có 2 điểm ghi nhận 20.18 batch (tại t=1965 và t=2295 s), hoàn toàn nằm dưới ngưỡng cảnh báo CRIT (>= 300) và WARN dài hạn.\n- **flush_latency_ms**: Dao động ổn định trong dải bình thường từ **600.4 ms đến 1042.3 ms** (xoay quanh nền trung bình ~800.2 ms), không chạm ngưỡng cảnh báo (>= 5000 ms).\n- **cloud_capacity**: Duy trì ổn định ở mức nền thấp **~0.04 - 0.07** (bình thường ~0.047).\n- **cloud_fail_rate**: Bằng **0.0** xuyên suốt sự cố.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh ngưỡng nhạy cảm (drift threshold) của bộ phát hiện CUSUM trên tín hiệu `queue_depth` để tránh phát sinh các cảnh báo giả do nhiễu thống kê ngắn hạn.\n2. **Vận hành**: Không cần thực hiện bất kỳ hành động can thiệp hạ tầng hay thay đổi núm phân bố nào vì hệ thống hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v7",
+ "repeat": 1
+}

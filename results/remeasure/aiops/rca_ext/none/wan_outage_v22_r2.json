@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v22_r2",
+ "scenario": "wan_outage",
+ "seed": 20261747,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-990-185",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19562,
+  "output_tokens": 1395,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0.0 batch (t=960s) lên đỉnh 705.81 batch (t=2100s) với tốc độ tuyến tính ~0.61 batch/s, sau đó xả về 0.0 batch lúc t=2190s.",
+   "flush_latency_ms nhảy vọt từ ~849.7 ms lên mức publish timeout ~9880.2 ms tại t=990s và duy trì dao động khoảng 10000 - 11228 ms trong suốt sự cố.",
+   "cloud_capacity giữ ổn định ở mức nền thấp (~0.084) không có dấu hiệu quá tải."
+  ],
+  "impact": "Hàng đợi store-and-forward trên các gateway biên tích lũy tối đa 705.81 batch dữ liệu do WAN bị đứt hoàn toàn trong khoảng thời gian từ t=990s đến t=2130s. Toàn bộ dữ liệu được lưu trữ an toàn trên đĩa và được xả thành công về cloud sau khi WAN hồi phục, đảm bảo không mất mát dữ liệu (0% loss).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, thiết bị định tuyến (router) và cấu hình netem/tc giữa gateway biên và cloud.",
+   "Kiểm tra trạng thái kết nối MQTT gateway lên broker trên cloud.",
+   "Theo dõi biểu đồ queue_depth và flush_latency_ms để xác nhận hệ thống hoạt động ổn định sau khi sự cố đã tự động đóng lúc t=2385s."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-990-185\n\n## Tóm tắt\nIncident **INC-990-185** xảy ra từ giây thứ `990` đến `2385` (tổng thời gian ~1395 giây). Hệ thống ghi nhận mức độ đỉnh là **CRITICAL** do gián đoạn đường truyền WAN làm đứt kết nối flush dữ liệu lên cloud, kích hoạt cơ chế store-and-forward. Sau khi WAN hồi phục, toàn bộ hàng đợi đã được xả sạch thành công.\n\n## Dòng thời gian\n- **t = 900s - 960s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms ~ 712 - 849 ms`).\n- **t = 990s**: Phát hiện sự cố (`queue_depth = 18.33 batch`, `flush_latency_ms = 9880.24 ms`). Controller chuyển mode sang **CRITICAL**.\n- **t = 990s - 2100s**: `queue_depth` tăng tuyến tính từ `18.33 batch` lên đỉnh `705.81 batch` (tốc độ ~0.61 batch/s). `flush_latency_ms` duy trì ở mức timeout ~10000 - 11228 ms.\n- **t = 2130s - 2190s**: WAN hồi phục, hàng đợi được xả tốc độ cao, `queue_depth` giảm từ `548.31 batch` về `0.0 batch`. `flush_latency_ms` trở lại mức bình thường (~917 ms).\n- **t = 2385s**: Controller hạ thang và đóng incident, hệ thống trở về trạng thái **NORMAL**.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt đường truyền WAN hoàn toàn): Tín hiệu `queue_depth` tăng tuyến tính đúng chuẩn mô hình đứt WAN (~0.6-0.8 batch/s) đi kèm với `flush_latency_ms` chạm ngưỡng publish timeout (~10-11s), trong khi `cloud_capacity` hoàn toàn bình thường (`~0.084`).\n\n## Bằng chứng\n- `queue_depth` tăng liên tục từ `0.0` lên đỉnh `705.81 batch` và xả về `0.0 batch` tại t=2190s.\n- `flush_latency_ms` nhảy vọt và kẹt ở mức timeout `9880.24 ms` đến `11228.43 ms`.\n- `cloud_capacity` duy trì ổn định ở mức `0.084` (không nghẽn phía cloud).\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng WAN, cáp mạng, router hoặc các thiết bị trung gian kết nối gateway biên với cloud.\n2. Kiểm tra nhật ký mạng / tc/netem (nếu là môi trường giả lập thí nghiệm).\n3. Hệ thống Store-and-Forward đã hoạt động chính xác (bảo toàn 100% dữ liệu), không cần tác động khẩn cấp ngoài việc giám sát thêm."
+ },
+ "base_case": "wan_outage_v22",
+ "repeat": 2
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v11_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261736,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-226",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 26052,
+  "output_tokens": 1332,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 tại t=1005 lên đỉnh 357.87 batch tại t=2385 (tốc độ tăng ~0.8 batch/s), đúng đặc trưng WAN đứt hẳn",
+   "flush_latency_ms dao động ở mức trung bình ~2200 ms với các đỉnh lên tới 3186.05 ms trong suốt thời gian sự cố",
+   "cloud_capacity duy trì ổn định ở mức ~0.05 (rào 0.60/0.85) và cloud_fail_rate = 0.0 xuyên suốt incident",
+   "incident kéo dài từ t_rel=1215 đến t_rel=2625 (tổng cộng 1410 giây), sau đó queue_depth giảm đột ngột về 0.0 tại t=2445 khi WAN hồi phục"
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên tích lũy tối đa 357.87 batch do mất kết nối WAN tạm thời, tuy nhiên không có dữ liệu nào bị mất nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng và thiết bị định tuyến biên giữa fog gateway và cloud",
+   "Kiểm tra log của MQTT broker và cấu hình tc/netem (network emulation) xem có giả lập sự cố mạng hay không",
+   "Theo dõi thêm dung lượng ổ đĩa lưu trữ batch queue trên gateway biên nếu sự cố kéo dài"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1215-226\n\n### 1. Tóm tắt\nSự cố **INC-1215-226** xảy ra từ giây thứ `1215` đến giây thứ `2625` (tổng thời gian 1410 giây) với đỉnh mức độ **CRITICAL**. Nguyên nhân gốc rễ là **mất kết nối WAN tạm thời (WAN outage)**, khiến các gateway biên phải chuyển sang cơ chế store-and-forward, tích lũy dữ liệu vào hàng đợi đĩa.\n\n### 2. Dòng thời gian\n- **t = 1005 – 1185 s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` dao động quanh nền ~800 ms.\n- **t = 1215 s**: Controller ghi nhận cảnh báo WARNING (`queue_depth` = 8.95 batch, `flush_latency_ms` = 1721.93 ms), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1215 – 2385 s**: `queue_depth` tăng đều đặn tuyến tính với tốc độ ~0.8 batch/s, đạt đỉnh **357.87 batch** tại t = 2385 s.\n- **t = 2100 s**: Controller leo thang lên mức `CRITICAL` do `queue_depth` vượt ngưỡng cảnh báo (272.88 batch).\n- **t = 2415 – 2445 s**: Kết nối WAN hồi phục, hàng đợi được xả nhanh chóng (`queue_depth` giảm từ 42.87 batch về 0.0 batch tại t = 2445 s).\n- **t = 2625 s**: Controller hạ thang về `NORMAL`, đóng incident (`resolved_at_rel` = 2625).\n\n### 3. Nguyên nhân gốc\n**wan_outage (WAN đứt hẳn tạm thời)**. \nBằng chứng rõ ràng từ tốc độ tăng tuyến tính của `queue_depth` (~0.8 batch/s, tương đương mẫu hình thực nghiệm của WAN outage), trong khi các chỉ số phía cloud hoàn toàn bình thường (`cloud_capacity` ổn định ở ~0.05 và `cloud_fail_rate` = 0.0).\n\n### 4. Bằng chứng định lượng\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **357.8722 batch** tại t = 2385 s.\n- `flush_latency_ms` dao động cao trong suốt sự cố, đạt đỉnh **3186.05 ms** tại t = 2085 s.\n- `cloud_capacity` duy trì ổn định quanh mức **0.05** (dưới ngưỡng cảnh báo 0.60).\n- `cloud_fail_rate` giữ nguyên mức **0.0 fail/s** xuyên suốt sự cố.\n\n### 5. Khuyến nghị\n1. Kiểm tra đường truyền WAN, cáp kết nối và thiết bị định tuyến tại các gateway biên.\n2. Kiểm tra công cụ giả lập mạng (`tc/netem`) nếu đây là môi trường thử nghiệm/thực nghiệm.\n3. Giám sát dung lượng ổ đĩa của gateway biên để đảm bảo không bị tràn khi xảy ra các sự cố WAN kéo dài hơn."
+ },
+ "base_case": "wan_degradation_v11",
+ "repeat": 1
+}

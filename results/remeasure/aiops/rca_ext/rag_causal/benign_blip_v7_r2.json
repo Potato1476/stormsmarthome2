@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v7_r2",
+ "scenario": "benign_blip",
+ "seed": 20261732,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1980-388",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 32981,
+  "output_tokens": 1295,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0131
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1980-388 kéo dài từ t_rel = 1980 đến t_rel = 2610 (630 giây).",
+   "queue_depth ghi nhận đúng hai điểm nhọn đơn lẻ đạt 20.18 tại t_rel = 1965 và t_rel = 2295 (sau đó lập tức về 0.0).",
+   "flush_latency_ms dao động bình thường quanh nền ~800.23 ms (min ~600 ms, max ~1042 ms), không có hiện tượng tăng vọt lên mức timeout 10000 ms.",
+   "cloud_capacity duy trì ổn định ở mức nền ~0.047 và cloud_fail_rate luôn bằng 0.0 xuyên suốt thời gian đo.",
+   "Hệ thống điều khiển chuyển mode từ NORMAL sang DEGRADED tại t_rel = 1980 do CUSUM phát hiện drift tích lũy vượt 8.0σ ở queue_depth, và hạ tải/hồi phục về NORMAL tại t_rel = 2610."
+  ],
+  "impact": "Hệ thống kích hoạt trạng thái DEGRADED giả/tạm thời (tổng thời gian 630 giây) do CUSUM kích hoạt nhầm bởi các dao động thống kê nhỏ, không gây gián đoạn dịch vụ thực tế.",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh độ nhạy của bộ dò CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả do biến động nhỏ.",
+   "Giữ nguyên cấu hình phân bố hiện tại vì không có sự cố hạ tầng WAN hay Cloud thực tế xảy ra."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1980-388\n\n## 1. Tóm tắt\nIncident **INC-1980-388** ghi nhận hệ thống chuyển sang mode `DEGRADED` từ giây thứ `1980` đến `2610` (tổng thời gian 630 giây). Sau khi kiểm tra toàn diện các tín hiệu vận hành qua công cụ, xác định đây là một **cảnh báo giả (false positive)** do bộ dò CUSUM kích hoạt dựa trên tích lũy drift nhỏ của `queue_depth`, trong khi các chỉ số hạ tầng thực tế hoàn toàn ổn định.\n\n## 2. Dòng thời gian\n- **t_rel = 1965**: `queue_depth` ghi nhận một đỉnh đơn lẻ `20.18`, lập tức trở về `0.0` tại `1980`.\n- **t_rel = 1980**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt `8.0σ` trên tín hiệu `queue_depth`.\n- **t_rel = 2295**: `queue_depth` ghi nhận thêm một điểm nhọn đơn lẻ `20.18`, sau đó nhanh chóng về `0.0`.\n- **t_rel = 2610**: Controller hạ thang và chuyển mode trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **no_incident** (Không có sự cố hạ tầng): Các tín hiệu WAN (`flush_latency_ms`), Cloud (`cloud_capacity`, `cloud_fail_rate`) không hề có dấu hiệu suy thoái hay gián đoạn. Đây là hiện tượng nhạy cảm quá mức của bộ dò CUSUM trên tín hiệu `queue_depth`.\n\n## 4. Bằng chứng\n- **Queue Depth**: Duy trì tuyệt đối ở mức `0.0` trong toàn bộ phiên đo, ngoại trừ hai điểm nhọn ngắn ngủi đạt `20.18` tại `t_rel = 1965` và `2295`.\n- **Flush Latency**: Dao động ổn định xung quanh nền `800.23 ms` (thấp nhất `600.4 ms`, cao nhất `1042.32 ms`), không xuất hiện timeout `10000 ms` hay tăng trôi dạt đặc trưng của sự cố WAN/Cloud.\n- **Cloud Metrics**: `cloud_capacity` ổn định ở mức nền trung bình `0.047` và `cloud_fail_rate` giữ nguyên ở mức `0.0`.\n- **Controller Logs**: Quyết định chuyển mode ghi nhận rõ ràng sự kiện kích hoạt từ `queue_depth` với z = `-0.33`, severity `WARNING` qua CUSUM.\n\n## 5. Khuyến nghị\n- Tinh chỉnh ngưỡng hoặc độ nhạy của thuật toán CUSUM đối với tín hiệu `queue_depth` để hạn chế các sự cố `DEGRADED` giả do biến động nhiễu thống kê nhỏ.\n- Không cần can thiệp hạ tầng WAN hay Cloud vì hệ thống vận hành hoàn toàn bình thường."
+ },
+ "base_case": "benign_blip_v7",
+ "repeat": 2
+}

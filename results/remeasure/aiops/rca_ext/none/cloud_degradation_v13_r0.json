@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v13_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261738,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-306",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 12546,
+  "output_tokens": 1395,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0073
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth luôn duy trì ở mức 0.0 tuyệt đối trong suốt thời gian diễn ra incident (từ t=900s đến t=4515s), chứng tỏ WAN hoàn toàn bình thường và dữ liệu vẫn được flush trực tiếp lên cloud mà không cần dùng store-and-forward.",
+   "flush_latency_ms trôi tăng dần (drift) liên tục từ nền ~800 ms (t=900s: 880.51 ms), vượt ngưỡng cảnh báo 5000 ms (t=2280s: 5029.01 ms), vượt ngưỡng CRITICAL 15000 ms (t=3120s: 15239.27 ms) và đạt đỉnh 20971.63 ms vào cuối giai đoạn.",
+   "Controller ghi nhận chuyển mode DEGRADED lúc t=1020s do CUSUM phát hiện flush_latency_ms drift tích lũy vượt 8.0σ, và chuyển CRITICAL lúc t=3060s do flush_latency_ms (13253.37 ms) vượt ngưỡng warning/critical."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây so với mức nền ~800 ms), làm chậm trễ quá trình phân tích thời gian thực trên cloud nhưng không gây mất dữ liệu (nhờ hàng đợi store-and-forward không bị kích hoạt do WAN vẫn hoạt động).",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên phía Cloud (CPU/Memory/I/O của EC2 instances hoặc service bolt merge) để tìm nguyên nhân gây nghẽn xử lý.",
+   "Kiểm tra cấu hình phân bố hệ thống (ví dụ: điều chỉnh núm GZIP hoặc tần suất flush nếu cần giảm tải tạm thời cho cloud).",
+   "Theo dõi các metrics cloud_capacity và cloud_fail_rate để đánh giá thêm tình trạng quá tải của tầng cloud."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1020-306\n\n## Tóm tắt\nIncident **INC-1020-306** được kích hoạt lúc `t = 1020s` khi vòng điều khiển MAPE-K phát hiện độ trễ flush (`flush_latency_ms`) bắt đầu drift tăng. Incident leo thang lên mức **CRITICAL** vào `t = 3060s` và duy trì cho đến khi phiên đo kết thúc. Nguyên nhân gốc được xác định là **Cloud Degradation** (suy thoái/nghẽn phía cloud).\n\n## Dòng thời gian\n- **t = 900s – 1020s**: `flush_latency_ms` ở mức ~880–994 ms (baseline nền ~800 ms), `queue_depth` bằng 0.\n- **t = 1020s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM phát hiện `flush_latency_ms` drift tích lũy vượt 8.0σ (`value = 994.3 ms`).\n- **t = 2280s**: `flush_latency_ms` vượt mốc cảnh báo 5000 ms (`5029.01 ms`).\n- **t = 3060s**: Controller chuyển mode từ `DEGRADED` sang `CRITICAL` do `flush_latency_ms` đạt `13253.37 ms` (vượt ngưỡng WARN/CRIT).\n- **t = 3240s – 4515s**: `flush_latency_ms` đạt đỉnh ~20,971 ms và dao động ổn định quanh mức ~19,500–20,900 ms.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái/nghẽn tầng cloud)**. \n- Bằng chứng then chốt phân biệt: `queue_depth` luôn giữ mức `0.0` trong toàn bộ sự cố, khẳng định kết nối WAN hoàn toàn bình thường và dữ liệu vẫn được truyền tải liên tục lên cloud mà không bị kẹt ở hàng đợi biên. \n- Trong khi đó, `flush_latency_ms` tăng trôi dần từ ~880 ms lên hơn 20,000 ms, phù hợp chính xác với mô hình suy thoái phía cloud (cloud processing bottleneck).\n\n## Bằng chứng\n1. `queue_depth` = `0.0` trong suốt toàn bộ khoảng thời gian từ t=900s đến t=4515s (61 điểm đo đều bằng 0).\n2. `flush_latency_ms` tăng liên tục từ `880.51 ms` (t=900s) lên `20971.63 ms` (đỉnh điểm).\n3. Nhật ký quyết định (Decisions log): Controller chuyển `DEGRADED` tại t=1020s (CUSUM drift > 8.0σ) và `CRITICAL` tại t=3060s (`flush_latency_ms = 13253.37 ms`).\n\n## Khuyến nghị\n1. Kiểm tra tải và tài nguyên (CPU, I/O, memory) của các EC2 instances hoặc dịch vụ bolt merge phía Cloud.\n2. Kiểm tra log phía Cloud để phát hiện các điểm nghẽn xử lý batch dữ liệu đến.\n3. Xem xét điều chỉnh tạm thời các núm phân bố (ví dụ: tăng mức nén GZIP) để giảm kích thước payload nếu cloud đang bị quá tải xử lý mạng/giải mã."
+ },
+ "base_case": "cloud_degradation_v13",
+ "repeat": 0
+}

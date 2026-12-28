@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v15_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261740,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1260-250",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 38950,
+  "output_tokens": 1658,
+  "n_calls": 8,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0158
+ },
+ "n_messages": 8,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0.0 batch ở t=1230s lên đỉnh 578.5 batch tại t=3165s với tốc độ ~0.3 batch/s, sau đó xả sạch về 0.0 batch tại t=3255s",
+   "flush_latency_ms dao động ở mức cao trung bình từ 1812.9 ms đến 3287.9 ms (vượt nền 826.1 ms) nhưng không đạt ngưỡng timeout 10000 ms",
+   "cloud_capacity ổn định ở mức nền thấp (~0.04 - 0.08) và cloud_fail_rate luôn bằng 0.0 tuple fail/s trong suốt sự cố",
+   "Incident được mở tại t=1260s và tự động đóng hoàn toàn về NORMAL tại t=3435s sau tổng cộng 2175 giây"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 578.5 batch do kết nối WAN bị suy thoái, làm tăng độ trễ flush lên mức 1800-3200 ms nhưng hệ thống không mất dữ liệu nhờ cơ chế đệm đĩa và tự phục hồi hoàn toàn sau khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa biên (fog) và cloud (gói tin bị rớt hoặc nghẽn băng thông).",
+   "Kiểm tra cấu hình bộ định tuyến biên hoặc rule traffic shaping (tc/netem) nếu có.",
+   "Theo dõi thêm chỉ số flush_latency_ms và queue_depth để đảm bảo hệ thống duy trì ổn định sau khi tự hồi phục."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-1260-250)\n\n## Tóm tắt\nIncident INC-1260-250 ghi nhận trạng thái cảnh báo tăng dần từ WARNING lên CRITICAL do hiện tượng suy thoái đường truyền WAN (WAN degradation). Sự cố bắt đầu tại t=1260s và kéo dài đến t=3435s (tổng thời gian 2175 giây) trước khi hệ thống tự động hồi phục hoàn toàn.\n\n## Dòng thời gian\n- **t = 1230s**: Các tín hiệu queue_depth và flush_latency_ms ở trạng thái bình thường (queue_depth = 0.0, flush_latency_ms = 741.0 ms).\n- **t = 1245s**: Phát hiện khởi phát đồng thời của queue_depth và flush_latency_ms lệch khỏi nền.\n- **t = 1260s**: Controller chuyển trạng thái từ **NORMAL** sang **DEGRADED** do `queue_depth` đạt 8.9 batch (z = 6.3) và `flush_latency_ms` đạt 2124.8 ms.\n- **t = 2145s**: Controller leo thang lên **CRITICAL** do `queue_depth` đạt 271.4 batch (vượt ngưỡng cảnh báo 30 batch).\n- **t = 3165s**: Đạt đỉnh `queue_depth` = 578.49 batch và `flush_latency_ms` = 1928.9 ms (đỉnh flush_latency_ms đạt 3287.9 ms tại t = 2400s).\n- **t = 3255s**: Queue_depth xả sạch hoàn toàn về 0.0 batch, flush_latency_ms trở về mức nền bình thường (~848 ms).\n- **t = 3435s**: Controller hạ thang và đóng incident, đưa hệ thống trở về trạng thái **NORMAL**.\n\n## Nguyên nhân gốc\n- **WAN Degradation (WAN suy thoái)**: Tín hiệu `queue_depth` tăng đều đặn với tốc độ ~0.3 batch/s (đạt đỉnh 578.5 batch) và `flush_latency_ms` dao động cao trong khoảng 1,800 ms đến 3,288 ms (vượt mức nền 826.1 ms nhưng chưa chạm mức timeout 10,000 ms của WAN đứt hẳn). Đồng thời, `cloud_capacity` duy trì ổn định ở mức thấp (~0.04 - 0.08) và `cloud_fail_rate` bằng 0.0, loại trừ khả năng lỗi phía Cloud.\n\n## Bằng chứng\n- `queue_depth`: Tăng từ 0.0 batch lên đỉnh 578.49 batch tại t=3165s, sau đó xả về 0.0 batch tại t=3255s.\n- `flush_latency_ms`: Dao động cao bất thường từ 1812.9 ms đến 3287.9 ms (vượt baseline mean 826.1 ms).\n- `cloud_capacity` & `cloud_fail_rate`: Không có biến động bất thường (`cloud_capacity` ~ 0.04–0.08, `cloud_fail_rate` = 0.0).\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (packet loss, độ trễ mạng) giữa gateway biên và Cloud.\n2. Kiểm tra các thiết bị mạng biên hoặc cấu hình QoS/Traffic Shaping.\n3. Giám sát các chỉ số queue_depth và flush_latency_ms để phòng ngừa tái diễn."
+ },
+ "base_case": "wan_degradation_v15",
+ "repeat": 2
+}

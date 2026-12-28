@@ -1,0 +1,45 @@
+{
+ "case": "cloud_degradation_v10_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261735,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-975-299",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 20825,
+  "output_tokens": 1452,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0099
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800-1000 ms ở t_rel = 975 s (kích hoạt chuyển sang DEGRADED tại t_rel = 975 s với giá trị 983.43 ms) và tiếp tục leo thang vượt ngưỡng CRITICAL (>= 5000 ms) đạt 13169.01 ms vào t_rel = 3525 s, đạt đỉnh 20972.69 ms vào t_rel = 4305 s",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 xuyên suốt toàn bộ sự cố (từ t_rel = 900 s đến 4800 s), chứng tỏ WAN hoàn toàn bình thường và dữ liệu vẫn được chuyển đi trực tiếp không cần xếp hàng store-and-forward",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.08, trung bình ~0.05) không vượt ngưỡng cảnh báo, loại trừ khả năng quá tải capacity phía cloud"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng rất cao (đạt đỉnh ~20.97 giây), ảnh hưởng đến tính thời gian thực của dữ liệu phân tích trên cloud nhưng không làm mất dữ liệu nhờ kết nối WAN vẫn duy trì.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tài nguyên các service/container phía Cloud (EC2 instances, network interfaces, load balancer, ingestion endpoint) vì WAN và queue biên hoàn toàn bình thường.",
+   "Theo dõi xu hướng trôi (drift) của flush_latency_ms và cấu hình lại EWMA baseline hoặc ngưỡng cảnh báo của cloud nếu cần thiết."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-975-299)\n\n### 1. Tóm tắt\nIncident **INC-975-299** bắt đầu lúc `t_rel = 975 s` và kéo dài cho đến khi kết thúc phiên đo (`t_rel = 4830 s`), đạt mức đỉnh **CRITICAL** với `flush_latency_ms` tối đa lên tới **20,972.69 ms** (`20.97 s`). Nguyên nhân gốc rễ được xác định là **Cloud Degradation** (Cloud suy thoái), trong khi kết nối WAN và hàng đợi biên hoàn toàn khỏe mạnh.\n\n### 2. Dòng thời gian\n- **`t_rel = 975 s`**: Controller phát hiện CUSUM drift tích luỹ vượt $8.0\\sigma$ (`flush_latency_ms = 983.43 ms`), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **`t_rel = 3525 s`**: `flush_latency_ms` vượt mốc cảnh báo nghiêm trọng (`13,169.01 ms >= 5000 ms`), controller chuyển mode lên `CRITICAL`.\n- **`t_rel = 4305 s`**: `flush_latency_ms` chạm đỉnh cao nhất trong phiên đo ở mức **`20,972.69 ms`**.\n- **`t_rel = 4830 s`**: Phiên đo kết thúc, incident bị đóng cưỡng bức để phân tích.\n\n### 3. Nguyên nhân gốc\n- **Cloud Degradation (Cloud suy thoái)**: Hiện tượng `flush_latency_ms` tăng trôi dần đều từ dưới 1 giây lên tới gần 21 giây trong khi `queue_depth` luôn giữ nguyên ở mức **`0.0`** là dấu hiệu điển hình của việc WAN hoàn toàn thông suốt (không đứt, không nghẽn queue) nhưng phía thu thập/xử lý dữ liệu ở Cloud bị chậm trễ, suy giảm hiệu năng.\n- Các chỉ số khác như `cloud_capacity` vẫn duy trì ổn định ở mức nền thấp (~0.05) cho thấy hệ thống cloud chưa bị quá tải capacity tính toán, mà có thể gặp vấn đề về đường ống mạng inbound/ingestion hoặc tài nguyên xử lý flush phía cloud.\n\n### 4. Bằng chứng định lượng\n- **flush_latency_ms**: Tăng từ nền ~800–1000 ms (`983.43 ms` lúc mở incident tại `t_rel = 975 s`) lên `13,169.01 ms` lúc chuyển CRITICAL (`t_rel = 3525 s`) và đạt đỉnh **`20,972.69 ms`** (`t_rel = 4305 s`).\n- **queue_depth**: Giữ nguyên tuyệt đối ở giá trị **`0.0`** trong toàn bộ thời gian diễn ra incident (`t_rel = 900 s` đến `4800 s`), khẳng định không có sự cố đứt WAN hay store-and-forward.\n- **cloud_capacity**: Duy trì ổn định quanh mức **`0.05`** (dao động 0.03 – 0.08), loại trừ nguyên nhân cạn kiệt tài nguyên capacity bolt merge.\n\n### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tài nguyên và logs của các dịch vụ nhận dữ liệu (ingestion service / API gateways / load balancers) ở phía Cloud.\n2. Kiểm tra trạng thái mạng giữa WAN gateway và điểm cuối Cloud (Cloud EC2 instances).\n3. Xem xét lại ngưỡng EWMA baseline của `flush_latency_ms` nếu độ trễ này là đặc thù mới của môi trường mạng/cloud hiện tại."
+ },
+ "base_case": "cloud_degradation_v10",
+ "repeat": 2
+}

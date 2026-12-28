@@ -50,3 +50,11 @@ results/demo/
 
 # trạng thái gitops-agent (máy chủ)
 .gitops-state/
+
+# Python test cache
+.pytest_cache/
+
+# Thesis / defense deliverables live in the separate stormsmarthome2-thesis repo
+/*.pdf
+/*.pptx
+/*.docx

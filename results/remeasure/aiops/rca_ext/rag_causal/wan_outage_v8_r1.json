@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v8_r1",
+ "scenario": "wan_outage",
+ "seed": 20261733,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1125-154",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 18080,
+  "output_tokens": 1602,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 2180.29 batch với tốc độ ổn định ~1.06 batch/s trong suốt sự cố (từ t=1140s đến t=3120s)",
+   "flush_latency_ms nhảy vọt từ mức nền ~800ms lên xấp xỉ 9000-10551ms (đạt đỉnh 10551.03ms ở t=3075s), duy trì ổn định ở mức timeout khoảng 10 giây trong suốt thời gian gián đoạn",
+   "Hệ thống hồi phục hoàn toàn từ t=3390s, queue_depth giảm về 0.0 và flush_latency_ms trở về mức bình thường ~755-892ms",
+   "Controller ghi nhận sự kiện chuyển trạng thái sang CRITICAL lúc t=1125s do queue_depth = 31.83 batch (>=30) và flush_latency = 10177.28 ms (>=5000)"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong khoảng thời gian từ t=1125s đến t=3555s, dẫn đến việc dữ liệu phải lưu trữ cục bộ (store-and-forward) với độ sâu hàng đợi đạt đỉnh 2180.29 batch trước khi được xả và hồi phục hoàn toàn.",
+  "recommended_actions": [
+   "Kiểm tra kết nối mạng WAN, đường truyền Internet hoặc thiết bị định tuyến gateway biên tại thời điểm t=1125s đến t=3555s",
+   "Kiểm tra log của MQTT broker và các quy tắc iptables / tc / netem nếu có giả lập sự cố mạng",
+   "Xác thực cơ chế Store-and-Forward hoạt động bình thường (đã minh chứng qua việc xả queue thành công về 0 mà không mất dữ liệu)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1125-154\n\n## Tóm tắt\nIncident **INC-1125-154** xảy ra trong khoảng thời gian từ $t = 1125\\text{s}$ đến $t = 3555\\text{s}$ (tổng thời gian 2430 giây). Hệ thống ghi nhận trạng thái đỉnh là **CRITICAL** với độ sâu hàng đợi (`queue_depth`) đạt đỉnh **2180.29 batch** và độ trễ xả (`flush_latency_ms`) đạt đỉnh **10551.03 ms**. Nguyên nhân gốc rễ được xác định là **wan_outage** (mất kết nối WAN hoàn toàn).\n\n## Dòng thời gian\n- **$t = 1110\\text{s}$**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền.\n- **$t = 1125\\text{s}$**: Controller chuyển trạng thái từ `NORMAL` sang `CRITICAL` do `queue_depth` đạt 31.83 batch ($\\ge 30$) và `flush_latency_ms` đạt 10177.28 ms ($\\ge 5000$).\n- **$t = 1140\\text{s}$ đến $t = 3120\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn từ 47.74 batch lên đỉnh 2148.46 - 2180.29 batch; `flush_latency_ms` duy trì ổn định ở mức timeout khoảng 9000 - 10551 ms.\n- **$t = 3165\\text{s}$ đến $t = 3390\\text{s}$**: Kết nối WAN hồi phục, cơ chế store-and-forward xả hàng đợi nhanh chóng đưa `queue_depth` về 0.0 batch và `flush_latency_ms` về mức bình thường ($\\sim 755 - 892\\text{ms}$).\n- **$t = 3435\\text{s}$ - $t = 3555\\text{s}$**: Controller hạ bậc dần qua `DEGRADED` và chính thức đóng incident trở về `NORMAL` lúc $t = 3555\\text{s}$.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: \n- Các triệu chứng hoàn toàn trùng khớp với định nghĩa: `flush_latency_ms` kẹt ở mức timeout ~10 giây (đạt 10551.03 ms) và `queue_depth` tăng liên tục tuyến tính trong suốt thời gian sự cố (tốc độ tăng ổn định phản ánh dữ liệu bị dồn vào hàng đợi đĩa do không gửi được lên cloud).\n- Các tín hiệu phía cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn ổn định và không có onset, loại trừ nguyên nhân từ phía cloud.\n\n## Bằng chứng\n1. `flush_latency_ms` tăng vọt từ mức nền trung bình ~812.96 ms lên ngưỡng timeout **10551.03 ms** (tại $t = 3075\\text{s}$).\n2. `queue_depth` tăng từ 0.0 batch lên đỉnh **2180.29 batch** (tại đỉnh sự cố) với tốc độ tích lũy đều đặn $\\sim 1.06\\text{ batch/s}$.\n3. Nhật ký controller tại $t = 1125\\text{s}$ ghi nhận chuyển trạng thái `CRITICAL` với `queue_depth` = 31.83 batch và `flush_latency_ms` = 10177.28 ms.\n4. Quá trình tự phục hồi hoàn tất vào $t = 3390\\text{s}$ khi `queue_depth` giảm hoàn toàn về 0.0 batch và latency về mức bình thường.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang hoặc thiết bị định tuyến gateway biên trong khoảng thời gian incident diễn ra.\n2. Kiểm tra các cấu hình tường lửa, quy tắc mạng (`tc`/`netem`) nếu môi trường chạy thử nghiệm/giả lập sự cố.\n3. Xác nhận cơ chế Store-and-Forward hoạt động tốt (đã bảo toàn 100% dữ liệu, xả sạch hàng đợi về 0 sau khi WAN kết nối lại).\n"
+ },
+ "base_case": "wan_outage_v8",
+ "repeat": 1
+}

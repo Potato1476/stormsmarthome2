@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v19_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261744,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-900-261",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 32035,
+  "output_tokens": 1637,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.5,
+  "cost_usd": 0.0137
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 702.205 batch từ t=900s đến t=3015s với tốc độ trung bình ~0.32 batch/s, sau đó xả về 0 vào t=3150s",
+   "flush_latency_ms dao động ở mức cao (1465 ms đến 3526.15 ms so với baseline mean 801.69 ms), dao động trong khoảng WAN suy thoái (không phải timeout 10000 ms của WAN đứt hẳn)",
+   "cloud_capacity duy trì ổn định quanh mức nền (đỉnh 0.079, mean 0.049) và cloud_fail_rate = 0, xác nhận cloud hoàn toàn bình thường",
+   "Nhật ký controller ghi nhận chuyển mode DEGRADED lúc t=900s, CRITICAL lúc t=1695s và hồi phục hoàn toàn về NORMAL lúc t=3315s"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến đỉnh 702.205 batch do tốc độ truyền dữ liệu bị nghẽn (WAN suy thoái), gây trễ dữ liệu nhưng không làm mất dữ liệu nhờ cơ chế store-and-forward. Hệ thống tự động chuyển mode DEGRADED rồi CRITICAL và tự phục hồi hoàn toàn sau khi đường truyền WAN ổn định trở lại.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên (fog) và Cloud (băng thông, độ trễ, packet loss).",
+   "Kiểm tra thiết lập các núm phân bố của controller (như tăng mức flush hoặc điều chỉnh GZIP nếu cần thiết trong điều kiện WAN suy thoái).",
+   "Theo dõi các log mạng tại gateway để phát hiện hiện tượng nghẽn mạng hoặc can thiệp QoS."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-900-261\n\n## Tóm tắt\nIncident INC-900-261 xảy ra từ thời điểm `t = 900s` đến `t = 3315s` với đỉnh cao nhất đạt mức **CRITICAL**. Nguyên nhân gốc rễ được xác định là **WAN suy thoái (wan_degradation)**, khiến tốc độ flush dữ liệu bị chậm lại và hàng đợi store-and-forward tăng cao, nhưng đường truyền vẫn duy trì kết nối (không đứt hẳn). Hệ thống đã tự động phục hồi hoàn toàn sau khi sự cố mạng kết thúc.\n\n## Dòng thời gian\n- **t = 885s - 900s**: Tín hiệu `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi nền. Controller ghi nhận cảnh báo và chuyển hệ thống từ `NORMAL` sang `DEGRADED`.\n- **t = 1695s**: `queue_depth` vượt ngưỡng cảnh báo nặng (`266.35 batch`), controller leo thang trạng thái lên `CRITICAL`.\n- **t = 3015s - 3150s**: Hàng đợi giảm nhanh và xả hoàn toàn về `0.0 batch`.\n- **t = 3195s - 3315s**: Controller hạ thang trạng thái từ `CRITICAL` xuống `DEGRADED` rồi trở về `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN suy thoái (wan_degradation)**: Độ trễ flush (`flush_latency_ms`) tăng cao dao động trong khoảng 1,46s – 3,53s (vượt mức baseline `801.69 ms` nhưng chưa chạm ngưỡng timeout 10s của WAN đứt hẳn). Điều này dẫn đến việc dữ liệu tích tụ trong hàng đợi (`queue_depth` tăng từ 0 lên đỉnh `702.21 batch`), trong khi phía Cloud hoàn toàn khỏe mạnh (`cloud_capacity` ổn định ở mức ~0.05 và `cloud_fail_rate = 0`).\n\n## Bằng chứng\n- `queue_depth`: Tăng tuyến tính từ `0.0 batch` lên đỉnh `702.205 batch`, sau đó xả về `0` lúc `t = 3150s`.\n- `flush_latency_ms`: Dao động ở mức cao bất thường từ `1465.31 ms` đến `3526.15 ms` (so với baseline mean `801.69 ms`).\n- `cloud_capacity`: Duy trì ổn định, đỉnh chỉ đạt `0.079` (gần sát baseline mean `0.049`), `cloud_fail_rate = 0`.\n- Nhật ký controller (`read_decisions`): Chuyển mode sang `DEGRADED` lúc `t = 900s`, `CRITICAL` lúc `t = 1695s`, và hồi phục về `NORMAL` lúc `t = 3315s`.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (băng thông, packet loss, độ trễ) giữa các gateway biên và cloud.\n2. Xem xét điều chỉnh các núm phân bố của controller (tăng hệ số flush hoặc tối ưu nén GZIP) để ứng phó tốt hơn khi WAN bị suy thoái.\n3. Giám sát log mạng định kỳ để phát hiện sớm các điểm nghẽn đường truyền."
+ },
+ "base_case": "wan_degradation_v19",
+ "repeat": 1
+}

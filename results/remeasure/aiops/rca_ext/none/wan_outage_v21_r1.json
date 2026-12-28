@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v21_r1",
+ "scenario": "wan_outage",
+ "seed": 20261746,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1110-181",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 18623,
+  "output_tokens": 1646,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.9,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1110-181 bắt đầu tại t_rel = 1110 s và kết thúc tại t_rel = 2715 s (tổng thời gian gián đoạn khoảng 27,05 phút).",
+   "Queue_depth tăng tuyến tính đều đặn từ 0 batch lên đỉnh 763.04 batch (t_rel = 2430 s), với tốc độ tích lũy trung bình ~0,56 batch/s, đúng với đặc tính WAN đứt hoàn toàn.",
+   "Flush_latency_ms nhảy vọt lên mức ~9,000 - 10,500 ms (đạt đỉnh 10500.67 ms) ngay từ thời điểm mở sự cố và duy trì phẳng ở ngưỡng timeout này trong suốt thời gian gián đoạn, trước khi sụt về mức nền bình thường ~816.6 ms tại t_rel = 2520 s.",
+   "Baseline hệ thống cho thấy flush_latency_ms nền là ~816.59 ms và queue_depth nền là ~0.29 batch.",
+   "Sau t_rel = 2460 s, queue_depth giảm nhanh chóng từ 605.54 batch xuống 290.54 batch rồi về 0 tuyệt đối tại t_rel = 2520 s, chứng tỏ hệ thống Store-and-Forward đã xả hàng đợi thành công khi WAN hồi phục."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong 27 phút; hàng đợi store-and-forward tích lũy tối đa 763.04 batch dữ liệu đo lường từ smart-plug nhưng không bị mất dữ liệu do cơ chế store-and-forward hoạt động chính xác.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái đường truyền WAN, cáp mạng quang hoặc thiết bị định tuyến gateway biên.",
+   "Kiểm tra cấu hình netem / tc trên môi trường thử nghiệm mô phỏng sự cố cắt mạng (wan_outage).",
+   "Theo dõi log MQTT broker tại biên và cloud để xác nhận kết nối TCP/MQTT đã được thiết lập lại ổn định sau t_rel = 2715 s."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (Incident INC-1110-181)\n\n## 1. Tóm tắt\nIncident **INC-1110-181** xảy ra trong hệ thống kiến trúc Fog–Cloud, bắt đầu từ giây thứ **1110** và được tự động giải quyết lúc giây thứ **2715** (tổng thời gian sự cố kéo dài **1605 giây** tương đương ~26,75 phút). Đỉnh điểm trạng thái đạt **CRITICAL** với queue_depth đạt **763.04 batch** và flush_latency_ms đạt **10500.67 ms**. Nguyên nhân gốc rễ là **WAN Outage** (Đứt đường truyền WAN hoàn toàn).\n\n## 2. Dòng thời gian (Timeline)\n- **t = 1005s - 1080s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0, `flush_latency_ms` duy trì quanh mức nền ~611 - 932 ms.\n- **t = 1110s**: Phát hiện sự cố (CRITICAL). `queue_depth` bắt đầu tăng lên **16.77 batch** (z=6.33), `flush_latency_ms` nhảy vọt lên **10624.77 ms** (vượt ngưỡng cảnh báo 5000 ms).\n- **t = 1110s - 2430s**: `queue_depth` tăng tuyến tính đều đặn từ 16.77 batch lên đỉnh **763.04 batch** (~0,56 batch/s). Trong khi đó, `flush_latency_ms` duy trì phẳng ở mức timeout ~9,000 - 10,200 ms. Controller liên tục điều chuyển giữa CRITICAL và DEGRADED.\n- **t = 2460s - 2520s**: Đường truyền WAN hồi phục. `queue_depth` xả nhanh chóng từ **605.54 batch** (t=2460s) xuống **290.54 batch** (t=2490s) và về **0.0 batch** (t=2520s). `flush_latency_ms` sụt giảm trở lại mức nền **715 - 828 ms**.\n- **t = 2715s**: Controller đóng sự cố, đưa hệ thống về trạng thái **NORMAL**.\n\n## 3. Nguyên nhân gốc rễ\n**wan_outage** (Đứt đường truyền WAN hoàn toàn):\n- Bằng chứng rõ ràng nhất của WAN outage là `flush_latency_ms` kẹt cứng ở mức timeout (~10,000 ms) kết hợp với `queue_depth` tăng tuyến tính không ngừng nghỉ suốt thời gian gián đoạn (đạt đỉnh 763.04 batch). \n- Cơ chế Store-and-Forward đã hoạt động hoàn hảo: gom dữ liệu vào đĩa khi đứt cáp và xả toàn bộ khi mạng phục hồi mà không làm mất mát dữ liệu (0% data loss).\n\n## 4. Bằng chứng (Evidence)\n- **Baseline**: `flush_latency_ms` trung bình là **816.59 ms**; `queue_depth` trung bình là **0.29 batch**.\n- **Đỉnh sự cố**: `queue_depth` đạt **763.04 batch**, `flush_latency_ms` đạt **10500.67 ms**.\n- **Hành vi xả hàng đợi**: Sau t = 2430s, hàng đợi giảm từ **605.54 batch** về **0 batch** chỉ trong vòng 60 giây (tốc độ xả ~10 batch/s).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra vật lý đường truyền WAN, switch/router biên và các quy tắc routing tại cổng kết nối cloud.\n2. Kiểm tra cấu hình công cụ mô phỏng mạng (`tc`/`netem`) nếu đây là kịch bản thử nghiệm sự cố có chủ ý.\n3. Giám sát biểu đồ `queue_depth` và `flush_latency_ms` để đảm bảo không có hiện tượng chập chờn tiếp diễn sau thời điểm t = 2715s."
+ },
+ "base_case": "wan_outage_v21",
+ "repeat": 1
+}

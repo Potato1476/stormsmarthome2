@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v24_r1",
+ "scenario": "wan_outage",
+ "seed": 20261749,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-825-190",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 25917,
+  "output_tokens": 1477,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.944,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0 batch lúc t=780s lên đỉnh 1624.82 batch lúc t=3000s (tốc độ tăng ~0.76 batch/s, sát mức tiêu chuẩn ~0.8 batch/s khi WAN đứt hẳn)",
+   "flush_latency_ms nhảy vọt từ mức nền ~800ms lên mức publish timeout ~9386.35 - 9957.26 ms ngay tại t=840s và duy trì suốt thời gian sự cố",
+   "cloud_fail_rate duy trì tuyệt đối ở mức 0.0 fail/s trong suốt sự cố",
+   "cloud_capacity duy trì ổn định quanh mức nền bình thường ~0.04 - 0.07",
+   "Hệ thống store-and-forward xả toàn bộ queue về 0.0 batch trong vòng 3 phút sau khi WAN hồi phục (từ t=3000s đến t=3180s) với tốc độ xả ~10.5 batch/s"
+  ],
+  "impact": "Sự cố mất kết nối WAN (wan_outage) kéo dài 2220 giây (từ t=800s đến t=3020s), khiến dữ liệu smart-plug bị dồn ứ hoàn toàn vào hàng đợi đĩa (Store-and-Forward) lên tới đỉnh điểm 1624.82 batch. Tuy nhiên, nhờ cơ chế store-and-forward, hệ thống không bị mất mát dữ liệu và đã xả toàn bộ hàng đợi thành công sau khi đường truyền WAN được khôi phục.",
+  "recommended_actions": [
+   "Kiểm tra tuyến cáp quang WAN và thiết bị router biên tại các fog gateways.",
+   "Kiểm tra trạng thái cấu hình tường lửa (firewall) hoặc thiết bị chuyển mạch trung gian trên đường truyền WAN.",
+   "Kiểm tra logs của dịch vụ MQTT broker tại phía gateway để phát hiện các ngắt kết nối mạng bất thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-825-190\n\n## Tóm tắt\nSự cố **INC-825-190** xảy ra từ giây thứ **825** đến giây thứ **3375** (kéo dài khoảng 2550 giây). Hệ thống ghi nhận trạng thái **CRITICAL** do mất hoàn toàn kết nối WAN (WAN outage), khiến dữ liệu không thể flush lên cloud và phải lưu trữ tạm thời tại hàng đợi đĩa (Store-and-Forward). Sau khi WAN được khôi phục vào khoảng t = 3000s, hàng đợi đã được xả sạch và hệ thống trở về trạng thái bình thường (NORMAL) lúc t = 3375s.\n\n## Dòng thời gian\n- **t = 0s - 780s**: Hệ thống hoạt động bình thường ở mode NORMAL (`queue_depth` = 0, `flush_latency_ms` ~800ms).\n- **t = 825s**: Vòng điều khiển phát hiện bất thường (`queue_depth` = 22.11 batch, `flush_latency_ms` = 9513.19 ms), chuyển trạng thái lên **CRITICAL**.\n- **t = 840s - 3000s**: `queue_depth` tăng tuyến tính liên tục từ 33.16 batch lên đỉnh điểm **1624.82 batch** (tại t = 3000s). `flush_latency_ms` duy trì ở mức timeout ~9300 - 9900 ms.\n- **t = 3060s - 3180s**: WAN phục hồi, hàng đợi giảm nhanh chóng về 0.0 batch (tốc độ xả ~10.5 batch/s).\n- **t = 3375s**: Controller hạ thang trạng thái từ DEGRADED về **NORMAL**, kết thúc sự cố.\n\n## Nguyên nhân gốc\n- **wan_outage** (Đứt/Mất hoàn toàn kết nối WAN). Bằng chứng rõ ràng qua việc hàng đợi tăng tuyến tính với tốc độ chuẩn (~0.76 batch/s), latency kẹt cứng ở mức timeout (~9.5s), trong khi phía cloud hoàn toàn khỏe mạnh (`cloud_capacity` bình thường ~0.05 và `cloud_fail_rate` = 0.0).\n\n## Bằng chứng\n1. `queue_depth`: Tăng tuyến tính từ 0 batch lên đỉnh **1624.82 batch** (t=3000s), sau đó xả sạch về 0 batch tại t=3180s.\n2. `flush_latency_ms`: Nhảy vọt từ mức nền **825.15 ms** lên mức timeout **9386.35 - 9957.26 ms** ngay khi sự cố bắt đầu và duy trì suốt sự cố.\n3. `cloud_fail_rate`: Giữ nguyên ở mức **0.0 fail/s** xuyên suốt sự cố.\n4. `cloud_capacity`: Duy trì ổn định quanh mức nền **0.04 - 0.07**.\n5. Quyết định controller: Chuyển sang CRITICAL tại t=825s và trả về NORMAL tại t=3375s.\n\n## Khuyến nghị\n1. Kiểm tra vật lý đường truyền cáp quang WAN và các thiết bị router/switch tại biên.\n2. Kiểm tra cấu hình kết nối mạng và quy tắc tường lửa (firewall) trên đường WAN.\n3. Kiểm tra nhật ký (logs) MQTT client tại các Fog Gateway để rà soát nguyên nhân mất kết nối mạng đột ngột."
+ },
+ "base_case": "wan_outage_v24",
+ "repeat": 1
+}

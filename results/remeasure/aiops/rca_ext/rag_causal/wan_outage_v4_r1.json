@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v4_r1",
+ "scenario": "wan_outage",
+ "seed": 20261729,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-915-142",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14766,
+  "output_tokens": 1372,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0079
+ },
+ "n_messages": 4,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở rel=870 lên đỉnh 1341.33 batch ở rel=2550 (tốc độ tăng ổn định ~0.8 batch/s) trước khi xả sạch về 0.0 vào rel=2700",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~8000–9685 ms (đỉnh 9685.7 ms) từ rel=900 và duy trì liên tục trong suốt sự cố trước khi phục hồi về mức nền ~800 ms vào rel=2580",
+   "incident mở ở rel=915 và tự đóng ở rel=2880 với tổng thời gian sự cố khoảng 1965 giây",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường (không có onset)"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy tối đa 1341.33 batch do WAN bị đứt hoàn toàn (gây lỗi timeout flush ~9 s), dữ liệu được giữ an toàn trên đĩa và xả thành công hoàn toàn sau khi kết nối WAN hồi phục mà không mất mát dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, router giữa các gateway biên và Cloud",
+   "Kiểm tra log của dịch vụ mạng/firewall hoặc các công cụ đo đạc đường truyền như ping/traceroute trong khoảng thời gian rel=900 đến rel=2700",
+   "Xác nhận cơ chế store-and-forward và tính năng drain queue hoạt động bình thường (đã tự động xả hết queue về 0 khi WAN thông trở lại)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-915-142)\n\n## Tóm tắt\nIncident `INC-915-142` xảy ra từ giây thứ `915` đến `2880` (tổng thời gian ~1965 giây). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc các gói dữ liệu không thể flush lên Cloud và phải tích lũy vào hàng đợi store-and-forward trên đĩa biên. Sau khi kết nối WAN được khôi phục, toàn bộ hàng đợi đã được xả thành công về 0 mà không làm mất dữ liệu.\n\n## Dòng thời gian\n- **Rel 810 – 870**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` quanh mức nền ~800 ms.\n- **Rel 900**: Khởi phát đồng thời sự cố: `queue_depth` bắt đầu tăng và `flush_latency_ms` nhảy vọt.\n- **Rel 915**: Incident chính thức mở ở mức độ `CRITICAL` với đỉnh ghi nhận `queue_depth` là 1341.33 batch và `flush_latency_ms` là 9685.7 ms.\n- **Rel 900 – 2550**: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s (đạt đỉnh 1341.33 batch tại rel=2550), trong khi `flush_latency_ms` duy trì ở mức timeout ~8000–9685 ms.\n- **Rel 2580 – 2700**: WAN hồi phục, hàng đợi (`queue_depth`) xả nhanh về 0.0 batch, độ trễ flush trở về mức nền bình thường (~800 ms).\n- **Rel 2880**: Incident tự đóng.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: \n- Bằng chứng rõ ràng của đứt WAN là `flush_latency_ms` chạm ngưỡng timeout publish (~9000 ms) và `queue_depth` tăng tuyến tính đều đặn (~0.8 batch/s) từ 0 lên hơn 1340 batch. \n- Các chỉ số phía Cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường, xác nhận Cloud không bị quá tải hay suy thoái; vấn đề nằm hoàn toàn ở đường truyền WAN giữa biên và Cloud.\n\n## Bằng chứng\n- `queue_depth` tăng từ 0.0 batch (rel=870) lên đỉnh 1341.33 batch (rel=2550) với tốc độ đặc trưng ~0.8 batch/s của sự cố đứt WAN.\n- `flush_latency_ms` tăng vọt từ nền ~822 ms lên mức timeout từ 8000 ms đến 9685.7 ms từ rel=900 và duy trì trong suốt thời gian gián đoạn.\n- Không có bất thường nào trên `cloud_capacity` và `cloud_fail_rate` (`no_onset`).\n\n## Khuyến nghị\n1. **Kiểm tra hạ tầng mạng WAN**: Kiểm tra router, cáp quang, hoặc nhà cung cấp dịch vụ Internet WAN tại các gateway biên trong khoảng thời gian incident diễn ra.\n2. **Kiểm tra log thiết bị biên**: Rà soát log kết nối MQTT local/WAN để tìm nguyên nhân cụ thể gây mất kết nối mạng.\n3. **Giám sát cơ chế Store-and-Forward**: Hệ thống đã hoạt động đúng thiết kế (bảo toàn dữ liệu trong queue và tự động xả sạch khi mạng thông), không cần can thiệp khẩn cấp thêm ngoài việc đảm bảo độ ổn định đường truyền mạng trong tương lai."
+ },
+ "base_case": "wan_outage_v4",
+ "repeat": 1
+}

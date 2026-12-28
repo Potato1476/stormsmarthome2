@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v21_r0",
+ "scenario": "wan_outage",
+ "seed": 20261746,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1110-180",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 26199,
+  "output_tokens": 1475,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.917,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0 lên đỉnh 763.04 batch (tốc độ ~0.8 batch/s trong suốt thời gian outage từ t=1110 đến t=2445)",
+   "flush_latency_ms duy trì ở mức publish timeout ~10000 ms (đỉnh 10500.67 ms) suốt sự cố",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.05)",
+   "cloud_fail_rate bằng 0.0 tuyệt đối",
+   "Hệ thống khôi phục hoàn toàn về queue_depth = 0 và latency ~800 ms lúc t=2535"
+  ],
+  "impact": "Sự cố mất kết nối WAN hoàn toàn (wan_outage) kéo dài khoảng 23 phút (từ t=1110 đến t=2445), làm gián đoạn việc flush dữ liệu lên Cloud và tích lũy 763.04 batch trong hàng đợi đĩa local (store-and-forward hoạt động đúng thiết kế, bảo toàn 100% dữ liệu không mất mát).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến gateway biên, và cấu hình mạng (tc/netem) giữa fog và cloud.",
+   "Kiểm tra trạng thái kết nối MQTT client trên các gateway biên trong khoảng thời gian t=1110 đến t=2445.",
+   "Xác minh khả năng tự phục hồi của hàng đợi store-and-forward sau khi WAN kết nối lại (tốc độ xả batch thực tế khoảng 10.5 batch/s)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1110-180\n\n## Tóm tắt\nIncident `INC-1110-180` xảy ra từ giây thứ `1110` đến giây thứ `2715` với đỉnh trạng thái `CRITICAL`. Nguyên nhân gốc là **sự cố mất kết nối WAN hoàn toàn (`wan_outage`)**, khiến dữ liệu không thể flush lên cloud và phải lưu trữ tạm thời trong hàng đợi đĩa local (store-and-forward). Hệ thống đã tự động khôi phục hoàn toàn sau khi WAN thông trở lại.\n\n## Dòng thời gian (Timeline)\n- **t = 1110 s**: Incident được phát hiện, hệ thống chuyển từ `NORMAL` sang `CRITICAL`. `queue_depth` đạt `16.77` batch (z=6.3), `flush_latency_ms` nhảy vọt lên `10624.77` ms (vượt ngưỡng cảnh báo 5000 ms).\n- **t = 1110 -> 2445 s**: `queue_depth` tăng tuyến tính đều đặn với tốc độ ~0.8 batch/s, đạt đỉnh `763.04` batch tại t = 2445 s. Trong khi đó, `flush_latency_ms` kẹt ổn định ở mức timeout ~10000 ms.\n- **t = 2475 -> 2535 s**: WAN hồi phục, hàng đợi bắt đầu xả với tốc độ cao (~10.5 batch/s) và về `0.0` batch lúc t = 2535 s. `flush_latency_ms` trở về mức nền ~816 ms.\n- **t = 2715 s**: Controller hạ thang trạng thái hoàn toàn về `NORMAL`, đóng incident.\n\n## Nguyên nhân gốc\n**WAN Outage (Mất kết nối WAN hoàn toàn)**: \n- `queue_depth` tăng tuyến tính chuẩn xác theo mô hình đứt WAN (~0.8 batch/s, tổng tích lũy 763.04 batch).\n- `flush_latency_ms` chạm trần publish timeout (~10000 ms).\n- `cloud_capacity` giữ nguyên ở mức nền thấp (`~0.05`) và `cloud_fail_rate` bằng `0.0`, khẳng định phía Cloud hoàn toàn khỏe mạnh, vấn đề hoàn toàn nằm ở đường truyền WAN giữa Fog và Cloud.\n\n## Bằng chứng (Evidence)\n- **Queue Depth**: Tăng tuyến tính từ `0.0` batch (t=1065) lên đỉnh `763.04` batch (t=2445), sau đó xả về `0.0` batch (t=2535).\n- **Flush Latency**: Nhảy từ `789.39` ms (t=1065) lên `10225.19` ms (t=1095) và duy trì ở dải `9000 - 10200` ms trong suốt thời gian đứt mạng, trước khi rớt về bình thường `715.53` ms (t=2475).\n- **Cloud Metrics**: `cloud_capacity` dao động quanh mức trung bình `0.05` và `cloud_fail_rate` ghi nhận bằng `0.0` trong toàn bộ sự cố.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và cấu hình tường lửa/NAT tại các gateway biên.\n2. Kiểm tra log MQTT client trên các fog gateway trong khoảng thời gian t=1110 đến t=2445 để xác định nguyên nhân mất kết nối tầng mạng.\n3. Giữ nguyên cơ chế store-and-forward hiện tại vì đã chứng minh hoạt động chính xác, bảo toàn tuyệt đối 0% mất dữ liệu (xả thành công toàn bộ 763 batch khi mạng hồi phục)."
+ },
+ "base_case": "wan_outage_v21",
+ "repeat": 0
+}

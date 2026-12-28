@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v17_r0",
+ "scenario": "wan_outage",
+ "seed": 20261742,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-645-180",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20262,
+  "output_tokens": 1555,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.01
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.882,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-645-180 xảy ra từ t_rel=630 đến t_rel=2520 (tổng thời gian 1875 giây).",
+   "Tại t_rel=630, queue_depth bắt đầu tăng tuyến tính từ 0 lên đỉnh 1225.89 batch (tốc độ tăng ~0.77 batch/s, phù hợp với mô hình WAN đứt hẳn).",
+   "Tại t_rel=630, flush_latency_ms vọt lên mức publish timeout ~8867 ms và duy trì quanh ngưỡng 8000–9587 ms (vượt mức cảnh báo 5000 ms, xấp xỉ mức timeout 10000 ms của WAN outage).",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn không có onset bất thường, xác nhận nguyên nhân không nằm ở phía cloud.",
+   "Hệ thống tự động hồi phục và đóng incident tại t_rel=2520 khi queue_depth giảm về 0.0 batch."
+  ],
+  "impact": "Hàng đợi store-and-flight tích lũy tối đa 1225.89 batch dữ liệu trên đĩa trong thời gian WAN bị ngắt kết nối; hệ thống tự động lưu trữ an toàn (0% mất mát dữ liệu) và xả lại thành công sau khi kết nối WAN phục hồi.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị mạng gateway biên và cấu hình tc/netem tại thời điểm t_rel=630 đến 2520.",
+   "Kiểm tra trạng thái kết nối MQTT giữa Fog gateway và Cloud Broker.",
+   "Theo dõi xu hướng queue_depth và flush_latency_ms qua các dashboard giám sát SRE."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-645-180\n\n## 1. Tóm tắt\nIncident **INC-645-180** ghi nhận tình trạng gián đoạn kết nối WAN nghiêm trọng (WAN outage) từ thời điểm $t_{rel} = 630\\text{s}$ đến $t_{rel} = 2520\\text{s}$ (tổng thời gian kéo dài 1875 giây). Sự cố kích hoạt vòng điều khiển MAPE-K chuyển trạng thái lên **CRITICAL** tại $t_{rel} = 645\\text{s}$ và được giải quyết hoàn toàn khi kết nối WAN hồi phục, đưa queue về 0 tại $t_{rel} = 2520\\text{s}$. Không có dữ liệu bị mất mát nhờ cơ chế store-and-forward của kiến trúc Fog-Cloud.\n\n## 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 630\\text{s}$**: `queue_depth` và `flush_latency_ms` đồng thời có onset lệch khỏi nền (queue tăng từ 0.0 lên 11.56 batch, flush latency tăng từ ~712 ms lên 8867.26 ms).\n- **$t_{rel} = 645\\text{s}$**: Controller ghi nhận cảnh báo, chuyển trạng thái hệ thống từ **NORMAL** sang **CRITICAL** (`queue_depth` đạt 23.13 batch, `flush_latency_ms` đạt 8694.56 ms).\n- **$t_{rel} = 630\\text{s} \\rightarrow 2400\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn lên đỉnh **1225.89 batch** (tốc độ tăng ~0.77 batch/s), trong khi `flush_latency_ms` kẹt ở ngưỡng timeout cao (~8000–9587 ms).\n- **$t_{rel} = 2400\\text{s} \\rightarrow 2520\\text{s}$**: Kết nối WAN phục hồi, hàng đợi được xả sạch về **0.0 batch**, controller hạ bậc trạng thái về **DEGRADED** rồi chính thức đóng incident về **NORMAL** tại $t_{rel} = 2520\\text{s}$.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt kết nối WAN hoàn toàn). \n- Bằng chứng cốt lõi phân biệt với suy thoái (degradation): `queue_depth` tăng tuyến tính với tốc độ ~0.77 batch/s (đặc trưng của WAN đứt hẳn, khớp với định mức lý thuyết ~0.8 batch/s) kết hợp với `flush_latency_ms` duy trì ở mức timeout ~8.6s–9.5s. Trong khi đó, các tín hiệu `cloud_capacity` và `cloud_fail_rate` hoàn toàn bình thường (không có onset), loại trừ khả năng lỗi từ phía Cloud.\n\n## 4. Bằng chứng (Evidence)\n- **queue_depth**: Tăng từ baseline `0.10` lên đỉnh **1225.89 batch** (onset tại $t_{rel} = 630\\text{s}$).\n- **flush_latency_ms**: Tăng vọt từ mean `777.05 ms` lên mức timeout **9587.02 ms** (onset tại $t_{rel} = 630\\text{s}$).\n- **Trạng thái Cloud**: `cloud_capacity` (mean ~0.045) và `cloud_fail_rate` (mean 0.0) không có bất kỳ onset nào (`no_onset`).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra tình trạng cáp quang, thiết bị mạng gateway biên và cấu hình mạng (tc/netem) trong khoảng thời gian từ $t=630\\text{s}$ đến $2520\\text{s}$.\n2. Kiểm tra log kết nối MQTT giữa các Fog gateway và Cloud Broker để xác định nguyên nhân đứt đường truyền WAN.\n3. Giám sát chặt chẽ biểu đồ `queue_depth` và `flush_latency_ms` để phát hiện sớm các sự cố WAN tương tự trong tương lai."
+ },
+ "base_case": "wan_outage_v17",
+ "repeat": 0
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v2_r0",
+ "scenario": "wan_outage",
+ "seed": 20261727,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-705-123",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14662,
+  "output_tokens": 1375,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 13.2,
+  "cost_usd": 0.0078
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t = 690s, queue_depth tăng từ 0 lên 15.17 batch và đạt 30.33 batch ở t = 705s (vượt ngưỡng cảnh báo WARN >= 30).",
+   "Flush latency tăng vọt từ mức nền ~800 ms lên 10,142 ms ở t = 690s và duy trì ở mức publish timeout ~10,000 - 11,474 ms trong suốt sự cố.",
+   "Queue depth tiếp tục tăng tuyến tính tới đỉnh 2,441.78 batch trong suốt thời gian gián đoạn WAN.",
+   "Hệ thống phục hồi hoàn toàn lúc t = 3525s sau khi hàng đợi được xả về 0 và flush latency trở về mức bình thường."
+  ],
+  "impact": "Gián đoạn hoàn toàn kết nối WAN từ gateway biên lên cloud trong khoảng 48 phút (từ t = 690s đến t = 3330s). Dữ liệu được lưu trữ an toàn trong hàng đợi đĩa (store-and-forward) và không bị mất mát, sau đó được xả thành công khi mạng hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) và cấu hình mạng giữa Fog gateway và Cloud.",
+   "Kiểm tra log mạng và rule firewall/iptables hoặc netem (nếu đang chạy thử nghiệm mạng lỗi).",
+   "Theo dõi dung lượng ổ đĩa của gateway biên để đảm bảo chịu được hàng đợi tích lũy lớn trong các sự cố WAN kéo dài."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-705-123)\n\n## 1. Tóm tắt\nIncident `INC-705-123` xảy ra do **sự cố đứt hoàn toàn kết nối WAN (wan_outage)** giữa các gateway biên (Fog) và Cloud. Sự cố bắt đầu từ giây thứ **690**, kích hoạt chế độ `CRITICAL` lúc giây thứ **705** và kéo dài cho đến khi hồi phục hoàn toàn vào giây thứ **3525**. Nhờ cơ chế store-and-forward của kiến trúc Fog-Cloud, toàn bộ dữ liệu được giữ an toàn trong hàng đợi và xả thành công sau khi mạng thông suốt trở lại, không có dữ liệu bị mất.\n\n## 2. Dòng thời gian (Timeline)\n- **t = 600s - 675s**: Hệ thống hoạt động bình thường, `queue_depth` = 0 và `flush_latency_ms` dao động ổn định quanh mức nền ~800 ms.\n- **t = 690s**: `queue_depth` đột ngột tăng lên `15.17` batch và `flush_latency_ms` vọt lên `10,142.82` ms (chạm ngưỡng timeout WAN).\n- **t = 705s**: `queue_depth` đạt `30.33` batch (vượt ngưỡng WARN >= 30), controller ghi nhận sự kiện mở incident và chuyển mode sang `CRITICAL`.\n- **t = 705s - 3315s**: `queue_depth` tăng liên tục tuyến tính lên đỉnh `2,441.78` batch do WAN mất kết nối hoàn toàn, `flush_latency_ms` duy trì ở mức timeout cao (~10,000 - 11,474 ms).\n- **t = 3330s**: `queue_depth` giảm về `0.0` batch sau khi quá trình xả hàng đợi hoàn tất.\n- **t = 3405s - 3525s**: Controller hạ thang trạng thái từ `CRITICAL` xuống `DEGRADED` rồi về `NORMAL` khi các tín hiệu hoàn toàn ổn định.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage** (Đứt hoàn toàn đường truyền WAN). Bằng chứng rõ ràng là `queue_depth` tăng tuyến tính từ 0 và `flush_latency_ms` kẹt ở mức timeout ~10 giây, đúng với đặc trưng mô tả khi WAN đứt hẳn.\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ `0` lên `30.33` batch tại t = 705s (đạt ngưỡng WARN >= 30) và đạt đỉnh `2,441.78` batch.\n- `flush_latency_ms` nhảy vọt từ mức bình thường (~800 ms) lên `9,494.17` ms ở t = 705s và chạm đỉnh `11,474.28` ms.\n- Quá trình hồi phục hoàn tất tại t = 3525s (`resolved_at_rel`), hàng đợi về `0` và hệ thống trở lại trạng thái `NORMAL`.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra đường truyền vật lý, thiết bị mạng (router/switch) giữa các gateway biên và Cloud.\n2. Kiểm tra log định tuyến, tường lửa (firewall) hoặc các thiết lập mô phỏng lỗi mạng (`netem`).\n3. Giám sát dung lượng lưu trữ đĩa trên gateway biên để đảm bảo an toàn cho các kịch bản mất kết nối WAN kéo dài tương tự."
+ },
+ "base_case": "wan_outage_v2",
+ "repeat": 0
+}

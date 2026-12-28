@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v3_r2",
+ "scenario": "wan_outage",
+ "seed": 20261728,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1245-140",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20414,
+  "output_tokens": 1419,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 10,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Queue_depth tăng tuyến tính đều đặn từ 0 batch lúc t_rel=1215 lên đỉnh 1897.27 batch (tốc độ tăng ổn định ~1.02 batch/s trong suốt sự cố)",
+   "Flush_latency_ms nhảy vọt từ nền ~800ms lên mức publish timeout ~10000 - 11320 ms ngay tại t_rel=1230 và duy trì ở ngưỡng này",
+   "Hệ thống tự động hồi phục và xả queue về 0 tuyệt đối từ t_rel=3270 sau khi WAN kết nối lại",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường hoặc onset nào trong suốt thời gian diễn ra incident"
+  ],
+  "impact": "Hệ thống gateway biên không thể gửi dữ liệu lên cloud trong 2220 giây (từ t_rel=1245 đến t_rel=3465), dung lượng hàng đợi store-and-forward trên đĩa tăng tối đa đạt 1897.27 batch, nhưng không mất mát dữ liệu nhờ cơ chế lưu trữ cục bộ và xả bù khi hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa cụm fog gateway và cloud",
+   "Kiểm tra thiết bị mạng biên, router hoặc cấu hình firewall/NAT",
+   "Kiểm tra rule netem hoặc tc nếu môi trường đang chạy thử nghiệm giả lập sự cố",
+   "Theo dõi biểu đồ flush_latency_ms và queue_depth để xác nhận hệ thống ổn định sau khi xả queue"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (Incident Report) - INC-1245-140\n\n## 1. Tóm tắt sự cố\nIncident **INC-1245-140** xảy ra trong khoảng thời gian từ `t_rel = 1245` đến `t_rel = 3465` (tổng thời gian 2220 giây). Vòng điều khiển chuyển sang trạng thái **CRITICAL** do `queue_depth` vượt ngưỡng cảnh báo và `flush_latency_ms` chạm mốc timeout. Nguyên nhân gốc rễ là **WAN đứt hẳn** (wan_outage).\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 1200 - 1215**: Hệ thống hoạt động bình thường, `queue_depth = 0.0` batch, `flush_latency_ms ~ 739 - 894` ms.\n- **t_rel = 1230**: Khởi phát đồng thời: `queue_depth` bắt đầu tăng lên 15.3 batch và `flush_latency_ms` nhảy vọt lên `10049.41` ms (publish timeout).\n- **t_rel = 1245**: Controller ghi nhận `queue_depth = 30.6` batch (vượt rào WARN >= 30) và `flush_latency_ms = 10283.9` ms, chuyển mode sang **CRITICAL**.\n- **t_rel = 1260 - 3060**: `queue_depth` tăng tuyến tính đều đặn mỗi 30 giây (~1.02 batch/s) và đạt đỉnh **1897.27 batch** tại `t_rel = 3060`. `flush_latency_ms` duy trì ở mức timeout ~10-11 giây.\n- **t_rel = 3090 - 3270**: WAN hồi phục, hàng đợi bắt đầu được xả nhanh chóng về 0.0 batch tại `t_rel = 3270`.\n- **t_rel = 3345 - 3465**: Controller hạ thang dần qua DEGRADED và chính thức đóng incident về NORMAL tại `t_rel = 3465`.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **wan_outage (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `flush_latency_ms` ngay lập tức kẹt ở mức timeout (~10-11 giây) đồng thời với việc `queue_depth` tăng tuyến tính đều đặn không gián đoạn suốt thời gian sự cố. Phía cloud (`cloud_capacity` và `cloud_fail_rate`) hoàn toàn bình thường, chứng tỏ phía Cloud không bị quá tải hay suy thoái.\n\n## 4. Bằng chứng (Evidence)\n- **Queue depth**: Tăng từ 0 lên đỉnh **1897.27 batch**, tốc độ tăng tuyến tính đều đặn ~1.02 batch/s trong suốt thời gian đứt WAN.\n- **Flush latency**: Nhảy vọt từ mức nền ~800 ms lên **11320.03 ms** (vượt xa ngưỡng CRIT 15000 ms xét về bản chất timeout mạng).\n- **Cloud metrics**: `no_onset` đối với `cloud_capacity` và `cloud_fail_rate`, xác nhận lỗi nằm hoàn toàn ở đường truyền WAN.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra đường truyền vật lý hoặc liên kết WAN giữa các fog gateway và cloud.\n2. Kiểm tra cấu hình routing, firewall, hoặc rule `tc`/`netem` (nếu là môi trường lab giả lập sự cố).\n3. Theo dõi sát các chỉ số `flush_latency` và `queue_depth` để đảm bảo cơ chế store-and-forward xả tải hoàn tất và ổn định lâu dài."
+ },
+ "base_case": "wan_outage_v3",
+ "repeat": 2
+}

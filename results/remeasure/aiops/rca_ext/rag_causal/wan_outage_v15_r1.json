@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v15_r1",
+ "scenario": "wan_outage",
+ "seed": 20261740,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-780-175",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20378,
+  "output_tokens": 1455,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.6,
+  "cost_usd": 0.0098
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.941,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-780-175 bắt đầu tại t_rel = 765 s, khi queue_depth và flush_latency_ms đồng thời tăng vọt.",
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 1292.48 batch (vào lúc sự cố), sau đó xả về 0.0 lúc t_rel = 3195 s.",
+   "flush_latency_ms nhảy vọt từ mức nền ~793.85 ms lên mức publish timeout ~11109.58 ms tại t_rel = 765 s và duy trì ổn định quanh ~10000-11500 ms trong suốt sự cố.",
+   "cloud_capacity giữ nguyên ổn định ở mức nền (~0.048 - 0.086) và cloud_fail_rate = 0, xác nhận cloud hoàn toàn bình thường.",
+   "Controller ghi nhận chuyển mode lên CRITICAL tại t_rel = 780 s và hạ về NORMAL tại t_rel = 3195 s."
+  ],
+  "impact": "Mất kết nối WAN tạm thời trong khoảng thời gian 2430 giây (từ t_rel = 765 đến t_rel = 3195), làm gián đoạn việc flush dữ liệu định kỳ lên Cloud và dồn 1292.48 batch vào hàng đợi đĩa store-and-forward (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp mạng, router biên và các thiết bị trung gian kết nối gateway Fog với Cloud.",
+   "Kiểm tra nhật ký kết nối MQTT / tường lửa (firewall) xem có hiện tượng chặn port hoặc timeout kết nối hay không.",
+   "Xác thực cơ chế store-and-forward hoạt động bình thường khi WAN hồi phục (đã tự động xả queue về 0 thành công)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-780-175\n\n## Tóm tắt\nIncident **INC-780-175** ghi nhận sự cố gián đoạn đường truyền WAN hoàn toàn (WAN Outage) kéo dài từ thời điểm $t_{rel} = 765\\text{ s}$ đến $t_{rel} = 3195\\text{ s}$ (tổng thời gian 2430 giây). Nhờ kiến trúc Store-and-Forward, toàn bộ dữ liệu trong thời gian đứt kết nối đã được lưu vào hàng đợi đĩa và tự động xả thành công khi WAN phục hồi, đảm bảo **0% mất dữ liệu**.\n\n## Dòng thời gian\n- **$t_{rel} = 765\\text{ s}$**: Phát hiện đồng thời `queue_depth` và `flush_latency_ms` lệch khỏi nền. `queue_depth` tăng từ $0.0$ lên $9.17$ batch, trong khi `flush_latency_ms` vọt lên $11109.58\\text{ ms}$.\n- **$t_{rel} = 780\\text{ s}$**: Controller ghi nhận trạng thái **CRITICAL** (z-score queue_depth = 6.3, flush_latency đạt mức timeout).\n- **$t_{rel} = 780 \\rightarrow 3075\\text{ s}$**: `queue_depth` tiếp tục tích lũy đạt đỉnh **$1292.48\\text{ batch}$**, `flush_latency_ms` duy trì ở mức timeout ~10,000–11,500 ms.\n- **$t_{rel} = 3195\\text{ s}$**: Đường truyền WAN hồi phục, hàng đợi `queue_depth` xả hoàn toàn về $0.0\\text{ batch}$, controller hạ mức cảnh báo về **NORMAL** và đóng incident.\n\n## Nguyên nhân gốc\n- **wan_outage (Đứt WAN hoàn toàn)**: \n  - `flush_latency_ms` chạm trần publish timeout ($\\sim 11000\\text{ ms}$) đúng bằng ngưỡng timeout mạng thay vì trôi dần.\n  - `queue_depth` tăng đều đặn trong suốt sự cố (đạt đỉnh $1292.48\\text{ batch}$).\n  - Các chỉ số phía cloud như `cloud_capacity` ($\\sim 0.086$) và `cloud_fail_rate` ($0.0$) hoàn toàn bình thường, loại trừ khả năng nghẽn cloud.\n\n## Bằng chứng\n- `queue_depth` tăng từ nền $0.0$ lên đỉnh **$1292.48\\text{ batch}$** trước khi xả về **$0.0\\text{ batch}$** tại $t_{rel} = 3195\\text{ s}$.\n- `flush_latency_ms` nhảy vọt từ nền trung bình $793.85\\text{ ms}$ lên **$11109.58\\text{ ms}$** tại thời điểm khởi phát ($t_{rel} = 765\\text{ s}$) và duy trì ổn định ở mức timeout trong suốt sự cố.\n- `cloud_fail_rate` luôn giữ ở mức **$0.0$** xuyên suốt incident.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và cáp kết nối từ Fog Gateway đến Cloud.\n2. Kiểm tra cấu hình tường lửa (firewall) hoặc các quy tắc định tuyến mạng trong khoảng thời gian diễn ra sự cố để tìm nguyên nhân mất kết nối đột ngột.\n3. Xác nhận cơ chế Store-and-Forward hoạt động ổn định (đã kiểm chứng qua việc xả queue thành công về 0)."
+ },
+ "base_case": "wan_outage_v15",
+ "repeat": 1
+}

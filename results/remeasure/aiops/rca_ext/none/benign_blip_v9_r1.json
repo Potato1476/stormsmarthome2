@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v9_r1",
+ "scenario": "benign_blip",
+ "seed": 20261734,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1455-386",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 19865,
+  "output_tokens": 1264,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1455-386 kéo dài từ t_rel=1455 đến t_rel=1905 (và một nhịp ngắn tương tự tại t_rel=1935 đến 2265).",
+   "queue_depth chỉ xuất hiện chớp nhoáng đúng một điểm giá trị 13.93 batch tại t_rel=1440 (và 1920), trong khi các thời điểm khác hoàn toàn bằng 0.0 batch (bình quân baseline ~0).",
+   "flush_latency_ms dao động bình thường quanh 592-938 ms (mean chuẩn ~786 ms), không có hiện tượng tăng vọt hay timeout.",
+   "cloud_capacity ổn định ở mức thấp 0.03-0.07 (mean chuẩn ~0.05) và cloud_fail_rate hoàn toàn bằng 0.0.",
+   "CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ dù biên độ thực tế không đáng kể và tự hồi phục nhanh."
+  ],
+  "impact": "Hệ thống không bị ảnh hưởng thực tế; chỉ có các cảnh báo giả (false alarm) kích hoạt trạng thái DEGRADED ngắn hạn do thuật toán CUSUM nhạy cảm với các biến động vi mô.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy cảm và tham số drift của thuật toán CUSUM trên Cổng giám sát MAPE-K để giảm thiểu cảnh báo giả.",
+   "Giữ nguyên trạng thái vận hành bình thường vì không phát hiện lỗi hạ tầng WAN hay Cloud."
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-1455-386\n\n### 1. Tóm tắt\nIncident **INC-1455-386** ghi nhận trạng thái **DEGRADED** từ thời điểm $t_{rel} = 1455$ đến $1905$ (và một đợt lặp lại ngắn từ $1935$ đến $2265$). Sau khi kiểm tra toàn bộ các tín hiệu vận hành, đây là một **cảnh báo giả (false alarm)** do CUSUM kích hoạt nhầm do biến động nhỏ, hệ thống hoàn toàn bình thường.\n\n### 2. Dòng thời gian\n- **$t_{rel} = 1440$**: `queue_depth` nhích nhẹ lên mức **13.93 batch** trong một chu kỳ ngắn (sau đó lập tức về 0.0).\n- **$t_{rel} = 1455$**: Bộ điều khiển chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích luỹ vượt **8.0σ** (`queue_depth` value = 0.0 tại thời điểm mở).\n- **$t_{rel} = 1905$**: Incident tự động đóng, controller chuyển về mode `NORMAL`.\n- **$t_{rel} = 1935 - 2265$**: Hiện tượng tương tự lặp lại ngắn ngủi ($queue\\_depth = 13.93$ tại $1920$, CUSUM trigger lại ở $1935$ và hạ thang lúc $2265$).\n\n### 3. Nguyên nhân gốc\n- **No incident (Không có sự cố thực tế)**: Biến động vi mô chớp nhoáng của hàng đợi (`13.93 batch` trong 1 chu kỳ) đã kích hoạt bộ phát hiện CUSUM vượt ngưỡng drift tích luỹ 8.0σ. Không có sự cố WAN hay Cloud nào xảy ra.\n\n### 4. Bằng chứng\n- `queue_depth`: Duy trì tuyệt đối ở mức **0.0** phần lớn thời gian, chỉ ngoại trừ một điểm **13.93 batch** tại $t_{rel}=1440$ và $1920$.\n- `flush_latency_ms`: Dao động ổn định từ **592.82 ms** đến **938.06 ms**, hoàn toàn nằm quanh mức baseline chuẩn (~786.41 ms), không có dấu hiệu nghẽn hay timeout.\n- `cloud_capacity`: Ổn định ở mức rất thấp từ **0.03 đến 0.07** (baseline ~0.05).\n- `cloud_fail_rate`: Bằng **0.0** xuyên suốt sự cố.\n\n### 5. Khuyến nghị\n- Điều chỉnh lại độ nhạy của thuật toán CUSUM trong vòng lặp MAPE-K để tránh tạo ra các cảnh báo giả `DEGRADED` khi có các biến động nhiễu nhỏ không ảnh hưởng đến hệ thống.\n- Không cần thực hiện can thiệp hạ tầng hay khởi động lại dịch vụ."
+ },
+ "base_case": "benign_blip_v9",
+ "repeat": 1
+}

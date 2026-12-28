@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v10_r2",
+ "scenario": "wan_outage",
+ "seed": 20261735,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-149",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20540,
+  "output_tokens": 1435,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 795, queue_depth tăng từ 0 lên 31.57 batch và tiếp tục tăng tuyến tính đều đặn đạt đỉnh 1436.51 batch (tương đương tốc độ tăng ~0.64 batch/s) trong suốt thời gian diễn ra sự cố.",
+   "Tại t_rel = 795, flush_latency_ms nhảy vọt từ mức nền ~772.5 ms lên 10234.96 ms và duy trì ổn định ở ngưỡng publish timeout ~10 000 ms po 11244.63 ms.",
+   "cloud_fail_rate duy trì bằng 0.0 suốt sự cố, cho thấy tầng cloud hoàn toàn khỏe mạnh và không nhận được request do kết nối WAN bị cắt đứt hoàn toàn.",
+   "Sự cố kéo dài từ t_rel = 795 đến t_rel = 2475 (khoảng 1680 giây / 28 phút), sau đó queue_depth giảm về 0 và flush_latency_ms hồi phục về 741.84 ms."
+  ],
+  "impact": "Hệ thống ghi nhận sự cố gián đoạn kết nối WAN kéo dài khoảng 28 phút. Toàn bộ dữ liệu tổng hợp từ 8 gateway biên được lưu trữ an toàn trong hàng đợi đĩa (store-and-forward) đạt đỉnh 1436.51 batch mà không bị mất mát dữ liệu, sau đó được xả thành công khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra tình trạng đường truyền WAN, cáp mạng, router giữa các gateway biên và cloud.",
+   "Kiểm tra cấu hình tường lửa (firewall), thiết bị định tuyến hoặc các quy tắc QoS/traffic shaping.",
+   "Giám sát log kết nối MQTT giữa các gateway biên và cloud broker trong khoảng thời gian t_rel 795 đến 2475."
+  ],
+  "report_vi": "# Báo cáo Sự cố (Incident INC-795-149)\n\n### 1. Tóm tắt\nSự cố **INC-795-149** xảy ra vào lúc $t_{rel} = 795$ s và kéo dài đến $t_{rel} = 2475$ s (tổng thời gian ~28 phút). Hệ thống ghi nhận trạng thái **CRITICAL** do mất kết nối WAN hoàn toàn giữa các gateway biên và cloud, khiến dữ liệu phải lưu trữ tạm thời trong hàng đợi đĩa (store-and-forward) mà không làm mất dữ liệu.\n\n### 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 795$ s**: Vòng điều khiển phát hiện bất thường, chuyển mode từ `NORMAL` sang `CRITICAL`. `queue_depth` đạt **31.57 batch** ($z = 6.33$), `flush_latency_ms` nhảy vọt lên **10,234.96 ms**.\n- **$t_{rel} = 795 \\rightarrow 2115$ s**: `queue_depth` tăng tuyến tính đều đặn từ 31.57 batch lên đỉnh **1436.51 batch** (tốc độ tăng ~0.64 batch/s). `flush_latency_ms` duy trì ổn định ở mức publish timeout khoảng **10,000 ms – 11,244.63 ms**. `cloud_fail_rate` duy trì ở mức **0.0**.\n- **$t_{rel} = 2145 \\rightarrow 2295$ s**: Kết nối WAN hồi phục, hàng đợi bắt đầu xả nhanh về 0.\n- **$t_{rel} = 2355$ s**: Controller hạ thang xuống `DEGRADED`.\n- **$t_{rel} = 2475$ s**: `queue_depth` về hoàn toàn 0, `flush_latency_ms` về mức nền bình thường (**741.84 ms**), hệ thống trở lại mode `NORMAL`.\n\n### 3. Nguyên nhân gốc (Root Cause)\n- **`wan_outage` (WAN Đứt Hẳn)**: Dữ liệu đo đạc hoàn toàn khớp với đặc trưng của sự cố mất kết nối WAN: `queue_depth` tăng tuyến tính đều đặn và `flush_latency_ms` kẹt cố định ở mức timeout ~10 giây, kết hợp với `cloud_fail_rate = 0.0` (cloud không nhận được request do đứt đường truyền).\n\n### 4. Bằng chứng (Evidence)\n- **queue_depth**: Tăng từ 0 lên đỉnh **1436.51 batch** với tốc độ tuyến tính ổn định.\n- **flush_latency_ms**: Nhảy vọt từ nền **772.5 ms** lên **10,234.96 ms** ngay tại thời điểm mở incident và duy trì ở ngưỡng timeout ~10-11 giây.\n- **cloud_fail_rate**: Giữ nguyên ở **0.0** trong suốt thời gian sự cố.\n\n### 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra hạ tầng mạng WAN, đường truyền Internet và thiết bị router/switch tại các điểm gateway biên.\n2. Kiểm tra nhật ký (log) của tường lửa hoặc nhà cung cấp dịch vụ viễn thông trong khoảng thời gian từ $t_{rel} = 795$ đến $2475$.\n3. Đảm bảo dung lượng đĩa lưu trữ cho hàng đợi store-and-forward đủ đáp ứng cho các đợt gián đoạn WAN kéo dài trên 30 phút."
+ },
+ "base_case": "wan_outage_v10",
+ "repeat": 2
+}

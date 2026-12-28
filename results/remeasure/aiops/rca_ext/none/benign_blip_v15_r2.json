@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v15_r2",
+ "scenario": "benign_blip",
+ "seed": 20261740,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2370-419",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 22533,
+  "output_tokens": 1440,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0104
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.905,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2370-419 được ghi nhận mở từ t_rel=2370 đến t_rel=3075 (kéo dài 705 giây) với peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth chỉ xuất hiện đúng hai điểm bất thường nhỏ dạng chớp nhoáng (blip) bằng 15.98 batch vào các thời điểm t_rel = 2355 (trước khi mở incident 15s) và t_rel = 2760, còn lại duy trì ở mức 0.0 tuyệt đối trong toàn bộ khoảng thời gian điều tra từ t_rel = 2200 đến 3200.",
+   "Flush latency dao động ổn định quanh mức nền bình thường (~700 - 936 ms, trung bình baseline ~769 ms), không vượt ngưỡng cảnh báo (WARN >= 5000 ms).",
+   "Cloud capacity duy trì ở mức thấp ổn định (~0.03 - 0.07, baseline mean ~0.054) và cloud_fail_rate luôn bằng 0.0.",
+   "CUSUM kích hoạt cảnh báo do drift tích luỹ vượt 8.0σ từ một dao động vi mô tức thời, nhưng không có sự cố hạ tầng hay nghẽn thực sự nào xảy ra."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; các dịch vụ xử lý dữ liệu IoT, hàng đợi store-and-forward và kết nối cloud đều hoạt động bình thường, không có dữ liệu nào bị mất hoặc nghẽn.",
+  "recommended_actions": [
+   "Không cần thực hiện hành động khắc phục nào đối với hạ tầng WAN, cloud hay fog gateway.",
+   "Xem xét tinh chỉnh lại độ nhạy hoặc ngưỡng tích lũy của detector CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do các dao động thống kê nhỏ không ảnh hưởng đến vận hành."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2370-419\n\n## 1. Tóm tắt\nIncident `INC-2370-419` được vòng điều khiển MAPE-K tự động phát hiện và ghi nhận vào lúc `t_rel = 2370` và kết thúc vào `t_rel = 3075` (tổng thời gian tồn tại là 705 giây) với mức đỉnh `peak_mode` là `DEGRADED`. Tuy nhiên, qua phân tích chi tiết dữ liệu vận hành, đây là một **cảnh báo giả (false positive)** do thuật toán phát hiện CUSUM nhạy cảm với các biến động vi mô thoáng qua.\n\n## 2. Dòng thời gian (Timeline)\n- **t_rel = 2355**: Xuất hiện một điểm dữ liệu `queue_depth` đạt `15.98` batch (chớp nhoáng).\n- **t_rel = 2370**: Vòng điều khiển ghi nhận tín hiệu CUSUM báo drift tích luỹ vượt `8.0σ`, chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 2760**: Một điểm dữ liệu `queue_depth` đạt `15.98` batch xuất hiện lần thứ hai.\n- **t_rel = 3075**: Incident được đóng lại, chuyển mode trở lại `NORMAL` (sau đủ thời gian tích lũy phiếu hạ thang).\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **no_incident**: Hệ thống hoàn toàn bình thường. Không có sự cố WAN (đứt hay suy thoái), không có sự cố cloud hay quá tải edge. Cảnh báo được kích hoạt hoàn toàn do độ nhạy của bộ dò CUSUM trước các biến động nhỏ mang tính ngẫu nhiên.\n\n## 4. Bằng chứng (Evidence)\n- **Queue Depth**: Duy trì hoàn toàn ở mức `0.0` trong suốt 100 điểm đo từ `t_rel = 2200` đến `3200`, ngoại trừ 2 thời điểm chớp nhoáng đạt `15.98` batch tại `t_rel = 2355` và `t_rel = 2760` rồi lập tức trở về `0.0`.\n- **Flush Latency**: Dao động ổn định trong khoảng `617.98 ms` đến `973.32 ms` (bám sát giá trị trung bình baseline là `769.02 ms`), hoàn toàn cách xa ngưỡng cảnh báo (`WARN >= 5000 ms`).\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` dao động rất thấp từ `0.03` đến `0.07` (baseline mean `~0.054`) và `cloud_fail_rate` duy trì tuyệt đối ở mức `0.0`.\n- **Quyết định Controller**: Controller chuyển mode đơn thuần dựa trên sự kiện CUSUM `queue_depth` (`drift tích luỹ vượt 8.0σ`) mà không có bất kỳ suy giảm thực tế nào khác của các tín hiệu đi kèm.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Giữ nguyên trạng thái vận hành, không cần can thiệp hạ tầng WAN hay Cloud vì hệ thống đang hoạt động hoàn hảo.\n2. Đánh giá và tinh chỉnh ngưỡng/độ nhạy của detector CUSUM đối với tín hiệu `queue_depth` để hạn chế các hiện tượng kích hoạt nhầm (false positive) tương tự trong tương lai."
+ },
+ "base_case": "benign_blip_v15",
+ "repeat": 2
+}

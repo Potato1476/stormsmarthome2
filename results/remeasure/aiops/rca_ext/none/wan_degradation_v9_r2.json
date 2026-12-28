@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v9_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261734,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1200-221",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 14581,
+  "output_tokens": 1341,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.5,
+  "cost_usd": 0.0077
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.917,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn với tốc độ tuyến tính khoảng 0,2 batch/giây (từ 0 lên đỉnh 393.13 batch tại t=3120s) rồi xả về 0 rất nhanh chóng sau đó.",
+   "flush_latency_ms dao động ở mức cao bất thường (1,500ms đến 4,120ms, trung bình khoảng 2,800ms) nhưng chưa chạm ngưỡng timeout 10,000ms.",
+   "Controller chuyển trạng thái từ NORMAL sang DEGRADED tại t=1200s và lên CRITICAL tại t=2565s trước khi hồi phục về NORMAL tại t=3360s."
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 393.13 batch do WAN suy thoái (không đứt hẳn), toàn bộ dữ liệu được bảo toàn và xả thành công sau khi kết nối hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và các thông số QoS/traffic shaping (tc/netem) giữa fog gateway và cloud.",
+   "Kiểm tra tải mạng uplink của các gateway biên xem có nghẽn cục bộ hay không.",
+   "Theo dõi metric flush_latency_ms và cloud_capacity để phát hiện sớm các hiện tượng suy thoái mạng tiếp theo."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1200-221\n\n## Tóm tắt\nIncident **INC-1200-221** diễn ra từ thời điểm $t = 1200\\text{s}$ đến $t = 3360\\text{s}$ (tổng thời gian 2160 giây). Hệ thống ghi nhận trạng thái đỉnh là `CRITICAL` với lượng queue tích lũy tối đa đạt **393.13 batch** và độ trễ flush (`flush_latency_ms`) dao động trong khoảng **1,500ms đến 4,120ms** (đỉnh 4,104.6ms). Nguyên nhân gốc được xác định là **WAN suy thoái (wan_degradation)**.\n\n## Dòng thời gian\n- **$t = 1200\\text{s}$**: Controller phát hiện bất thường (`queue_depth` = 6.05 batch, `flush_latency_ms` = 3,101.6ms), chuyển trạng thái từ `NORMAL` sang `DEGRADED`.\n- **$t = 1200\\text{s} \\to 2565\\text{s}$**: Queue tăng tuyến tính đều đặn do tốc độ sinh dữ liệu vượt quá tốc độ gửi qua đường truyền WAN bị suy thoái.\n- **$t = 2565\\text{s}$**: `queue_depth` vượt ngưỡng 281.2 batch, kích hoạt phiếu chuyển trạng thái lên `CRITICAL`.\n- **$t = 3120\\text{s}$**: Đạt đỉnh `queue_depth` = **393.13 batch**.\n- **$t = 3165\\text{s} \\to 3360\\text{s}$**: Đường truyền hồi phục hoàn toàn, hệ thống xả hàng đợi (`queue_depth` về 0 tuyệt đối) và controller hạ thang dần về `DEGRADED` rồi `NORMAL` tại $t = 3360\\text{s}$.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: Đường truyền WAN giữa gateway fog và cloud gặp sự cố suy giảm chất lượng (băng thông hẹp hoặc độ trễ cao), khiến các gói tin flush không bị timeout hoàn toàn (như khi đứt hẳn WAN với latency ~10,000ms) nhưng bị chậm đáng kể (1.5s - 4.1s). Cơ chế store-and-forward hoạt động chính xác, gom dữ liệu vào hàng đợi đĩa mà không mất mát dữ liệu nào (0% mất mát).\n\n## Bằng chứng số liệu\n1. **Queue Depth**: Tăng tuyến tính từ 0 (tại $t=1140\\text{s}$) lên đỉnh **393.13 batch** (tại $t=3120\\text{s}$) trước khi xả sạch về 0 (tại $t=3165\\text{s}$).\n2. **Flush Latency**: Dao động bất thường trong khoảng từ **1,684ms đến 4,120ms** trong suốt thời gian diễn ra sự cố, cao hơn nhiều so với baseline chuẩn (~804ms).\n3. **Quyết định Controller**: Chuyển `DEGRADED` tại $t=1200\\text{s}$ và lên `CRITICAL` tại $t=2565\\text{s}$ khi `queue_depth` đạt 281.2 batch (vượt rào cản cảnh báo).\n\n## Khuyến nghị\n1. Kiểm tra băng thông và chất lượng đường truyền WAN tại các gateway biên.\n2. Kiểm tra cấu hình `tc/netem` hoặc các thiết bị định tuyến trung gian có bị nghẽn mạng hay giới hạn băng thông bất thường không.\n3. Giám sát chặt chẽ `flush_latency_ms` để có biện pháp can thiệp kịp thời nếu hiện tượng suy thoái tái diễn."
+ },
+ "base_case": "wan_degradation_v9",
+ "repeat": 2
+}

@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v15_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261740,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-323",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 25939,
+  "output_tokens": 1297,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.011
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~828.9ms và trôi dần lên đỉnh 20916.6ms tại t_rel=5580",
+   "queue_depth luôn giữ bằng 0.0 xuyên suốt thời gian diễn ra sự cố (t_rel từ 1140 đến 5580)",
+   "cloud_capacity dao động ổn định ở mức thấp (~0.03 - 0.08) và cloud_fail_rate bằng 0",
+   "Controller ghi nhận chuyển mode DEGRADED tại t_rel=1140 do flush_latency_ms vượt ngưỡng CUSUM và leo thang lên CRITICAL tại t_rel=4980 khi flush_latency_ms vượt 5000ms"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng liên tục từ mức thấp lên tới ~20.9s làm chậm trễ quá trình đồng bộ dữ liệu, khiến hệ thống chuyển từ NORMAL sang DEGRADED rồi CRITICAL, tuy nhiên không gây mất dữ liệu nhờ queue_depth duy trì ổn định bằng 0.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên mạng WAN và các tuyến kết nối từ edge gateway lên cloud",
+   "Kiểm tra tải và băng thông WAN uplink, cấu hình QoS hoặc routing tại các gateway biên",
+   "Theo dõi các thông số phần cứng EC2 hoặc mạng phía Cloud đề phòng suy thoái đường truyền trung gian"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-1140-323\n\n### 1. Tóm tắt\nIncident **INC-1140-323** bắt đầu từ thời điểm $t_{rel} = 1140$ khi bộ phát hiện CUSUM ghi nhận sự trôi dạt tích lũy của `flush_latency_ms` và kéo dài đến khi đóng cưỡng bức lúc $t_{rel} = 5580$ (tổng thời gian 4440 giây). Hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` rồi leo thang lên `CRITICAL`.\n\n### 2. Dòng thời gian\n- **$t_{rel} = 1140$**: Controller phát hiện sự cố, chuyển mode từ `NORMAL` sang `DEGRADED` do tín hiệu `flush_latency_ms` có drift tích lũy vượt $8.0\\sigma$ (giá trị lúc mở là $1028.7$ ms).\n- **$t_{rel} = 1350$**: Tín hiệu `flush_latency_ms` chính thức lệch khỏi nền ($mean = 828.93$, $sd = 80.447$) theo tiêu chuẩn thống kê.\n- **$t_{rel} = 4980$**: Controller chuyển mode từ `DEGRADED` sang `CRITICAL` khi `flush_latency_ms` đạt ngưỡng cảnh báo nguy hiểm vượt $5000$ ms ($13743.1$ ms).\n- **$t_{rel} = 5580$**: Phiên đo kết thúc, incident đạt đỉnh `flush_latency_ms` ở mức $20916.6$ ms.\n\n### 3. Nguyên nhân gốc\n- **Cloud degradation / WAN degradation**: Do `flush_latency_ms` tăng trôi dần đều từ dưới $1000$ ms lên tới đỉnh điểm trên $20900$ ms, trong khi `queue_depth` luôn giữ tuyệt đối ở mức **$0.0$** và `cloud_capacity` cùng `cloud_fail_rate` không có bất thường (capacity duy trì ổn định $\\sim 0.03 - 0.08$), chứng tỏ kết nối WAN vẫn duy trì thông suốt (không bị đứt hẳn như sự cố đứt WAN) nhưng hiệu năng đường truyền hoặc tài nguyên mạng trung gian bị suy thoái nghiêm trọng (WAN degradation).\n\n### 4. Bằng chứng\n- `flush_latency_ms`: Tăng liên tục từ nền $\\sim 828.9$ ms lên đỉnh cao nhất $20916.6$ ms.\n- `queue_depth`: Giữ nguyên ở giá trị $0.0$ trong suốt toàn bộ khoảng thời gian từ $t_{rel} = 1000$ đến $6000$.\n- `cloud_capacity`: Duy trì ổn định trong khoảng thấp $0.03 - 0.08$ (baseline trung bình $\\sim 0.05$).\n- Nhật ký controller: Ghi nhận chuyển mode `DEGRADED` tại $t_{rel} = 1140$ và `CRITICAL` tại $t_{rel} = 4980$.\n\n### 5. Khuyến nghị\n- Kiểm tra băng thông, đường truyền mạng WAN và các thiết bị định tuyến tại các gateway biên.\n- Kiểm tra cấu hình QoS và các chính sách giới hạn lưu lượng trên đường truyền uplink.\n- Giám sát các dịch vụ mạng trung gian kết nối từ Fog đến Cloud để xử lý triệt để hiện tượng suy thoái hiệu năng đường truyền."
+ },
+ "base_case": "cloud_degradation_v15",
+ "repeat": 1
+}

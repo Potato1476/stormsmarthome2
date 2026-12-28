@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v2_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261727,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-840-285",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24200,
+  "output_tokens": 1370,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0107
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng từ mốc t_rel = 990 s (lệch khỏi nền mean ~797.86 ms, đạt đỉnh 20998.74 ms tại t_rel = 4365 s)",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong suốt toàn bộ phiên đo từ t_rel = 705 s đến 4365 s",
+   "cloud_capacity dao động ổn định ở mức thấp bình thường (~0.03 đến 0.08, nền ~0.05)",
+   "Controller chuyển từ NORMAL sang DEGRADED tại t_rel = 840 s và leo thang lên CRITICAL tại t_rel = 3060 s do flush_latency_ms vượt ngưỡng WARN (14050.3 ms >= 5000 ms)"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng liên tục từ ~851.9 ms lên gần 21000 ms, kích hoạt chế độ CRITICAL của hệ thống mà không gây mất dữ liệu (queue_depth = 0 do WAN vẫn sống và các gateway vẫn truyền được trực tiếp nhưng bị chậm dần)",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và tải của cloud EC2 / bolt merge services",
+   "Kiểm tra tài nguyên mạng và băng thông WAN phía cloud",
+   "Theo dõi xu hướng trôi dần của flush_latency_ms để tinh chỉnh các núm phân bố GZIP hoặc batch nếu cần thiết"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-840-285\n\n## 1. Tóm tắt\nIncident `INC-840-285` được hệ thống MAPE-K phát hiện và mở lúc `t_rel = 840 s`, đạt đỉnh ở mức độ `CRITICAL` và bị đóng cưỡng bức lúc `t_rel = 4380 s`. Nguyên nhân gốc rễ của sự cố là **cloud_degradation** (suy thoái cloud).\n\n## 2. Dòng thời gian sự kiện\n- **t_rel = 705 s - 945 s**: `flush_latency_ms` bắt đầu trôi tăng từ `851.9 ms` lên `1143.9 ms`. `queue_depth` duy trì ở mức `0.0`.\n- **t_rel = 840 s**: Vòng điều khiển ghi nhận tín hiệu `flush_latency_ms` vượt ngưỡng, chuyển trạng thái hệ thống từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 990 s**: Phát hiện chính thức tín hiệu `flush_latency_ms` lệch khỏi nền (`mean = 797.86 ms`, `sd = 103.61 ms`).\n- **t_rel = 3060 s**: `flush_latency_ms` đạt `14050.3 ms`, vượt ngưỡng cảnh báo `5000 ms`, khiến controller nâng mức cảnh báo lên `CRITICAL`.\n- **t_rel = 4365 s**: `flush_latency_ms` đạt đỉnh `20998.74 ms`.\n\n## 3. Nguyên nhân gốc\n**Cloud Degradation (Suy thoái Cloud)**: \n- `flush_latency_ms` tăng trôi dần từ mức nền ~800 ms lên đến gần 21.000 ms.\n- `queue_depth` luôn giữ nguyên tuyệt đối ở mức `0.0` trong toàn bộ thời gian sự cố. Điều này chứng minh WAN hoàn toàn bình thường và sống (không phải `wan_outage` hay `wan_degradation`, vì nếu WAN đứt hoặc nghẽn mạng cục bộ thì `queue_depth` phải tăng lên).\n- `cloud_capacity` duy trì ổn định ở mức thấp bình thường (~0.03 đến 0.08), cho thấy khả năng xử lý phía cloud đang bị chậm trễ/suy thoái nội tại mà không bị quá tải cấu trúc.\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Tăng từ `851.91 ms` (`t = 705 s`) lên đỉnh `20998.74 ms` (`t = 4365 s`).\n- **queue_depth**: Bằng `0.0` xuyên suốt qua tất cả các mốc thời gian từ `t = 705 s` đến `4365 s`.\n- **cloud_capacity**: Dao động ổn định trong khoảng `0.03 - 0.08` (bình thường ~`0.05`).\n- **Controller Decisions**: Chuyển `DEGRADED` lúc `t_rel = 840 s` và `CRITICAL` lúc `t_rel = 3060 s` (với giá trị đo được `14050.3 ms >= 5000 ms`).\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên và hiệu năng của các service nhận dữ liệu (bolt merge) trên cloud EC2.\n2. Kiểm tra log phía cloud để phát hiện các điểm nghẽn về CPU, I/O hoặc tầng xử lý dữ liệu đến.\n3. Xem xét điều chỉnh các núm phân bố GZIP hoặc batch nếu hiện tượng trôi latency tiếp diễn."
+ },
+ "base_case": "cloud_degradation_v2",
+ "repeat": 2
+}

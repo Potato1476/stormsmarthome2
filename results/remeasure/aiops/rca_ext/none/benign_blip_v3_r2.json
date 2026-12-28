@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v3_r2",
+ "scenario": "benign_blip",
+ "seed": 20261728,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1185-358",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23306,
+  "output_tokens": 1403,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0105
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.95,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1185-358 kéo dài từ t_rel=1185 đến t_rel=1830 (645 giây).",
+   "Bộ phát hiện CUSUM ghi nhận drift tích luỹ vượt 8.0σ tại t_rel=1185 với queue_depth = 0.0 batch.",
+   "Tín hiệu queue_depth xuất hiện đột biến ngắn (spike) đạt 28.33 batch đúng tại t_rel=1170 và t_rel=1515, sau đó ngay lập tức trở về 0.0 batch ở các mốc tiếp theo.",
+   "flush_latency_ms dao động ổn định quanh mức nền (khoảng 630 ms đến 951 ms, trung bình baseline là ~820.6 ms), không có hiện tượng tăng vọt hay timeout 10.000 ms.",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.03 - 0.07 (baseline ~0.05) và cloud_fail_rate hoàn toàn bằng 0.0."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hay mất dữ liệu; đây là các hiện tượng dao động ngắn (blip) thoáng qua không gây gián đoạn dịch vụ.",
+  "recommended_actions": [
+   "Kiểm tra lại ngưỡng nhạy của bộ phát hiện CUSUM đối với các biến động ngắn hạn của queue_depth.",
+   "Không cần thực hiện can thiệp hạ tầng hay thay đổi núm phân bố do hệ thống vẫn hoạt động hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1185-358\n\n### 1. Tóm tắt\nIncident **INC-1185-358** được ghi nhận bắt đầu từ thời điểm $t_{rel} = 1185$s và tự động khép lại vào $t_{rel} = 1830$s (tổng thời gian kéo dài 645 giây), đạt đỉnh mode ở mức `DEGRADED`. Qua kiểm tra chi tiết các chuỗi thời gian và nhật ký quyết định, đây là một sự cố giả được kích hoạt bởi các điểm dao động (blip) ngắn hạn của hàng đợi (`queue_depth`) trong khi toàn bộ các chỉ số về mạng WAN, độ trễ flush và tải phía cloud hoàn toàn bình thường.\n\n### 2. Dòng thời gian\n- **$t_{rel} = 1170$s**: `queue_depth` ghi nhận một điểm spike ngắn đạt **28.33 batch** trước khi sụt về **0.0 batch** ngay tại $t_{rel} = 1185$s.\n- **$t_{rel} = 1185$s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM phát hiện drift tích luỹ vượt $8.0\\sigma$ trên tín hiệu `queue_depth`.\n- **$t_{rel} = 1515$s**: Xuất hiện thêm một điểm spike ngắn `queue_depth` đạt **28.33 batch** rồi lập tức trở về **0.0 batch**.\n- **$t_{rel} = 1830$s**: Hết chu kỳ đánh giá, controller chuyển mode trở lại `NORMAL` khi các chỉ số ổn định tuyệt đối.\n\n### 3. Nguyên nhân gốc\n- **`no_incident`**: Không có sự cố hạ tầng, nghẽn mạng (WAN) hay suy thoái cloud nào thực sự xảy ra. Các giá trị `queue_depth` chỉ có một vài điểm nhảy vọt (spike) thoáng qua trong vòng một chu kỳ đo rồi tự hồi phục về 0.\n\n### 4. Bằng chứng\n- **Queue Depth**: Giá trị xuyên suốt sự cố ở mức **0.0 batch** (ngoại trừ 2 điểm spike đơn lẻ đạt **28.33 batch** tại $t_{rel}=1170$ và $t_{rel}=1515$). Giá trị baseline trung bình là **0.0002 batch**.\n- **Flush Latency**: Dao động ổn định trong khoảng **630.02 ms đến 951.59 ms**, sát với mức nền chuẩn ($\\sim 820.6$ ms), không ghi nhận hiện tượng tăng trôi hay timeout đạt ngưỡng 10.000 ms.\n- **Cloud Capacity & Fail Rate**: `cloud_capacity` duy trì ở mức thấp từ **0.03 đến 0.07** (so với baseline $\\sim 0.05$) và `cloud_fail_rate` giữ nguyên ở mức tuyệt đối **0.0**.\n- **Controller Action**: Nhật ký quyết định ghi nhận chuyển mode `DEGRADED` dựa hoàn toàn trên cảnh báo CUSUM của tín hiệu `queue_depth` tại $t_{rel}=1185$ và tự động hồi phục về `NORMAL` tại $t_{rel}=1830$.\n\n### 5. Khuyến nghị\n- Kiểm tra và tinh chỉnh lại độ nhạy của thuật toán CUSUM để tránh việc kích hoạt cảnh báo nhầm (false positive) đối với các biến động spike ngắn hạn, biên độ nhỏ.\n- Không cần thực hiện bất kỳ thay đổi cấu hình núm phân bố hay khởi động lại dịch vụ nào vì hệ thống đang vận hành hoàn toàn ổn định."
+ },
+ "base_case": "benign_blip_v3",
+ "repeat": 2
+}

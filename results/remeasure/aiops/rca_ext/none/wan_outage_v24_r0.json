@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v24_r0",
+ "scenario": "wan_outage",
+ "seed": 20261749,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-825-189",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 15365,
+  "output_tokens": 1489,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.3,
+  "cost_usd": 0.0083
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-825-189 bắt đầu tại t_rel = 825 giây và kết thúc tại t_rel = 3375 giây (thời gian khôi phục hoàn toàn).",
+   "queue_depth tăng tuyến tính từ 0 batch lên đỉnh 1635.87 batch tại t_rel = 3000 s với tốc độ ~0,67 batch/s, sau đó xả hết về 0 batch lúc t_rel = 3180 s với tốc độ xả ~10,5 batch/s.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~9000-10180 ms (vượt ngưỡng CRIT/WARN 5000 ms) trong suốt thời gian gián đoạn và trở về nền bình thường ~804-850 ms khi kết thúc sự cố.",
+   "Hệ thống tự động chuyển mode từ NORMAL lên CRITICAL tại t_rel = 825 s và hạ thang về NORMAL thành công tại t_rel = 3375 s nhờ cơ chế Store-and-Forward không mất dữ liệu."
+  ],
+  "impact": "Hệ thống gateway biên lưu trữ tạm thời (store-and-forward) toàn bộ dữ liệu trong hàng đợi đĩa trong suốt thời gian WAN bị ngắt kết nối (~38 phút), không làm mất mát dữ liệu IoT nhưng gây độ trễ flush lớn trước khi xả hàng đợi thành công về mức 0.",
+  "recommended_actions": [
+   "Kiểm tra tình trạng đường truyền WAN, cáp quang kết nối giữa Fog gateway và Cloud.",
+   "Kiểm tra rule netem / tc (traffic control) hoặc thiết bị định tuyến trung gian gây rớt gói tin hoặc ngắt kết nối TCP hoàn toàn.",
+   "Giám sát dung lượng ổ đĩa của các gateway biên để đảm bảo không bị đầy hàng đợi store-and-forward trong các sự cố WAN kéo dài tương tự."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident (INC-825-189)\n\n### 1. Tóm tắt\nIncident **INC-825-189** là một sự cố **wan_outage** (mất kết nối WAN hoàn toàn) xảy ra từ thời điểm $t_{rel} = 825$ s đến $t_{rel} = 3375$ s. Vòng điều khiển MAPE-K đã phát hiện và xử lý thành công, tự động chuyển trạng thái sang CRITICAL và khôi phục về NORMAL sau khi đường truyền WAN phục hồi và xả toàn bộ hàng đợi.\n\n### 2. Dòng thời gian (Timeline)\n- **$t_{rel} = 825$ s:** Hệ thống phát hiện bất thường, `queue_depth` đạt 22.1 batch (z=6.3) và `flush_latency_ms` chạm mức 9513.2 ms. Controller chuyển mode sang **CRITICAL**.\n- **$t_{rel} = 840 \\rightarrow 3000$ s:** Đường truyền WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính đều đặn từ 33.16 batch lên đỉnh **1635.87 batch** tại $t_{rel} = 3000$ s. `flush_latency_ms` duy trì ở mức publish timeout (~9000–10180 ms).\n- **$t_{rel} = 3045 \\rightarrow 3180$ s:** WAN phục hồi, hàng đợi bắt đầu xả mạnh với tốc độ ~10.5 batch/s (`queue_depth` giảm từ 1320.87 batch về 0 tuyệt đối tại $t_{rel} = 3180$ s). `flush_latency_ms` trở lại mức nền bình thường (~697–828 ms).\n- **$t_{rel} = 3375$ s:** Controller hoàn tất hạ thang và chuyển hẳn về mode **NORMAL**.\n\n### 3. Nguyên nhân gốc (Root Cause)\n**wan_outage** (Đứt kết nối WAN hoàn toàn giữa Fog gateway và Cloud). \n*Bằng chứng phân biệt:* `queue_depth` tăng tuyến tính ổn định (~0.67 batch/s trong khi lý thuyết đứt hẳn là ~0.8 batch/s) kết hợp với `flush_latency_ms` kẹt cứng ở ngưỡng timeout (~10,000 ms) và không có lỗi từ phía cloud (`cloud_fail_rate` = 0). Điều này khẳng định hoàn toàn không phải do cloud suy thoái (vì cloud suy thoái sẽ giữ queue = 0 và latency tăng dần) mà là do đứt đường truyền WAN, kích hoạt cơ chế Store-and-Forward lưu trữ dữ liệu trên đĩa.\n\n### 4. Bằng chứng định lượng\n- Đỉnh `queue_depth`: **1635.87 batch** (vượt xa ngưỡng CRIT 300).\n- Đỉnh `flush_latency_ms`: **10194.48 ms** (vượt ngưỡng WARN/CRIT 5000/15000 ms, tương ứng publish timeout).\n- Tốc độ xả hàng đợi: Từ 1624.82 batch ($t=3000$) về 0 batch ($t=3180$), đạt tốc độ xả trung bình ~10.5 batch/s.\n- Mất mát dữ liệu: **0%** nhờ cơ chế store-and-forward hoạt động chính xác.\n\n### 5. Khuyến nghị cho người vận hành\n1. Kiểm tra hạ tầng mạng WAN, thiết bị định tuyến (router) và cáp mạng kết nối từ Fog gateway tới Cloud.\n2. Kiểm tra log của các thiết bị tường lửa hoặc cấu hình `tc`/`netem` xem có quy tắc nào chặn hoặc ngắt kết nối TCP đột ngột trong khoảng thời gian trên không.\n3. Giám sát dung lượng trống trên đĩa của các gateway biên để phòng ngừa trường hợp WAN outage kéo dài làm đầy phân vùng lưu trữ store-and-forward."
+ },
+ "base_case": "wan_outage_v24",
+ "repeat": 0
+}

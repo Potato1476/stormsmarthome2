@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v16_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261741,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-325",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19134,
+  "output_tokens": 1209,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0088
+ },
+ "n_messages": 5,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~965 ms tại thời điểm t=1200 s lên đỉnh 20,997.49 ms tại t=5850 s",
+   "queue_depth duy trì ổn định ở mức 0.0 tuyệt đối trong suốt toàn bộ phiên đo từ t=1200 s đến t=6075 s",
+   "cloud_capacity dao động bình thường ở mức thấp (khoảng 0.03 đến 0.09) và không vượt ngưỡng cảnh báo (0.60)",
+   "cloud_fail_rate bằng 0 trong suốt thời gian diễn ra sự cố"
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao nghiêm trọng (đạt đỉnh gần 21 giây), tuy nhiên hệ thống store-and-forward không phải kích hoạt do WAN vẫn hoạt động (queue depth = 0), ảnh hưởng đến thời gian thực của việc đẩy dữ liệu phân tích lên cloud.",
+  "recommended_actions": [
+   "Kiểm tra tải và hiệu năng của các tiến trình/service nhận dữ liệu phía Cloud hoặc mạng kết nối WAN phụ trợ",
+   "Theo dõi sát xu hướng trôi dần của flush_latency_ms và cấu hình lại ngưỡng cảnh báo CUSUM nếu cần thiết",
+   "Kiểm tra tài nguyên phần cứng (CPU/Memory/Network I/O) trên phía Cloud EC2 hoặc service thu thập"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1215-325\n\n## Tóm tắt\nIncident **INC-1215-325** bắt đầu lúc `t=1215 s` và bị đóng cưỡng bức lúc `t=6120 s` với đỉnh mức độ **CRITICAL**. Nguyên nhân gốc được xác định là **cloud_degradation** (suy thoái cloud), khi độ trễ flush (`flush_latency_ms`) tăng trôi dạt liên tục trong khi hàng đợi (`queue_depth`) giữ nguyên ở mức 0.\n\n## Dòng thời gian\n- **t = 1200 s - 1410 s**: `flush_latency_ms` bắt đầu lệch khỏi nền (~965 ms đến 1206 ms), vượt ngưỡng CUSUM và kích hoạt incident lúc `t=1215 s`.\n- **t = 1410 s - 3600 s**: `flush_latency_ms` tăng đều đặn từ ~1,200 ms lên ~6,018 ms. `queue_depth` duy trì ở mức 0.0.\n- **t = 3600 s - 5850 s**: Độ trễ tiếp tục leo thang từ ~6,018 ms lên đỉnh điểm `20,997.49 ms` tại `t=5850 s`.\n- **t = 6120 s**: Phiên đo kết thúc và incident bị đóng cưỡng bức để phân tích.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái phía Cloud)**. \nDấu hiệu đặc trưng của nguyên nhân này là `flush_latency_ms` tăng trôi dạt dần theo thời gian trong khi `queue_depth` vẫn giữ nguyên ở mức `0.0` (WAN hoàn toàn sống, không bị đứt) và `cloud_fail_rate` bằng 0.\n\n## Bằng chứng\n1. **flush_latency_ms**: Tăng trôi liên tục từ nền khởi điểm ~965.09 ms (`t=1200 s`) lên đỉnh cao `20,997.49 ms` (`t=5850 s`).\n2. **queue_depth**: Duy trì ổn định hoàn toàn ở mức `0.0` trong suốt toàn bộ thời gian ghi nhận từ `t=1200 s` đến `t=6075 s`, chứng minh WAN không bị đứt và không có batch nào phải dồn vào hàng đợi đĩa.\n3. **cloud_capacity**: Giữ ở mức thấp từ `0.03` đến `0.09` (dưới xa ngưỡng cảnh báo 0.60), cho thấy tài nguyên bolt merge không bị quá tải cục bộ nhưng thời gian xử lý phản hồi bị suy giảm.\n4. **cloud_fail_rate**: Giữ nguyên ở mức `0.0` tuyệt đối.\n\n## Khuyến nghị\n1. Kiểm tra tài nguyên và hiệu năng của cụm Cloud EC2 / dịch vụ nhận dữ liệu phía Cloud.\n2. Kiểm tra log phía Cloud để phát hiện các điểm nghẽn cổ chai (bottleneck) xử lý dữ liệu đến.\n3. Xem xét điều chỉnh lại ngưỡng cảnh báo CUSUM hoặc tối ưu hóa băng thông truyền tải nếu hiện tượng suy thoái tiếp tục tái diễn."
+ },
+ "base_case": "cloud_degradation_v16",
+ "repeat": 0
+}

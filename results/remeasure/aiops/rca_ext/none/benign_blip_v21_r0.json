@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v21_r0",
+ "scenario": "benign_blip",
+ "seed": 20261746,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1680-441",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26482,
+  "output_tokens": 1360,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.952,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1680-441 kéo dài từ t_rel=1680 đến t_rel=2400 (720 giây).",
+   "queue_depth có các điểm spike lẻ tỏi đạt 29.69 batch tại các mốc t_rel = 1665, 1830, 2190, trong khi các thời điểm khác hoàn toàn bằng 0.0 (baseline mean = 0.00018).",
+   "flush_latency_ms dao động bình thường quanh nền ~700-1000 ms (mean baseline = 815.11 ms), không có hiện tượng timeout WAN hay trôi tăng dần của cloud.",
+   "cloud_capacity ổn định ở mức thấp ~0.03 - 0.07 (baseline mean = 0.051), cloud_fail_rate giữ nguyên ở mức 0.0.",
+   "CUSUM detector ghi nhận drift tích luỹ vượt 8.0σ ở tín hiệu queue_depth kích hoạt chuyển mode sang DEGRADED tại t_rel=1680, và hạ thang về NORMAL tại t_rel=2400."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống hay mất dữ liệu; đây là các điểm spike giả định/nhỏ lẻ kích hoạt nhầm CUSUM detector của vòng điều khiển MAPE-K.",
+  "recommended_actions": [
+   "Kiểm tra độ nhạy và cấu hình ngưỡng CUSUM detector cho tín hiệu queue_depth để tránh kích hoạt nhầm (false positive) khi các spike ngắn hạn xuất hiện.",
+   "Theo dõi log thu thập dữ liệu gateway biên xem có hiện tượng nghẽn tạm thời hoặc flush trễ đúng các thời điểm t_rel 1665, 1830, 2190 hay không."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1680-441\n\n### Tóm tắt\nIncident `INC-1680-441` ghi nhận trạng thái đỉnh là `DEGRADED` từ thời điểm `t_rel = 1680` đến `2400` (tổng thời gian 720 giây). Sau khi kiểm tra toàn diện các tín hiệu vận hành, hệ thống **không ghi nhận sự cố hạ tầng thực sự** nào (WAN và Cloud hoàn toàn bình thường). Nguyên nhân gốc là do CUSUM detector nhạy cảm với các điểm spike đơn lẻ của hàng đợi (`queue_depth`), dẫn đến việc kích hoạt chuyển mode nhầm (false positive).\n\n### Dòng thời gian\n- **t_rel = 1665**: `queue_depth` xuất hiện spike ngắn đạt `29.69` batch.\n- **t_rel = 1680**: Vòng điều khiển CUSUM phát hiện drift tích luỹ vượt `8.0σ` trên tín hiệu `queue_depth`, chuyển mode từ `NORMAL` sang `DEGRADED` và mở incident.\n- **t_rel = 1830 & 2190**: `queue_depth` tiếp tục ghi nhận hai spike ngắn ở mức `29.69` batch.\n- **t_rel = 2400**: Hết thời gian giữ trạng thái, controller hạ thang thành công về `NORMAL` và đóng incident.\n\n### Nguyên nhân gốc\n`no_incident` (Đây là một trường hợp báo động giả / false positive do CUSUM detector phản ứng với các dao động spike ngắn hạn của hàng đợi `queue_depth`, không phải sự cố WAN hay Cloud).\n\n### Bằng chứng\n1. **Queue Depth**: Hầu hết các thời điểm queue ở mức tuyệt đối `0.0`, chỉ xuất hiện 3 điểm spike đơn lẻ đạt `29.69` batch tại `t_rel = 1665, 1830, 2190` (baseline mean = `0.00018`).\n2. **Flush Latency**: Duy trì ổn định trong dải bình thường từ `611.57 ms` đến `1047.6 ms` (baseline mean = `815.11 ms`), không có hiện tượng kẹt timeout WAN (~10.000 ms) hay trôi tăng dần.\n3. **Cloud Metrics**: `cloud_capacity` dao động ổn định từ `0.03` đến `0.07` (nền ~`0.05`), và `cloud_fail_rate` giữ vững ở mức `0.0`.\n4. **Controller Decisions**: Quyết định chuyển mode sang `DEGRADED` tại `t_rel = 1680` dựa hoàn toàn vào cảnh báo CUSUM drift tích luỹ vượt `8.0σ` của `queue_depth`.\n\n### Khuyến nghị\n1. Tinh chỉnh lại tham số ngưỡng hoặc độ nhạy của CUSUM detector đối với `queue_depth` để tránh trigger nhầm các spike ngắn hạn không ảnh hưởng đến toàn hệ thống.\n2. Kiểm tra tiến trình flush định kỳ tại các gateway biên xem nguyên nhân gây ra các spike `29.69` batch ngắn ngủi tại các mốc thời gian trên."
+ },
+ "base_case": "benign_blip_v21",
+ "repeat": 0
+}

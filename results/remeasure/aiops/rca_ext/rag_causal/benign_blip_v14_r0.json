@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v14_r0",
+ "scenario": "benign_blip",
+ "seed": 20261739,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1260-422",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 16678,
+  "output_tokens": 1262,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0082
+ },
+ "n_messages": 5,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.867,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1260-422 tồn dư ngắn trong khoảng t_rel từ 1245s đến 1260s với queue_depth đạt đỉnh 19.08 batch, trong khi ngưỡng cảnh báo là WARN >= 30 batch.",
+   "Tín hiệu flush_latency_ms dao động quanh mức bình thường 711-912 ms (baseline trung bình là 811.2 ms), hoàn toàn không có hiện tượng timeout hay tăng cao.",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate duy trì hoàn toàn ổn định (capacity nền ~0.05, fail_rate = 0.0).",
+   "Engine CUSUM ghi nhận drift tích luỹ đạt z = 3.0 (vượt 8.0σ) chỉ trong một thoáng ngắn, kích hoạt chế độ DEGRADED từ t_rel=1260s đến t_rel=1680s trước khi tự động hạ thang về NORMAL mà không có sự cố thực tế ở hạ tầng."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hoặc người dùng; đây là một cảnh báo giả (false positive) do dao động thống kê ngắn hạn của bộ phát hiện CUSUM.",
+  "recommended_actions": [
+   "Không cần hành động can thiệp khẩn cấp nào do hệ thống tự phục hồi về trạng thái NORMAL và các chỉ số vận hành hoàn toàn bình thường.",
+   "Theo dõi độ nhạy của thuật toán CUSUM đối với tín hiệu queue_depth để giảm thiểu các cảnh báo giả (false positive) tương tự trong tương lai."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident: INC-1260-422\n\n### 1. Tóm tắt\nIncident **INC-1260-422** được ghi nhận bắt đầu lúc `t_rel = 1260s` và kết thúc, đóng lúc `t_rel = 1680s` với trạng thái đỉnh là `DEGRADED`. Qua kiểm tra dữ liệu đo đạc chi tiết qua các tool, đây là một **cảnh báo giả (false positive)** do bộ phát hiện thống kê CUSUM nhạy cảm với một dao động nhỏ cực kỳ ngắn hạn của hàng đợi (`queue_depth`). Không có sự cố hạ tầng WAN hay Cloud nào xảy ra.\n\n### 2. Dòng thời gian\n- **t_rel = 1005s – 1230s**: Các chỉ số vận hành hoàn toàn ổn định (`queue_depth = 0.0`, `flush_latency_ms` dao động quanh mức nền ~728–823 ms).\n- **t_rel = 1245s – 1260s**: Thuật toán CUSUM ghi nhận một nhịp drift tích luỹ đạt giá trị `z = 3.0` với `queue_depth` nhích nhẹ lên mức `19.08 batch` (dưới ngưỡng cảnh báo WARN là 30 batch).\n- **t_rel = 1260s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên phiếu cảnh báo từ CUSUM.\n- **t_rel = 1275s**: `queue_depth` ngay lập tức trở về `0.0 batch` và duy trì ổn định suốt thời gian sau đó.\n- **t_rel = 1680s**: Hết chu kỳ hysteresis (đủ phiếu hạ thang), controller tự động đưa hệ thống trở lại trạng thái `NORMAL`.\n\n### 3. Nguyên nhân gốc\n- **no_incident** (Không có sự cố thực tế): Hệ thống hoàn toàn bình thường. Sự kiện kích hoạt incident chỉ là một biến động thống kê ngẫu nhiên (blip) trong thời gian ngắn dưới ngưỡng nghiêm ngặt của hệ thống.\n\n### 4. Bằng chứng\n- `queue_depth` đạt đỉnh thoáng qua ở mức `19.08 batch` tại `t_rel = 1245s–1260s` (chưa đạt ngưỡng `WARN >= 30` hay `CRIT >= 300`).\n- `flush_latency_ms` ổn định ở mức trung bình `811.2 ms` (dao động thực tế trong incident từ `711.71 ms` đến `912.31 ms`), không hề xuất hiện hiện tượng tăng cao hay timeout (`10000 ms`).\n- `cloud_capacity` duy trì ở nền `~0.05` và `cloud_fail_rate = 0.0`.\n- Nhật ký quyết định (`read_decisions`) xác nhận controller chuyển mode do CUSUM báo drift `z = 3.0` nhưng tự động phục hồi về `NORMAL` tại `t_rel = 1680s`.\n\n### 5. Khuyến nghị\n- Không cần thực hiện bất kỳ thao tác can thiệp phần cứng hoặc mạng nào.\n- Xem xét tinh chỉnh tham số độ nhạy của CUSUM trên tín hiệu `queue_depth` nếu hiện tượng cảnh báo giả lặp lại nhiều lần."
+ },
+ "base_case": "benign_blip_v14",
+ "repeat": 0
+}

@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v19_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261744,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-930-336",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 32547,
+  "output_tokens": 1572,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.8,
+  "cost_usd": 0.0137
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.684,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi từ nền ~800 ms (760.42 ms lúc t=0) lên đỉnh 20,997.50 ms (tại t=3675s) và duy trì ở mức cao ~20,000 ms.",
+   "queue_depth giữ nguyên tuyệt đối ở 0.0 trong suốt phiên đo (từ t=0 đến t=5850s).",
+   "cloud_capacity dao động ổn định ở mức thấp ~0.04-0.07 và cloud_fail_rate = 0.",
+   "Controller ghi nhận incident chuyển mode DEGRADED tại t=930s (CUSUM drift vượt 8.0σ) và CRITICAL tại t=3000s (flush_latency_ms = 14,104.62 ms >= rào 5000 ms)."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao kỷ lục (đạt đỉnh gần 21 giây), kích hoạt chế độ CRITICAL của hệ thống điều khiển MAPE-K; tuy nhiên không xảy ra mất dữ liệu hay tích hàng đợi store-and-forward (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng kết nối mạng WAN giữa gateway biên và cloud (băng thông, độ trễ định tuyến, QoS).",
+   "Kiểm tra tải và khả năng tiếp nhận yêu cầu phía cloud (EC2/Load Balancer/API Gateway) vì đây là hiện tượng suy thoái cloud (cloud degradation) điển hình khi WAN vẫn sống và queue không tăng.",
+   "Theo dõi cấu hình núm phân bố GZIP và flush batch của controller để tối ưu hóa lưu lượng khi cloud xử lý chậm."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-930-336\n\n## Tóm tắt\nIncident INC-930-336 được ghi nhận mở từ thời điểm $t = 930$s và bị đóng cưỡng bức lúc $t = 5865$s với đỉnh mức mode là CRITICAL. Dựa trên phân tích dữ liệu telemetry thực tế, nguyên nhân gốc rễ của sự cố là **cloud_degradation** (suy thoái cloud).\n\n## Dòng thời gian\n- **t = 0s - 900s**: Hệ thống hoạt động bình thường, `flush_latency_ms` dao động quanh mức nền ~800 ms (`760.42 ms` tại t=0), `queue_depth` = 0.0, `cloud_capacity` ổn định ở mức ~0.04 - 0.06.\n- **t = 1020s**: `flush_latency_ms` bắt đầu khởi phát tăng trôi khỏi nền (vượt 4.0σ).\n- **t = 930s**: Controller phát hiện drift CUSUM vượt 8.0σ của `flush_latency_ms` và chuyển mode từ NORMAL sang DEGRADED.\n- **t = 3000s**: Controller ghi nhận `flush_latency_ms` đạt `14,104.62 ms` (vượt ngưỡng cảnh báo 5000 ms), chuyển mode lên CRITICAL.\n- **t = 3675s**: `flush_latency_ms` đạt đỉnh `20,997.50 ms` và duy trì ở mức cao ~20,000 ms cho đến cuối phiên đo.\n\n## Nguyên nhân gốc\n**Cloud degradation (Suy thoái cloud)**. \nBằng chứng phân biệt then chốt:\n1. `queue_depth` duy trì hoàn toàn bằng **0.0 tuyệt đối** trong suốt toàn bộ phiên đo, chứng tỏ kết nối WAN hoàn toàn thông suốt, không bị đứt và không cần dùng đến store-and-forward.\n2. `flush_latency_ms` tăng trôi liên tục từ nền ~800 ms lên đỉnh ~21,000 ms, phản ánh việc các yêu cầu flush vẫn đi qua được WAN nhưng bị kẹt/xử lý chậm phía cloud.\n\n## Bằng chứng số liệu\n- Đỉnh `flush_latency_ms`: `20,997.50 ms` (tại t=3675s).\n- `queue_depth`: Luôn bằng `0.0` từ t=0 đến t=5850s.\n- `cloud_capacity`: Duy trì ở mức thấp ổn định (`0.04 - 0.07`), `cloud_fail_rate` = 0.\n- Các quyết định controller: Chuyển DEGRADED tại t=930s (`flush_latency_ms` = 993.19 ms) và CRITICAL tại t=3000s (`flush_latency_ms` = 14,104.62 ms).\n\n## Khuyến nghị\n1. Kiểm tra tài nguyên và hiệu năng của các dịch vụ nhận dữ liệu phía cloud (EC2, Load Balancer, Bolt merge workers).\n2. Kiểm tra đường truyền WAN và cấu hình timeout kết nối HTTP/MQTT phía cloud.\n3. Xem xét điều chỉnh núm phân bố GZIP hoặc batch size nếu tình trạng suy thoái cloud kéo dài."
+ },
+ "base_case": "cloud_degradation_v19",
+ "repeat": 2
+}

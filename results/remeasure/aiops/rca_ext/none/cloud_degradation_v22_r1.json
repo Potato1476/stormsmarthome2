@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v22_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261747,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1215-334",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 26986,
+  "output_tokens": 1531,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0119
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.706,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800 ms lúc t=1005 s lên đỉnh 20,981.9 ms (đạt 20,973.7 ms lúc t=5145 s), vượt xa ngưỡng CRIT (>= 15000 ms).",
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 xuyên suốt toàn bộ thời gian sự cố (từ t=1005 s đến t=5340 s).",
+   "cloud_capacity dao động ổn định ở mức thấp (mean ~0.051) và cloud_fail_rate duy trì ở mức 0.0 tuyệt đối.",
+   "Controller ghi nhận chuyển trạng thái sang DEGRADED tại t=1215 s do CUSUM phát hiện drift flush_latency_ms, và leo thang lên CRITICAL tại t=3825 s khi flush_latency_ms đạt 13,246.1 ms (vượt ngưỡng WARN/CRIT)."
+  ],
+  "impact": "Độ trễ truyền tải dữ liệu flush lên cloud tăng rất cao (đỉnh ~21 giây), ảnh hưởng nghiêm trọng đến tính thời gian thực của hệ thống Fog-Cloud nhưng không gây mất dữ liệu nhờ hàng đợi không phải kích hoạt (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng kết nối mạng WAN giữa các fog gateway và cloud (băng thông, độ trễ đường truyền, gói tin bị rơi).",
+   "Kiểm tra tải trên tài nguyên mạng hoặc router biên.",
+   "Xem xét điều chỉnh núm phân bố GZIP hoặc cấu hình flush nếu cần thiết để giảm tải đường truyền WAN."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1215-334\n\n## 1. Tóm tắt\nIncident `INC-1215-334` được hệ thống MAPE-K ghi nhận bắt đầu từ thời điểm `t = 1215 s` và kéo dài đến khi phiên đo kết thúc tại `t = 5340 s` (đóng cưỡng bức). Sự cố đạt mức đỉnh `CRITICAL` do tín hiệu `flush_latency_ms` tăng trôi dạt liên tục và vượt ngưỡng nghiêm trọng.\n\n## 2. Dòng thời gian\n- **t = 1005 s – 1215 s**: Hệ thống bắt đầu có dấu hiệu tăng độ trễ flush (`flush_latency_ms` tăng từ ~830 ms lên ~1132 ms). `queue_depth` giữ nguyên ở mức `0.0`.\n- **t = 1215 s**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` sau khi bộ phát hiện CUSUM báo cáo drift tích lũy của `flush_latency_ms` vượt `8.0σ` (giá trị ghi nhận `1052.5 ms`, Z = 1.38).\n- **t = 2925 s**: `flush_latency_ms` vượt mốc 5,000 ms (`5674.8 ms`), bước vào ngưỡng cảnh báo WARN.\n- **t = 3825 s**: Controller leo thang lên mức `CRITICAL` khi `flush_latency_ms` đạt `13246.1 ms` (vượt ngưỡng WARN/CRIT).\n- **t = 4065 s – 5340 s**: `flush_latency_ms` vượt ngưỡng CRIT (`>= 15000 ms`), đạt đỉnh cao nhất là `20981.9 ms` tại `t = 5145 s` trước khi kết thúc phiên.\n\n## 3. Nguyên nhân gốc\nNguyên nhân gốc của sự cố là **WAN degradation** (suy thoái mạng WAN). \n- Bằng chứng phân biệt: `flush_latency_ms` tăng trôi dạt liên tục và đạt mức rất cao (lên tới ~21 giây), trong khi `queue_depth` vẫn duy trì hoàn toàn ở mức `0.0` (không có dữ liệu dồn ứ trong hàng đợi) và các chỉ số phía cloud hoàn toàn bình thường (`cloud_capacity` ổn định ~0.05, `cloud_fail_rate` = 0.0). Điều này chứng tỏ kết nối WAN chưa đứt hẳn (vẫn đẩy được dữ liệu lên cloud nên queue không tăng), nhưng đường truyền đã bị suy giảm nghiêm trọng khiến thời gian phản hồi/flush tăng cao đột biến.\n\n## 4. Bằng chứng (Dữ liệu định lượng)\n- **flush_latency_ms**: Tăng từ nền `830.35 ms` (`t=1005 s`) lên đỉnh `20981.9 ms` (`t=5145 s`), vượt xa ngưỡng CRIT (`>= 15000 ms`).\n- **queue_depth**: Duy trì tuyệt đối ở mức `0.0` xuyên suốt từ `t=1005 s` đến `t=5340 s`.\n- **cloud_capacity & cloud_fail_rate**: `cloud_capacity` dao động bình thường quanh mean `~0.051`, `cloud_fail_rate` giữ nguyên ở mức `0.0`.\n- **Quyết định Controller**: Chuyển `DEGRADED` tại `t=1215 s` và leo thang `CRITICAL` tại `t=3825 s`.\n\n## 5. Khuyến nghị\n- Kiểm tra hạ tầng mạng WAN kết nối giữa các fog gateway và cloud (kiểm tra băng thông, nhiễu đường truyền, cấu hình `tc/netem`).\n- Kiểm tra tải trên các thiết bị mạng biên hoặc router trung gian.\n- Xem xét điều chỉnh các núm phân bố nén dữ liệu (ví dụ: tăng mức nén GZIP) để giảm dung lượng gói tin truyền tải trên nền mạng đang bị suy thoái."
+ },
+ "base_case": "cloud_degradation_v22",
+ "repeat": 1
+}

@@ -1,0 +1,48 @@
+{
+ "case": "cloud_degradation_v18_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261743,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-960-321",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18806,
+  "output_tokens": 1630,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng liên tục từ mức nền ~800 ms (tại t=0 s là 817.59 ms) lên vượt ngưỡng warning 5000 ms vào t=2175 s (5059.0 ms) và đạt đỉnh 20997.78 ms (tại t=4275 s là 20932.29 ms)",
+   "queue_depth duy trì hoàn toàn bằng 0.0 xuyên suốt toàn bộ phiên đo (từ t=0 s đến t=5850 s)",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.09, trung bình ~0.05) không vượt ngưỡng quá tải (0.60/0.85)",
+   "Controller chuyển mode từ NORMAL sang DEGRADED lúc t=960 s do flush_latency_ms vượt ngưỡng CUSUM, và leo thang lên CRITICAL lúc t=2925 s khi flush_latency_ms đạt 13778.94 ms"
+  ],
+  "impact": "Độ trễ gửi dữ liệu (flush latency) lên cloud tăng cao nghiêm trọng (đạt đỉnh ~21 giây), làm chậm trễ quá trình truyền dữ liệu thời gian thực lên tầng cloud. Tuy nhiên, nhờ cơ chế store-and-forward và WAN vẫn duy trì kết nối (queue_depth giữ nguyên ở 0), hệ thống không bị mất dữ liệu và các gateway vẫn truyền được dữ liệu trực tiếp mà không cần dùng đến hàng đợi đĩa cục bộ.",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng và đường truyền mạng WAN giữa các gateway biên và tầng cloud để tìm nguyên nhân gây suy thoái độ trễ mạng",
+   "Kiểm tra tài nguyên mạng và băng thông WAN (thực hiện kiểm tra tc/netem hoặc ping/traceroute từ gateway đến endpoint cloud)",
+   "Theo dõi các dịch vụ nhận dữ liệu (ingest/broker MQTT) phía Cloud EC2 xem có hiện tượng nghẽn mạng tầng giao vận hoặc giới hạn băng thông không",
+   "Cân nhắc điều chỉnh các núm phân bố GZIP hoặc chu kỳ flush nếu hiện tượng suy thoái mạng kéo dài"
+  ],
+  "report_vi": "# Báo cáo Sự cố (Incident INC-960-321)\n\n## 1. Tóm tắt\nIncident **INC-960-321** được vòng điều khiển MAPE-K phát hiện lúc `t = 960 s` do tín hiệu `flush_latency_ms` leo thang vượt ngưỡng CUSUM. Hệ thống chuyển từ mode `NORMAL` sang `DEGRADED` tại `t = 960 s` và tiếp tục leo thang lên `CRITICAL` tại `t = 2925 s`. Sự cố kéo dài đến hết phiên đo và bị đóng cưỡng bức lúc `t = 5865 s`. Nguyên nhân gốc rễ là **cloud_degradation** (cloud/mạng phía cloud suy thoái làm độ trễ tăng cao dần).\n\n## 2. Dòng thời gian (Timeline)\n- **t = 0 s – 900 s**: Hệ thống hoạt động bình thường ở mode `NORMAL`. `flush_latency_ms` dao động ổn định quanh mức nền từ `740.63 ms` đến `981.36 ms`. `queue_depth = 0.0`.\n- **t = 960 s**: `flush_latency_ms` tăng lên `1057.79 ms`, kích hoạt cảnh báo CUSUM (drift vượt 8.0σ). Controller chuyển mode sang `DEGRADED`.\n- **t = 2175 s**: `flush_latency_ms` vượt ngưỡng cảnh báo `5000 ms`, đạt `5059.0 ms`.\n- **t = 2925 s**: `flush_latency_ms` đạt `13778.94 ms`. Controller chuyển mode lên `CRITICAL`.\n- **t = 3225 s – 5850 s**: `flush_latency_ms` đạt đỉnh và duy trì ở mức cao bão hòa ~20,000 ms (đỉnh cao nhất ghi nhận là `20997.78 ms` tại `t = 4275 s`). `queue_depth` vẫn giữ nguyên ở mức `0.0`.\n\n## 3. Nguyên nhân gốc (Root Cause)\nChẩn đoán: **cloud_degradation** (Suy thoái Cloud/Mạng WAN trung gian). \n- *Lý do loại trừ WAN đứt*: Mặc dù `flush_latency_ms` tăng rất cao (đạt timeout ~20s), nhưng `queue_depth` duy trì hoàn toàn bằng `0.0` trong suốt toàn bộ phiên đo. Theo quy tắc phân biệt, queue bằng 0 kết hợp với flush latency trôi tăng dần chứng tỏ WAN vẫn sống và các gateway vẫn đẩy dữ liệu trực tiếp được (không bị dồn vào hàng đợi đĩa), nhưng phản hồi từ phía cloud/mạng bị chậm trễ nghiêm trọng.\n- *Lý do loại trừ Cloud quá tải tính toán*: Chỉ số `cloud_capacity` duy trì ổn định ở mức rất thấp (`~0.04 – 0.09`), hoàn toàn cách xa các ngưỡng cảnh báo (`0.60` và `0.85`), cho thấy bolt merge phía cloud không bị quá tải CPU/xử lý, mà vấn đề nằm ở độ trễ đường truyền hoặc tầng tiếp nhận mạng.\n\n## 4. Bằng chứng (Evidence)\n- `flush_latency_ms` tăng liên tục từ mức nền ~800 ms lên `5059.0 ms` (t = 2175 s) và đạt đỉnh `20997.78 ms`.\n- `queue_depth` = `0.0` xuyên suốt từ t = 0 s đến t = 5850 s.\n- `cloud_capacity` ổn định ở mức trung bình `0.05`.\n- Controller ghi nhận chuyển mode tại `t = 960 s` (DEGRADED) và `t = 2925 s` (CRITICAL).\n\n## 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra chất lượng đường truyền WAN và các thiết bị định tuyến trung gian kết nối gateway biên với Cloud.\n2. Kiểm tra trạng thái mạng, tường lửa hoặc các giới hạn băng thông (network throttling) phía Cloud EC2.\n3. Theo dõi log của MQTT broker / ingest service phía cloud để phát hiện các điểm nghẽn cổ chai ở tầng giao vận."
+ },
+ "base_case": "cloud_degradation_v18",
+ "repeat": 0
+}

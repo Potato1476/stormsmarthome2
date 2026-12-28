@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v8_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261733,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-615-217",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 14128,
+  "output_tokens": 1378,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.1,
+  "cost_usd": 0.0077
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng đều đặn từ t=600s (3.8 batch) và đạt đỉnh 410.12 batch vào t=2190s, với tốc độ tăng tuyến tính ~0.25 batch/s.",
+   "flush_latency_ms dao động trong khoảng 1,500 ms đến 4,357.51 ms (cao hơn hẳn baseline trung bình 791.61 ms nhưng chưa chạm mức timeout 10,000 ms).",
+   "Hệ thống tự động chuyển mode từ NORMAL sang DEGRADED lúc t=615s, lên CRITICAL lúc t=1680s (khi queue_depth vượt ngưỡng cảnh báo 277.21 batch >= 30), và tự động hồi phục về NORMAL lúc t=2445s sau khi WAN được khôi phục và xả queue thành công."
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 410.12 batch do sự suy giảm băng thông WAN, nhưng không có dữ liệu nào bị mất nhờ cơ chế store-and-forward cục bộ. Latency tăng cao trong suốt thời gian sự cố (1,5s - 4,3s).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa biên (fog) và cloud (chất lượng cáp, băng thông, routing, hiện tượng nghẽn mạng).",
+   "Kiểm tra các núm phân bố và thông số cấu hình QoS/traffic shaper (tc/netem) nếu có áp dụng giả lập mạng.",
+   "Theo dõi log của MQTT broker và service fog-cloud để đảm bảo không có lỗi kết nối cục bộ."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-615-217\n\n### 1. Tóm tắt\nIncident **INC-615-217** ghi nhận sự cố suy giảm mạng WAN (`wan_degradation`) kéo dài từ giây thứ **615** đến giây thứ **2445** (tổng thời gian ~1830 giây). Hệ thống MAPE-K đã phát hiện bất thường, chuyển mode qua DEGRADED và CRITICAL, đồng thời tự động khôi phục hoàn toàn về NORMAL sau khi sự cố WAN chấm dứt.\n\n### 2. Dòng thời gian (Timeline)\n- **t = 510s - 570s**: Hệ thống hoạt động bình thường (`queue_depth = 0`, `flush_latency_ms ~740-906 ms`).\n- **t = 615s**: Phát hiện bất thường z-score, controller chuyển mode từ `NORMAL` sang `DEGRADED`. `queue_depth` bắt đầu tích lũy (3.8 batch), `flush_latency_ms` tăng lên 2,281.95 ms.\n- **t = 1680s**: `queue_depth` đạt 277.21 batch, vượt ngưỡng WARN (>= 30), controller leo thang lên `CRITICAL`.\n- **t = 2190s**: `queue_depth` đạt đỉnh cao nhất **410.12 batch**, `flush_latency_ms` đạt **4,357.51 ms**.\n- **t = 2220s - 2250s**: WAN phục hồi, hàng đợi được xả sạch (`queue_depth` giảm từ 252.62 về 0.0 batch), `flush_latency_ms` trở về mức nền bình thường (~786 ms).\n- **t = 2445s**: Controller hạ thang và đóng incident, đưa hệ thống trở về trạng thái `NORMAL`.\n\n### 3. Nguyên nhân gốc\n- **Nguyên nhân**: `wan_degradation` (WAN suy thoái).\n- **Phân tích**: \n  - `queue_depth` tăng liên tục nhưng không theo tốc độ đứt hẳn tuyệt đối (~0.8/s), mà tăng đều đặn từ t=600s đến t=2190s (~0.25 batch/s).\n  - `flush_latency_ms` dao động cao trong khoảng 1,5s đến 4,3s (trên baseline ~791ms) nhưng **không đạt mức timeout 10,000 ms** (đặc trưng của `wan_outage`). Điều này chứng tỏ đường truyền WAN vẫn còn sống nhưng bị nghẽn/suy giảm nghiêm trọng, các gói tin vẫn qua được nhưng chậm.\n\n### 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ 0 lên đỉnh **410.12 batch** tại t=2190s.\n- `flush_latency_ms` dao động cao, đạt đỉnh **4,357.51 ms** (so với baseline trung bình **791.61 ms**).\n- Nhật ký quyết định ghi nhận chuyển mode: `NORMAL` -> `DEGRADED` (t=615s) -> `CRITICAL` (t=1680s) -> `DEGRADED` (t=2325s) -> `NORMAL` (t=2445s).\n\n### 5. Khuyến nghị (Recommended Actions)\n1. Kiểm tra băng thông, chất lượng đường truyền WAN và các thiết bị định tuyến trung gian.\n2. Kiểm tra log mạng và cấu hình QoS/Traffic Shaper trên gateway biên.\n3. Giám sát tài nguyên mạng Cloud EC2 và MQTT broker để loại trừ khả năng quá tải phía nhận."
+ },
+ "base_case": "wan_degradation_v8",
+ "repeat": 1
+}

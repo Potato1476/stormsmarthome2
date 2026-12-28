@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v16_r1",
+ "scenario": "wan_outage",
+ "seed": 20261741,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1050-178",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19659,
+  "output_tokens": 1488,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.2,
+  "cost_usd": 0.0096
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch ở t_rel = 990 lên đỉnh 1953.06 batch tại t_rel = 3240 (tốc độ tích lũy ~0.86 batch/s, đặc trưng của WAN đứt hẳn)",
+   "flush_latency_ms kẹt ở mức publish timeout xấp xỉ 8000–9652 ms (đạt đỉnh 9652.84 ms tại t_rel = 2340) trong suốt thời gian gián đoạn",
+   "Hệ thống store-and-forward hoạt động chính xác: queue giảm từ 1927.02 batch (t_rel = 3240) về 0.0 batch (t_rel = 3465) với tốc độ xả ~10.5 batch/s khi kết nối hồi phục",
+   "Không có bất thường ở cloud_capacity và cloud_fail_rate (capacity duy trì nền ~0.048, fail_rate = 0.0)"
+  ],
+  "impact": "Sự cố gián đoạn WAN hoàn toàn kéo dài từ t_rel = 1035 đến khoảng t_rel = 3465 (~2430 giây), khiến dữ liệu phải lưu trữ tạm thời trên đĩa (store-and-forward) đạt đỉnh gần 1953 batch trước khi được xả thành công về 0 mà không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra kết nối mạng WAN, cáp quang hoặc thiết bị định tuyến giữa gateway biên và Cloud",
+   "Kiểm tra trạng thái cấu hình firewall hoặc quy tắc tc/netem (nếu đang chạy môi trường thử nghiệm giả lập mạng)",
+   "Giám sát logs của MQTT broker và module flush để đảm bảo cơ chế store-and-forward và drain hoạt động ổn định khi hồi phục"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1050-178\n\n## 1. Tóm tắt\nIncident **INC-1050-178** được hệ thống MAPE-K ghi nhận ở mức độ **CRITICAL** từ thời điểm `t_rel = 1050` đến `3660` (tổng thời gian ~2610 giây). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc dữ liệu phải tích lũy trong hàng đợi đĩa (store-and-forward) và các lần flush lên cloud gặp lỗi timeout. Cơ chế store-and-forward hoạt động hoàn hảo, không có hiện tượng mất dữ liệu (data loss = 0).\n\n## 2. Dòng thời gian sự kiện\n- **t_rel = 900 – 990**: Hệ thống vận hành bình thường (`queue_depth = 0.0`, `flush_latency_ms ~ 673–767 ms`).\n- **t_rel = 1035**: Khởi phát đồng thời độ lệch tín hiệu (`queue_depth` bắt đầu tăng lên 13.02 batch, `flush_latency_ms` vọt lên 8987.06 ms).\n- **t_rel = 1050**: Controller mở incident, chuyển mode từ `NORMAL` sang `CRITICAL` do `queue_depth = 26.04` (z = 6.33) và `flush_latency_ms = 8383.12 ms` (vượt ngưỡng cảnh báo >= 5000 ms).\n- **t_rel = 1080 – 3240**: `queue_depth` tăng tuyến tính đều đặn từ 52.08 batch lên đỉnh **1953.06 batch** (`t_rel = 3240`), trong khi `flush_latency_ms` duy trì ổn định ở mức timeout (~8000–9652 ms).\n- **t_rel = 3285 – 3465**: Kết nối WAN hồi phục. Hàng đợi được xả nhanh chóng về `0.0` batch (`t_rel = 3465`) với tốc độ xả ~10.5 batch/s, độ trễ flush trở về mức bình thường (~726–878 ms).\n- **t_rel = 3540 – 3660**: Controller hạ thang trạng thái dần từ `CRITICAL` về `DEGRADED` rồi về `NORMAL` khi hệ thống ổn định hoàn toàn.\n\n## 3. Nguyên nhân gốc rễ\n- **wan_outage (WAN đứt hẳn)**: Bằng chứng rõ ràng qua tốc độ tăng hàng đợi (~0.86 batch/s) kết hợp với độ trễ flush bị kẹt ở ngưỡng timeout (~9.6 giây). `cloud_capacity` và `cloud_fail_rate` hoàn toàn không có bất thường, loại trừ khả năng lỗi từ phía cloud.\n\n## 4. Bằng chứng định lượng\n- `queue_depth` tăng tuyến tính từ `0.0` batch lên đỉnh `1953.06` batch.\n- `flush_latency_ms` nhảy vọt từ nền `~800 ms` lên mức timeout từ `8383.12 ms` đến đỉnh `9652.84 ms`.\n- Tốc độ xả queue khi hồi phục đạt ~10.5 batch/s, đưa `queue_depth` về `0.0` tại `t_rel = 3465`.\n\n## 5. Khuyến nghị\n1. **Kiểm tra hạ tầng mạng WAN**: Kiểm tra cáp, đường truyền internet, thiết bị router/gateway kết nối đến Cloud.\n2. **Kiểm tra công cụ giả lập mạng**: Nếu đây là môi trường test, kiểm tra cấu hình `tc`/`netem` có bị ngắt kết nối nhân tạo hay không.\n3. **Giám sát module Store-and-Forward**: Đảm bảo cơ chế drain tiếp tục hoạt động trơn tru trong các sự cố mạng tương tự."
+ },
+ "base_case": "wan_outage_v16",
+ "repeat": 1
+}

@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v23_r1",
+ "scenario": "benign_blip",
+ "seed": 20261748,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-3075-462",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 26106,
+  "output_tokens": 1327,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth có giá trị đỉnh duy nhất là 22.77 batch tại t_rel = 3060, 3165, và 3285 s, nhưng trong toàn bộ thời gian còn lại queue_depth giữ nguyên mức 0.0 batch.",
+   "flush_latency_ms dao động bình thường quanh nền mean = 770.58 ms (biến động từ 606.92 ms đến 960.71 ms), hoàn toàn không có hiện tượng timeout hay tăng trôi.",
+   "cloud_capacity duy trì ổn định ở mức nền mean = 0.048 (dao động từ 0.02 đến 0.07).",
+   "cloud_fail_rate bằng 0.0 tuyệt đối trong suốt thời gian diễn ra sự cố.",
+   "Cục bộ CUSUM ghi nhận drift tích lũy vượt 8.0σ dẫn đến việc chuyển mode tạm thời sang DEGRADED tại t_rel = 3075 s nhưng không có sự cố thực tế xảy ra trong hệ thống."
+  ],
+  "impact": "Không có tác động tiêu cực đến hệ thống; dữ liệu không bị mất mát và các dịch vụ hoạt động hoàn toàn bình thường.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm của thuật toán phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive).",
+   "Không cần thực hiện thao tác can thiệp phần cứng hoặc khởi động lại dịch vụ."
+  ],
+  "report_vi": "### Báo cáo điều tra Incident INC-3075-462\n\n#### 1. Tóm tắt\nIncident `INC-3075-462` được ghi nhận từ `t_rel = 3075` đến `3585` s với peak mode đạt `DEGRADED`. Tuy nhiên, kết quả điều tra chi tiết qua các công cụ đo lường cho thấy đây là một sự cố giả (false positive) do thuật toán CUSUM kích hoạt cảnh báo dựa trên drift tích lũy, trong khi các chỉ số vận hành thực tế hoàn toàn bình thường.\n\n#### 2. Dòng thời gian\n- **t_rel = 3000 – 3045 s**: Hệ thống hoạt động ổn định, `queue_depth = 0.0`, `flush_latency_ms` dao động bình thường quanh ~777 – 876 ms.\n- **t_rel = 3060 s**: `queue_depth` ghi nhận một đỉnh đơn lẻ đạt `22.77` batch (sau đó lập tức trở về `0.0`).\n- **t_rel = 3075 s**: Vòng điều khiển chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt `8.0σ` trên tín hiệu `queue_depth`.\n- **t_rel = 3165 s và 3285 s**: Xuất hiện thêm hai lần `queue_depth` đạt `22.77` batch trong thoáng chốc trước khi trở về `0.0`.\n- **t_rel = 3585 s**: Incident được đóng kết thúc phiên đo.\n\n#### 3. Nguyên nhân gốc\n- **no_incident** (Sự cố giả / Cảnh báo nhầm từ thuật toán giám sát): Hệ thống không hề gặp hiện tượng đứt WAN, suy thoái cloud hay quá tải biên. Các giá trị `queue_depth` chỉ nhấp nháy chớp nhoáng (spike đơn lẻ) rồi ngay lập tức về mức 0 tuyệt đối, không phản ánh một xu hướng tích lũy hàng đợi thực sự.\n\n#### 4. Bằng chứng\n- `queue_depth`: Chỉ có các điểm giá trị rời rạc `22.77` batch tại các thời điểm `3060`, `3165` và `3285` s; các thời điểm còn lại đều bằng `0.0` batch (khớp với baseline mean `0.45` và variance `10.11`).\n- `flush_latency_ms`: Duy trì ổn định quanh nền (mean = `770.58 ms`, dao động trong khoảng từ `606.92 ms` đến `960.71 ms`), hoàn toàn không có dấu hiệu tăng vọt hay timeout (`>= 5000 ms`).\n- `cloud_capacity`: Ổn định ở mức thấp (mean = `0.048`, dao động từ `0.02` đến `0.07`).\n- `cloud_fail_rate`: Bằng `0.0` tuyệt đối trong toàn bộ khoảng thời gian.\n\n#### 5. Khuyến nghị\n- Tinh chỉnh lại ngưỡng nhạy cảm hoặc bộ lọc nhiễu của thuật toán CUSUM trên tín hiệu `queue_depth` để tránh phát sinh các báo động giả tương tự trong tương lai.\n- Không cần thực hiện các hành động can thiệp vận hành (như restart hoặc cấu hình lại mạng)."
+ },
+ "base_case": "benign_blip_v23",
+ "repeat": 1
+}

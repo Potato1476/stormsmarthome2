@@ -1,0 +1,45 @@
+{
+ "case": "benign_blip_v14_r2",
+ "scenario": "benign_blip",
+ "seed": 20261739,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1260-416",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23517,
+  "output_tokens": 1258,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0102
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth đạt giá trị 19.08 ở mốc t_rel = 1245 và 1260 giây (vượt ngưỡng CUSUM với drift tích luỹ vượt 8.0σ, z = 3.0, gây kích hoạt cảnh báo WARNING và controller chuyển mode sang DEGRADED)",
+   "flush_latency_ms dao động ổn định trong khoảng 586.56 ms đến 948.45 ms (xung quanh mức nền ~811 ms, không có hiện tượng tăng vọt lên mức timeout 10000 ms hay trôi dần)",
+   "cloud_capacity duy trì ổn định ở mức thấp (0.02 - 0.06, nền ~0.05) và cloud_fail_rate luôn bằng 0.0 trong toàn bộ cửa sổ quan sát",
+   "Hệ thống tự động hồi phục về mode NORMAL tại t_rel = 1680 giây khi queue_depth nhanh chóng trở lại mức 0.0 tuyệt đối"
+  ],
+  "impact": "Incident INC-1260-416 làm controller chuyển từ NORMAL sang DEGRADED trong khoảng thời gian từ t_rel = 1260 đến 1680 giây do CUSUM phát hiện drift tích luỹ nhỏ ở queue_depth (đạt ~19.08 batch). Không gây mất mát dữ liệu và không ảnh hưởng đến hiệu năng cloud.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) do biến động nhỏ trong điều kiện vận hành bình thường",
+   "Không cần can thiệp phần cứng hoặc khởi động lại container do hệ thống đã tự động ổn định và trở về trạng thái NORMAL"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1260-416\n\n## Tóm tắt\nIncident **INC-1260-416** ghi nhận hiện tượng controller chuyển từ trạng thái `NORMAL` sang `DEGRADED` từ mốc `t_rel = 1260` đến `1680` giây. Nguyên nhân gốc là do bộ phát hiện CUSUM ghi nhận một biến động nhỏ (drift tích luỹ) của `queue_depth` đạt mức `19.08` batch, kích hoạt cảnh báo `WARNING`. Tuy nhiên, đây chỉ là một dao động nhỏ thoáng qua và tự biến mất mà không phản ánh sự cố thực sự của hạ tầng WAN hay Cloud.\n\n## Dòng thời gian\n- **t_rel = 1245 - 1260s**: `queue_depth` nhích nhẹ lên `19.08` batch (z = 3.0, CUSUM phát hiện drift > 8.0σ).\n- **t_rel = 1260s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t_rel = 1275s**: `queue_depth` ngay lập tức trở về mức `0.0` tuyệt đối và duy trì ổn định.\n- **t_rel = 1680s**: Đủ điều kiện hạ thang, controller chuyển ngược về mode `NORMAL`.\n\n## Nguyên nhân gốc\n**No incident / False positive (CUSUM sensitivity)**: `queue_depth` chỉ xuất hiện một đỉnh nhỏ `19.08` batch trong một chu kỳ ngắn rồi tự tiêu biến, trong khi các tín hiệu cốt lõi khác (`flush_latency_ms` dao động quanh nền ~811 ms, `cloud_capacity` duy trì ở mức ~0.05, `cloud_fail_rate` = 0.0) hoàn toàn bình thường. Hệ thống không hề gặp sự cố WAN hay Cloud degradation.\n\n## Bằng chứng\n- `queue_depth` đạt `19.08` tại `t_rel = 1245` và `1260s` trước khi sụt về `0.0` từ `t_rel = 1275s` trở đi.\n- `flush_latency_ms` dao động ổn định trong dải `[586.56, 948.45]` ms, không có hiện tượng tăng timeout.\n- `cloud_capacity` ổn định trong dải `[0.02, 0.06]` và `cloud_fail_rate = 0.0`.\n\n## Khuyến nghị\n1. Tinh chỉnh ngưỡng hoặc độ nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` để hạn chế các cảnh báo giả khi có nhiễu biên độ thấp.\n2. Không cần thực hiện thao tác can thiệp vận hành nào vì hệ thống đã tự động phục hồi hoàn toàn."
+ },
+ "base_case": "benign_blip_v14",
+ "repeat": 2
+}

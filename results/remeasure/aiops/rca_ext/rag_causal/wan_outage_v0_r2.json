@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v0_r2",
+ "scenario": "wan_outage",
+ "seed": 20261725,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-132",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 25428,
+  "output_tokens": 1565,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 13.1,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính từ 0.0 batch lên đỉnh 814.42 batch tại t=2385s (tốc độ tăng ~0.64 batch/s)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~9000-10527 ms (đỉnh 10527.65 ms tại t=1485s) trong suốt thời gian sự cố",
+   "Sau khi phục hồi tại t=2505s, queue_depth xả sạch về 0.0 với tốc độ xả khoảng ~10.5 batch/s (giảm từ 804.83 batch xuống 656.92 và về 0)",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có onset, duy trì ở nền bình thường (capacity ~0.05, fail_rate = 0)"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tới 814.42 batch do mất kết nối WAN hoàn toàn trong 1530 giây (từ t=1140s đến t=2505s), tuy nhiên không có dữ liệu nào bị mất nhờ cơ chế store-and-forward biên.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN giữa gateway biên và cloud (cáp quang, thiết bị định tuyến, rule firewall).",
+   "Kiểm tra trạng thái interface mạng và log kết nối MQTT trên các gateway biên.",
+   "Theo dõi dung lượng lưu trữ đĩa của gateway biên để đảm bảo không bị tràn trong các sự cố mất WAN kéo dài."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1155-132\n\n## Tóm tắt\nIncident `INC-1155-132` bắt đầu lúc `t=1155s` (khởi phát từ `t=1140s`) và kéo dài đến `t=2685s` (tổng thời gian 1530 giây). Hệ thống chuyển sang trạng thái `CRITICAL` do hàng đợi store-and-forward tăng mạnh đồng thời với độ trễ flush đạt mức timeout. Nguyên nhân gốc được xác định là **Mất kết nối WAN hoàn toàn (wan_outage)**.\n\n## Dòng thời gian\n- **t = 1140s**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **t = 1155s**: Vòng điều khiển ghi nhận sự cố, chuyển trạng thái hệ thống từ `NORMAL` sang `CRITICAL` (queue = 19.16 batch, flush_latency = 9226.0 ms).\n- **t = 1140s đến 2385s**: `queue_depth` tăng liên tục từ 0.0 batch lên đỉnh **814.42 batch** với tốc độ tăng tuyến tính ~0.64 batch/s.\n- **t = 1485s**: `flush_latency_ms` đạt đỉnh **10527.65 ms** (duy trì ở mức timeout ~9000–10500 ms trong suốt sự cố).\n- **t = 2505s**: Kết nối WAN phục hồi, hàng đợi bắt đầu xả với tốc độ cao (~10.5 batch/s) và về 0.0 batch.\n- **t = 2685s**: Hệ thống hoàn toàn ổn định, chuyển trạng thái từ `DEGRADED` về `NORMAL`.\n\n## Nguyên nhân gốc\n**wan_outage (Mất kết nối WAN hoàn toàn)**.\nBằng chứng rõ ràng: `queue_depth` tăng tuyến tính đều đặn trong suốt thời gian sự cố (đặc trưng của việc dữ liệu bị dồn vào đĩa khi không gửi được lên cloud) kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout (~10 s). Trong khi đó, các chỉ số của cloud (`cloud_capacity` ~0.05 và `cloud_fail_rate` = 0) hoàn toàn bình thường, loại trừ khả năng lỗi phía cloud.\n\n## Bằng chứng định lượng\n1. **Queue Depth**: Tăng từ 0.0 batch lên đỉnh **814.42 batch** (tại t=2385s). Khi phục hồi, xả sạch về 0.0 batch tại t=2505s.\n2. **Flush Latency**: Nhảy vọt lên mức timeout **9226.0 ms** ngay khi mở incident và đạt đỉnh **10527.65 ms** (so với nền EWMA là ~794.8 ms).\n3. **Cloud Metrics**: `cloud_capacity` duy trì ổn định ở mức ~0.05 và `cloud_fail_rate` = 0, không có onset.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng WAN kết nối từ gateway biên lên cloud (đường truyền cáp quang, thiết bị switch/router, cấu hình QoS/firewall).\n2. Kiểm tra log hệ thống mạng tại thời điểm `t=1140s` để tìm nguyên nhân mất kết nối đột ngột.\n3. Giám sát không gian lưu trữ đĩa trên gateway biên để phòng ngừa rủi ro đầy đĩa nếu sự cố WAN kéo dài hơn."
+ },
+ "base_case": "wan_outage_v0",
+ "repeat": 2
+}

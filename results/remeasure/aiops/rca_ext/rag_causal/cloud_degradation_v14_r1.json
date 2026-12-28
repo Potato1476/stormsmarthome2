@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v14_r1",
+ "scenario": "cloud_degradation",
+ "seed": 20261739,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1230-320",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 33724,
+  "output_tokens": 1264,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.6,
+  "cost_usd": 0.0133
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": false,
+ "grounding_ratio": 0.733,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms bắt đầu tăng trôi từ mốc rel 1350 (baseline mean 802.29 ms, sd 79.587 ms) lên đỉnh 20,985.89 ms vào thời điểm đỉnh incident.",
+   "queue_depth duy trì ổn định ở mức tuyệt đối 0.0 batch trong toàn bộ thời gian diễn ra incident (từ rel 0 đến rel 5850).",
+   "cloud_capacity duy trì ở mức bình thường ~0.045 - 0.07 và cloud_fail_rate = 0.0 trong toàn bộ sự cố.",
+   "Incident được mở tại rel 1230 (peak_mode CRITICAL, peak flush_latency_ms = 20,985.89 ms) và đóng cưỡng bức tại rel 5880."
+  ],
+  "impact": "Độ trễ flush dữ liệu lên cloud tăng cao (đạt đỉnh ~20.9 giây), gây chậm trễ trong quá trình truyền dữ liệu nhưng không làm mất dữ liệu (queue depth vẫn giữ nguyên ở 0) và không ảnh hưởng đến capacity hay fail rate phía cloud.",
+  "recommended_actions": [
+   "Kiểm tra kết nối mạng WAN giữa các gateway biên và cloud (đường truyền, băng thông, độ trễ mạng).",
+   "Kiểm tra cấu hình QoS và routing trên các tuyến WAN.",
+   "Theo dõi log của các gateway biên để phát hiện hiện tượng nghẽn hoặc suy giảm chất lượng đường truyền WAN."
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-1230-320\n\n## 1. Tóm tắt\nIncident **INC-1230-320** bắt đầu từ thời điểm tương đối `rel 1230` và kéo dài đến khi bị đóng cưỡng bức vào `rel 5880`. Hệ thống ghi nhận trạng thái đỉnh là `CRITICAL` do độ trễ flush (`flush_latency_ms`) tăng cao bất thường đạt đỉnh **20,985.89 ms** (vượt xa ngưỡng cảnh báo). \n\n## 2. Dòng thời gian\n- **`rel 1350`**: Tín hiệu `flush_latency_ms` bắt đầu có xu hướng trôi (drift) vượt khỏi nền (baseline mean **802.29 ms**, sd **79.587 ms**).\n- **`rel 1230`**: Controller ghi nhận cảnh báo CUSUM tích lũy và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **`rel 3420`**: Controller chuyển mode lên `CRITICAL` khi `flush_latency_ms` vượt ngưỡng cảnh báo (`>= 5000 ms`).\n- **`rel 5880`**: Incident bị đóng cưỡng bức để phục vụ phân tích.\n\n## 3. Nguyên nhân gốc\nDựa trên phân tích các tín hiệu vận hành:\n- `flush_latency_ms` tăng trôi dần từ ~800 ms lên đến ~20,985 ms.\n- `queue_depth` duy trì ở mức **0.0 batch** trong suốt thời gian diễn ra sự cố.\n- `cloud_capacity` duy trì ở mức thấp bình thường (~0.045 - 0.07) và `cloud_fail_rate` bằng **0.0**.\n\nTheo phân biệt kỹ thuật của hệ thống, độ trễ flush tăng trôi dần lên cao nhưng hàng đợi (`queue_depth`) vẫn giữ nguyên ở mức 0 cho thấy **WAN bị suy thoái (wan_degradation)**: đường truyền WAN vẫn hoạt động (không bị đứt hẳn để phải dồn batch vào hàng đợi đĩa) nhưng bị suy giảm hiệu năng nghiêm trọng, làm chậm quá trình truyền dữ liệu lên cloud.\n\n## 4. Bằng chứng\n- **flush_latency_ms**: Đạt đỉnh **20,985.89 ms**, khởi phát tăng từ `rel 1350` so với baseline mean **802.29 ms**.\n- **queue_depth**: Giữ nguyên ở **0.0 batch** từ `rel 0` đến `rel 5850`.\n- **Cloud metrics**: `cloud_capacity` ổn định quanh **0.05** và `cloud_fail_rate` = **0.0**.\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (băng thông, độ trễ, hiện tượng nghẽn mạng).\n2. Kiểm tra các thiết bị mạng trung gian, cấu hình QoS hoặc các rule `tc/netem` nếu có áp dụng giả lập mạng.\n3. Giám sát các thông số đường truyền WAN để phòng ngừa các hiện tượng suy thoái tương tự trong tương lai."
+ },
+ "base_case": "cloud_degradation_v14",
+ "repeat": 1
+}

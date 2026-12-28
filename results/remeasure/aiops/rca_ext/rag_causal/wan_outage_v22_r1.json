@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v22_r1",
+ "scenario": "wan_outage",
+ "seed": 20261747,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-990-196",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19378,
+  "output_tokens": 1279,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.009
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch tại t=960s lên đỉnh 705.81 batch tại t=2100s (tốc độ tăng tuyến tính khoảng 0.6-0.8 batch/s)",
+   "flush_latency_ms nhảy vọt từ mức nền ~849.7 ms lên mức publish timeout ~10000 - 11228.43 ms bắt đầu từ t=975s và duy trì suốt sự cố cho đến t=2100s",
+   "Sau t=2100s, queue_depth giảm nhanh chóng về 0.0 tại t=2190s và flush_latency_ms hồi phục về bình thường (~800 ms), cho thấy WAN phục hồi hoàn toàn"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy lên tới 705.81 batch do WAN bị đứt hoàn toàn trong khoảng thời gian từ t=975s đến t=2130s, tuy nhiên không có dữ liệu nào bị mất nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị mạng gateway biên và cấu hình tc/netem",
+   "Kiểm tra kết nối mạng giữa các gateway fog và Cloud MQTT broker",
+   "Theo dõi sát các metric queue_depth và flush_latency_ms để phát hiện kịp thời các sự cố đứt WAN tương tự"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-990-196\n\n## 1. Tóm tắt\nIncident `INC-990-196` xảy ra trong khoảng thời gian từ $t = 975\\text{s}$ đến $t = 2385\\text{s}$ (đạt đỉnh chế độ `CRITICAL`). Nguyên nhân gốc là **wan_outage** (mất kết nối WAN hoàn toàn). Hệ thống store-and-forward đã hoạt động chính xác, gom dữ liệu vào hàng đợi và xả thành công khi đường truyền hồi phục.\n\n## 2. Dòng thời gian\n- **$t = 960\\text{s} - 975\\text{s}$**: `queue_depth` bắt đầu rời mức 0 và `flush_latency_ms` nhảy vọt đồng thời (onset_rel = 975s).\n- **$t = 990\\text{s}$**: Incident chính thức mở (`CRITICAL`), ghi nhận `queue_depth` = 18.33 batch và `flush_latency_ms` = 9880.24 ms (vượt ngưỡng timeout ~10s).\n- **$t = 990\\text{s} - 2100\\text{s}$**: `queue_depth` tăng tuyến tính liên tục từ 18.33 batch lên đỉnh **705.81 batch** tại $t = 2100\\text{s}$, trong khi `flush_latency_ms` kẹt ở mức timeout cao ổn định (~10000 - 11228.43 ms).\n- **$t = 2130\\text{s} - 2190\\text{s}$**: WAN khôi phục; `queue_depth` xả sạch về **0.0 batch** và `flush_latency_ms` trở lại mức bình thường (~800 ms).\n- **$t = 2385\\text{s}$**: Incident được đóng hoàn toàn (`NORMAL`).\n\n## 3. Nguyên nhân gốc\n**wan_outage (Mất kết nối WAN)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng tuyến tính với tốc độ ~0.6-0.8 batch/s trong khi `flush_latency_ms` giữ ở mức timeout publish (~10-11 giây). Sau khi WAN thông, hàng đợi được xả nhanh chóng và mọi chỉ số về lại nền.\n\n## 4. Bằng chứng\n- `queue_depth` tăng từ 0.0 batch lên đỉnh **705.81 batch** tại $t = 2100\\text{s}$ (baseline mean = 0.025).\n- `flush_latency_ms` tăng đột ngột từ mức nền ~849.7 ms lên **11228.43 ms** tại $t = 1530\\text{s}$ và duy trì ở mức timeout ~10s suốt sự cố.\n- Hàng đợi xả hoàn toàn về 0.0 batch tại $t = 2190\\text{s}$ khi kết nối WAN phục hồi.\n\n## 5. Khuyến nghị\n1. Kiểm tra trạng thái vật lý và cấu hình định tuyến của đường truyền WAN tại các gateway biên.\n2. Kiểm tra log của các thiết bị mạng trung gian hoặc tường lửa (firewall/NAT) có thể đã ngắt kết nối MQTT.\n3. Giám sát chặt chẽ biểu đồ `queue_depth` và `flush_latency_ms` để nhận diện sớm các đợt đứt WAN tiếp theo."
+ },
+ "base_case": "wan_outage_v22",
+ "repeat": 1
+}

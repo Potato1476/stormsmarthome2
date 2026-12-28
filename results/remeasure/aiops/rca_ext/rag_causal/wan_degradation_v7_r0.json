@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v7_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261732,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-705-224",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 29026,
+  "output_tokens": 1496,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.2,
+  "cost_usd": 0.0124
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng từ t_rel = 690, đạt đỉnh 287.63 batch tại t_rel = 1680 (vượt ngưỡng cảnh báo queue >= 30 từ t_rel = 780 và chạm ngưỡng CRITICAL 270.46 batch ở t_rel = 1620)",
+   "flush_latency_ms tăng từ nền ~800 ms lên dao động trong khoảng 1.6s - 3.35s (đạt đỉnh 3355.24 ms tại t_rel = 1080), không đạt mức timeout 10.000 ms của WAN outage hoàn toàn",
+   "cloud_capacity ổn định ở mức nền thấp ~0.05 và cloud_fail_rate giữ nguyên ở 0, xác nhận cloud không bị suy thoái hoặc quá tải",
+   "Incident kéo dài từ t_rel = 705 đến t_rel = 1920 (tổng cộng 1215 giây) trước khi hệ thống tự động hồi phục hoàn toàn về mức bình thường"
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên tăng tích lũy đến đỉnh 287.63 batch do WAN bị nghẽn/suy thoái, làm tăng độ trễ flush lên cloud dao động quanh 1.6s - 3.35s nhưng không gây mất dữ liệu nhờ cơ chế lưu trữ đệm.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và các thiết bị định tuyến trung gian giữa Fog và Cloud",
+   "Kiểm tra cấu hình QoS hoặc các rule tc/netem trên mạng WAN có thể đang gây ra hiện tượng tăng độ trễ (jitter/delay)",
+   "Theo dõi và điều chỉnh các núm phân bố của controller (ví dụ: tăng hệ số flush hoặc điều chỉnh GZIP) nếu hiện tượng suy thoái mạng WAN diễn ra thường xuyên"
+  ],
+  "report_vi": "## Báo cáo điều tra Incident INC-705-224\n\n### 1. Tóm tắt\nIncident `INC-705-224` bắt đầu tại `t_rel = 705` và được đóng hoàn toàn vào `t_rel = 1920` (kéo dài 1215 giây). Đỉnh điểm hệ thống đạt trạng thái `CRITICAL` do hàng đợi tích lũy lớn cùng độ trễ flush tăng cao. Nguyên nhân gốc rễ được xác định là **WAN degradation** (mạng WAN bị suy thoái, không phải đứt hoàn toàn hay suy thoái cloud).\n\n### 2. Dòng thời gian\n- **t_rel = 690**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền.\n- **t_rel = 705**: Controller phát hiện bất thường, chuyển mode từ `NORMAL` sang `DEGRADED` (queue = 8.59 batch, z=6.3; flush_latency = 2290.18 ms, z=5.3).\n- **t_rel = 780 - 1620**: `queue_depth` tăng tuyến tính đều đặn, vượt ngưỡng WARN (30 batch) tại `t_rel = 780` và chạm ngưỡng CRITICAL (270.46 batch) tại `t_rel = 1620`.\n- **t_rel = 1680**: Đạt đỉnh `queue_depth` = 287.63 batch và `flush_latency_ms` = 2457.92 ms (đỉnh flush_latency ghi nhận lúc `t_rel = 1080` là 3355.24 ms).\n- **t_rel = 1710**: Các tín hiệu bắt đầu phục hồi nhanh chóng, `queue_depth` về 0.0 và `flush_latency_ms` về mức nền ~812 ms.\n- **t_rel = 1920**: Controller chuyển mode về `NORMAL`, kết thúc incident.\n\n### 3. Nguyên nhân gốc\n- **WAN degradation (WAN suy thoái)**: Mạng WAN vẫn cho phép các gói tin đi qua (flush latency dao động trong khoảng 1.6s đến 3.35s, chưa chạm mức timeout 10.000 ms của WAN outage hoàn toàn), nhưng băng thông/chất lượng giảm khiến dữ liệu không kịp flush lên cloud theo thời gian thực, dẫn đến hàng đợi biên tích lũy tăng dần.\n- `cloud_capacity` duy trì ổn định ở mức ~0.05 và `cloud_fail_rate` bằng 0 tuyệt đối, loại trừ khả năng lỗi từ phía Cloud.\n\n### 4. Bằng chứng\n- `queue_depth`: Tăng từ 0 lên đỉnh `287.63 batch` tại `t_rel = 1680`.\n- `flush_latency_ms`: Tăng từ nền `802.76 ms` lên dao động trong biên độ `1.6s - 3.35s` (đỉnh `3355.24 ms` tại `t_rel = 1080`), không xuất hiện timeout 10s.\n- `cloud_capacity` và `cloud_fail_rate`: Không có bất thường (`fail_rate = 0.0` xuyên suốt).\n\n### 5. Khuyến nghị\n- Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến trung gian giữa Fog và Cloud để tìm nguyên nhân gây tăng độ trễ mạng.\n- Kiểm tra cấu hình QoS, `tc`/`netem` trên đường truyền.\n- Xem xét tinh chỉnh núm phân bố `flush` nếu hiện tượng suy thoái mạng WAN tiếp diễn."
+ },
+ "base_case": "wan_degradation_v7",
+ "repeat": 0
+}

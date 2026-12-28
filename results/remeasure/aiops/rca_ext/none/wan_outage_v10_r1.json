@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v10_r1",
+ "scenario": "wan_outage",
+ "seed": 20261735,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-795-148",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20540,
+  "output_tokens": 1344,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0095
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.706,
+ "grounded_numbers_checked": 17,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng tuyến tính từ 0.0 tại t=765s lên đỉnh 1436.51 batch tại t=2115s (tốc độ tăng ~0.8 batch/s), sau đó xả hết về 0.0 vào t=2295s",
+   "flush_latency_ms nhảy vọt từ mức nền ~780ms lên kẹt ở mức timeout ~10,234.96 ms đến 10,782.34 ms trong suốt thời gian xảy ra sự cố và trở về ~741.84 ms khi hồi phục tại t=2475s",
+   "cloud_fail_rate giữ nguyên ở mức 0.0 trong suốt toàn bộ sự cố",
+   "Sự cố kéo dài từ t=795s đến t=2475s với peak_mode đạt CRITICAL"
+  ],
+  "impact": "Sự cố WAN mất kết nối hoàn toàn kéo dài ~28 phút (từ t=795s đến t=2475s), làm gián đoạn việc flush dữ liệu lên cloud và tích tụ 1436.51 batch trong hàng đợi đĩa store-and-forward (không mất dữ liệu nhờ cơ chế store-and-forward).",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN, đường truyền mạng vật lý hoặc cấu hình định tuyến giữa gateway biên và cloud",
+   "Kiểm tra cấu hình netem / tc nếu đang chạy môi trường thử nghiệm / giả lập sự cố mạng",
+   "Theo dõi log của các vòng điều khiển MAPE-K và cơ chế xả hàng đợi sau khi kết nối WAN được khôi phục"
+  ],
+  "report_vi": "### Báo cáo Điều tra Incident INC-795-148\n\n#### 1. Tóm tắt\nIncident `INC-795-148` xảy ra trong khoảng thời gian từ `t = 795s` đến `t = 2475s` (đạt đỉnh chế độ `CRITICAL`). Nguyên nhân gốc rễ là **sự cố mất kết nối WAN hoàn toàn (wan_outage)**, khiến các gói tin flush không thể truyền lên cloud và phải lưu trữ tạm thời trong hàng đợi đĩa (store-and-forward). Nhờ cơ chế này, hệ thống không bị mất dữ liệu.\n\n#### 2. Dòng thời gian (Timeline)\n- **t = 705s – 765s**: Hệ thống hoạt động bình thường (`queue_depth = 0.0`, `flush_latency_ms ~780ms`).\n- **t = 795s**: Incident chính thức mở (`CRITICAL`). `queue_depth` ghi nhận 31.57 batch (vượt ngưỡng cảnh báo `WARN >= 30`), `flush_latency_ms` nhảy vọt lên 10,234.96 ms (vượt ngưỡng `WARN >= 5000`).\n- **t = 795s – 2115s**: `queue_depth` tăng đều đặn tuyến tính với tốc độ ~0.8 batch/s, đạt đỉnh **1436.51 batch** vào lúc `t = 2115s`. Trong khi đó, `flush_latency_ms` kẹt ổn định ở mức timeout ~10,000 – 10,700 ms.\n- **t = 2145s – 2295s**: Kết nối WAN hồi phục, hàng đợi tiến hành xả dữ liệu với tốc độ cao và giảm dần về `0.0 batch` tại `t = 2295s`.\n- **t = 2475s**: Vòng điều khiển hạ thang hoàn toàn về trạng thái `NORMAL`, đóng incident.\n\n#### 3. Nguyên nhân gốc\n- **wan_outage**: Độ trễ flush kẹt ở mức timeout (~10.2s - 10.7s) đồng thời `queue_depth` tăng tuyến tính ổn định ~0.8 batch/s là dấu hiệu kinh điển của việc WAN đứt hẳn. Đồng thời, `cloud_fail_rate` duy trì ở mức `0.0`, xác nhận lỗi không nằm ở phía cloud mà hoàn toàn do đường truyền WAN.\n\n#### 4. Bằng chứng (Evidence)\n- `queue_depth` tăng từ `0.0` lên đỉnh `1436.51 batch` tại `t = 2115s` và xả về `0.0` tại `t = 2295s`.\n- `flush_latency_ms` tăng đột biến từ nền `~780 ms` lên mức timeout `10,234.96 ms` tại `t = 795s` và duy trì quanh mức ~10 s trong suốt sự cố.\n- `cloud_fail_rate` luôn bằng `0.0` trong suốt thời gian diễn ra incident.\n\n#### 5. Khuyến nghị\n- Kiểm tra đường truyền mạng WAN vật lý hoặc cấu hình định tuyến giữa gateway biên và cloud.\n- Kiểm tra các quy tắc thiết lập mạng (`tc / netem`) nếu sự cố này diễn ra trong môi trường giả lập.\n- Theo dõi dung lượng đĩa và hiệu năng xả hàng đợi sau khi mạng hồi phục."
+ },
+ "base_case": "wan_outage_v10",
+ "repeat": 1
+}

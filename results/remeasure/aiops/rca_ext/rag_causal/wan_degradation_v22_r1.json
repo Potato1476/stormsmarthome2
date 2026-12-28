@@ -1,0 +1,48 @@
+{
+ "case": "wan_degradation_v22_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261747,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-735-270",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 26055,
+  "output_tokens": 1480,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.8,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-735-270 diễn ra từ t_rel = 735 đến t_rel = 3045 (độ dài ~2310 giây).",
+   "queue_depth tăng đều từ 0 batch lên đỉnh 329.71 batch tại t_rel = 2775 (tốc độ tăng trung bình ~0.15 batch/s, thấp hơn nhiều mức đứt WAN hoàn toàn ~0.8 batch/s).",
+   "flush_latency_ms dao động tăng cao nhưng không kẹt ở timeout 10000ms, đạt đỉnh 3762.81 ms (nằm trong khoảng 1.5s - 3.7s, điển hình cho WAN suy thoái).",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có onset bất thường (không đổi so với nền), loại trừ cloud degradation.",
+   "Sau t_rel = 2775, queue_depth giảm nhanh về 0 và flush_latency_ms hồi phục về nền ~714-926 ms, cho thấy đường truyền WAN đã tự phục hồi chất lượng."
+  ],
+  "impact": "Hàng đợi store-and-forward tăng nhẹ đến đỉnh ~329 batch, latency flush tăng lên mức 1.5 - 3.7s, hệ thống tự chuyển mode lên CRITICAL nhưng không gây mất dữ liệu (0% packet loss) nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (packet loss, jitter, băng thông).",
+   "Kiểm tra các rule traffic shaping hoặc tc/netem trên mạng WAN nếu có thử nghiệm lỗi mạng.",
+   "Giám sát biểu đồ flush_latency_ms và queue_depth để đảm bảo WAN ổn định lâu dài."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-735-270\n\n## Tóm tắt\nIncident **INC-735-270** được phát hiện lúc $t_{rel} = 735\\text{s}$ và kết thúc hoàn toàn lúc $t_{rel} = 3045\\text{s}$ (tổng thời gian kéo dài khoảng 2310 giây). Đỉnh mức độ đạt **CRITICAL** với giá trị hàng đợi (`queue_depth`) đạt tối đa **329.71 batch** và độ trễ (`flush_latency_ms`) đạt đỉnh **3762.81 ms**. Nguyên nhân gốc xác định là **WAN suy thoái (`wan_degradation`)**.\n\n## Dòng thời gian\n- **$t_{rel} = 720\\text{s}$**: `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (onset).\n- **$t_{rel} = 735\\text{s}$**: Controller ghi nhận cảnh báo WARNING và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 2520\\text{s}$**: `queue_depth` vượt ngưỡng cảnh báo sâu, controller leo thang lên mode `CRITICAL` (đỉnh queue đạt **329.71 batch** tại $t_{rel} = 2775\\text{s}$).\n- **$t_{rel} = 2820\\text{s}$ - $2865\\text{s}$**: WAN hồi phục, `queue_depth` xả nhanh về `0.0 batch`, `flush_latency_ms` giảm về mức nền (~714 ms).\n- **$t_{rel} = 3045\\text{s}$**: Controller hạ thang về mode `NORMAL`, đóng incident.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**. \nPhân biệt với đứt WAN hoàn toàn (`wan_outage` với tốc độ tăng queue ~0.8 batch/s và latency kẹt ở timeout ~10,000 ms) hoặc suy thoái Cloud (`cloud_capacity`/`cloud_fail_rate` tăng), sự cố này thể hiện đặc trưng của nghẽn/suy giảm chất lượng đường truyền WAN:\n1. `queue_depth` tăng tuyến tính với tốc độ chậm (~0.15 batch/s), đạt đỉnh 329.71 batch.\n2. `flush_latency_ms` tăng lên nhưng dao động trong khoảng 1,400 ms – 3,741 ms (không chạm mốc timeout 10,000 ms của WAN outage).\n3. Các chỉ số phía Cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường (không có onset).\n\n## Bằng chứng\n- `queue_depth` tăng từ `0.0` lên đỉnh `329.71` batch tại $t_{rel} = 2775\\text{s}$ trước khi xả về `0.0` tại $t_{rel} = 2865\\text{s}$.\n- `flush_latency_ms` tăng từ nền `825.54 ms` (sd `69.36`) lên dao động trong khoảng `1,400 ms` đến `3,762.81 ms` trong suốt sự cố.\n- Tập `no_onset` xác nhận `cloud_capacity` và `cloud_fail_rate` không hề biến động.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (tỷ lệ mất gói, jitter, nghẽn băng thông).\n2. Kiểm tra các cấu hình QoS hoặc netem/tc nếu môi trường có giả lập sự cố mạng.\n3. Không cần can thiệp Cloud vì hạ tầng Cloud hoạt động hoàn toàn bình thường."
+ },
+ "base_case": "wan_degradation_v22",
+ "repeat": 1
+}

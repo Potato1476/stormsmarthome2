@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v15_r0",
+ "scenario": "wan_outage",
+ "seed": 20261740,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-780-162",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27420,
+  "output_tokens": 1464,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0119
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.688,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại t_rel = 795s, queue_depth bắt đầu tăng từ 0.0 lên đều đặn với tốc độ tuyến tính ~0.83 batch/s (đạt đỉnh 1292.48 batch lúc t_rel = 2865s), đúng với mô hình WAN đứt hẳn.",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,000 - 11,581 ms (vượt ngưỡng CRIT >= 15,000 hoặc WARN >= 5,000) ngay khi sự cố bắt đầu và duy trì suốt thời gian outage.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.04 - 0.06) và cloud_fail_rate = 0.0, loại trừ khả năng nghẽn hoặc suy thoái từ phía cloud.",
+   "Incident tự động hồi phục và đóng tại t_rel = 3195s khi queue_depth về 0 và flush_latency_ms trở về mức nền bình thường ~750-950 ms."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy tới tối đa 1292.48 batch dữ liệu do không thể flush lên cloud trong suốt thời gian gián đoạn mạng WAN (từ t_rel = 780s đến t_rel = 3195s), tuy nhiên không có dữ liệu bị mất mát nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến và trạng thái kết nối mạng giữa các gateway biên và Cloud.",
+   "Kiểm tra cấu hình tường lửa (firewall), quy tắc traffic control (tc/netem) hoặc gói tin MQTT qua đường WAN.",
+   "Theo dõi log của các container MQTT broker và fog gateway để phát hiện sự cố ngắt kết nối đường truyền vật lý hoặc ảo."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-780-162\n\n### Tóm tắt\nIncident `INC-780-162` bắt đầu tại `t_rel = 780s` và tự động khép lại hoàn toàn tại `t_rel = 3195s` (tổng thời gian kéo dài ~2415 giây). Hệ thống chuyển sang trạng thái `CRITICAL` do hàng đợi store-and-forward tăng cao và độ trễ flush vượt ngưỡng cảnh báo.\n\n### Dòng thời gian\n- **t_rel = 780s**: Vòng điều khiển phát hiện bất thường, chuyển mode sang `CRITICAL` khi `queue_depth` đạt 18.33 batch và `flush_latency_ms` nhảy lên 9955.14 ms.\n- **t_rel = 795s - 2865s**: `queue_depth` tăng tuyến tính đều đặn từ 27.5 batch lên đỉnh điểm 1292.48 batch (tốc độ tích lũy ~0.83 batch/s), trong khi `flush_latency_ms` duy trì ổn định ở mức timeout khoảng 10,000 - 11,500 ms. `cloud_capacity` hoàn toàn bình thường (~0.05).\n- **t_rel = 2865s - 3000s**: Đường truyền WAN hồi phục, hàng đợi được xả nhanh chóng về 0.\n- **t_rel = 3195s**: Trạng thái hệ thống hạ thang hoàn toàn về `NORMAL`, incident được đóng.\n\n### Nguyên nhân gốc\n**WAN Outage (Đứt kết nối WAN hoàn toàn)**.\nBằng chứng rõ ràng: `queue_depth` tăng tuyến tính với tốc độ đặc trưng ~0.8 batch/s trong suốt sự cố (đạt đỉnh 1292.48 batch) kết hợp với `flush_latency_ms` kẹt ở mức publish timeout (~10,000 - 11,500 ms), trong khi các chỉ số phía cloud (`cloud_capacity` ~0.05 và `cloud_fail_rate` = 0) hoàn toàn bình thường.\n\n### Bằng chứng cụ thể\n1. `queue_depth` tăng từ 0.0 batch lên đỉnh `1292.48` batch tại `t_rel = 2865s` với tốc độ tuyến tính ~0.83 batch/s.\n2. `flush_latency_ms` tăng vọt lên mức timeout `11581.07` ms (vượt rào WARN >= 5000 ms) và duy trì suốt thời gian đứt mạng.\n3. `cloud_capacity` duy trì ổn định ở mức nền thấp (`0.04 - 0.06`) và `cloud_fail_rate = 0.0` trong toàn bộ sự cố, loại trừ nguyên nhân phía Cloud.\n4. Sau khi mạng hồi phục (`t_rel = 2865s`), `queue_depth` giảm nhanh về `0.0` tại `t_rel = 3000s` và `flush_latency_ms` trở về nền bình thường (~`750 - 950` ms).\n\n### Khuyến nghị\n1. Kiểm tra đường truyền WAN vật lý/ảo giữa các gateway biên (fog) và Cloud.\n2. Kiểm tra log thiết bị định tuyến (router/switch) hoặc các quy tắc `tc/netem` mô phỏng sự cố mạng.\n3. Giám sát cấu hình MQTT broker trên các gateway biên để đảm bảo không có hiện tượng dropped connection định kỳ."
+ },
+ "base_case": "wan_outage_v15",
+ "repeat": 0
+}

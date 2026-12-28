@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v10_r0",
+ "scenario": "benign_blip",
+ "seed": 20261735,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1410-390",
+ "context": "none",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25502,
+  "output_tokens": 1471,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.0,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.833,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1410-390 mở lúc t_rel = 1410 s và đóng lúc t_rel = 2160 s với peak_mode là DEGRADED.",
+   "Tín hiệu queue_depth chỉ xuất hiện chớp nhoáng 1 điểm dữ liệu bằng 13.797 batch tại t_rel = 1395 s và t_rel = 1830 s, trong khi tất cả các thời điểm khác đều ở mức tuyệt đối 0.0 batch.",
+   "Các tín hiệu flush_latency_ms dao động ổn định quanh mức nền (mean ~825 ms, dao động từ 616 ms đến 1022 ms, hoàn toàn không chạm ngưỡng cảnh báo >= 5000 ms).",
+   "cloud_capacity duy trì ổn định ở mức thấp (~0.03 - 0.07, cách xa ngưỡng 0.60) và cloud_fail_rate hoàn toàn bằng 0.0 fail/s.",
+   "Cơ chế CUSUM của vòng điều khiển kích hoạt cảnh báo do phát hiện drift tích luỹ vượt 8.0σ từ một blip dữ liệu nhỏ chớp nhoáng (false positive do nhiễu thống kê ngắn hạn)."
+  ],
+  "impact": "Không có tác động thực tế đến hệ thống hay luồng dữ liệu; đây là một cảnh báo giả (false positive) do CUSUM nhạy cảm với biến động vi mô.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình độ nhạy (threshold/weights) của bộ phát hiện CUSUM trên tín hiệu queue_depth để giảm thiểu báo động giả khi queue duy trì ở mức 0.",
+   "Không cần thực hiện can thiệp hạ tầng hay thay đổi cấu hình phân bố (4 núm) vì hệ thống hoạt động hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1410-390\n\n### 1. Tóm tắt\nIncident **INC-1410-390** được ghi nhận chuyển sang trạng thái `DEGRADED` từ thời điểm `t_rel = 1410 s` và được tự động đóng lại ở `t_rel = 2160 s` (tổng thời gian kéo dài 750 giây). Sau khi kiểm tra toàn diện dữ liệu thời gian thực và baseline, kết luận đây là một **cảnh báo giả (false positive)** do bộ phát hiện CUSUM trên tín hiệu `queue_depth` nhạy cảm với nhiễu thống kê ngắn hạn. Không có sự cố hạ tầng, mạng WAN hay cloud nào xảy ra.\n\n### 2. Dòng thời gian\n- **t_rel = 1305 s – 1380 s**: Hệ thống hoạt động hoàn toàn bình thường (`queue_depth = 0.0`, `flush_latency_ms` dao động ổn định quanh 700–880 ms).\n- **t_rel = 1395 s**: Ghi nhận một điểm dữ liệu `queue_depth = 13.797 batch` (chỉ xuất hiện chớp nhoáng trong 1 nhịp poll).\n- **t_rel = 1410 s**: Vòng điều khiển kích hoạt, chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM (chi tiết: *\"drift tích luỹ vượt 8.0σ\"*).\n- **t_rel = 1425 s – 2145 s**: `queue_depth` lập tức trở về `0.0` tuyệt đối; `flush_latency_ms`, `cloud_capacity`, và `cloud_fail_rate` hoàn toàn ổn định không có dấu hiệu suy thoái.\n- **t_rel = 2160 s**: Controller hạ thang, đưa hệ thống trở lại mode `NORMAL` sau khi hết chu kỳ đánh giá.\n\n### 3. Nguyên nhân gốc\n- **No Incident / False Positive**: Cảnh báo do bộ dò CUSUM của vòng điều khiển nhạy cảm quá mức với một biến động chớp nhoáng đơn lẻ (`queue_depth = 13.797` tại t=1395s), trong khi nền queue bình thường luôn bằng `0.00087`. Không có sự cố kỹ thuật thực tế.\n\n### 4. Bằng chứng cụ thể từ dữ liệu\n- **queue_depth**: Duy trì `0.0` ở 66/67 điểm đo trong khoảng [1300, 2300], chỉ có đúng 2 điểm đạt ~13.797 (tại t=1395 và t=1830) rồi sụt về 0 ngay lập tức.\n- **flush_latency_ms**: Dao động trong khoảng `[616.08 ms, 1022.0 ms]`, hoàn toàn nằm dưới ngưỡng cảnh báo `WARN >= 5000 ms`.\n- **cloud_capacity**: Duy trì mức thấp từ `0.02` đến `0.07`, cách xa ngưỡng rào `0.60`.\n- **cloud_fail_rate**: Bằng `0.0` xuyên suốt thời gian đo.\n\n### 5. Khuyến nghị cho người vận hành\n1. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh tham số độ nhạy hoặc trọng số tích lũy của CUSUM đối với `queue_depth` để tránh phát sinh báo động giả khi hàng đợi thực tế vẫn ở mức 0 tuyệt đối.\n2. **Bỏ qua xử lý hạ tầng**: Không cần thực hiện bất kỳ hành động can thiệp nào đối với WAN, Cloud hay container vì hệ thống hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v10",
+ "repeat": 0
+}

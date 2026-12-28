@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v5_r1",
+ "scenario": "wan_outage",
+ "seed": 20261730,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-145",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 27346,
+  "output_tokens": 1664,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 13.4,
+  "cost_usd": 0.0124
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.778,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch ở t=1125s lên đỉnh 1313.35 batch lúc t=2640s (tốc độ tích lũy trung bình ~0.83 batch/s), sau đó xả về 0.0 batch từ t=2790s với tốc độ ~10.5 batch/s",
+   "flush_latency_ms nhảy vọt từ mức nền ~800 ms lên ~8500-9500 ms (đỉnh 9538.95 ms) ngay tại thời điểm bắt đầu sự cố (t=1140s) và duy trì ổn định ở mức timeout ~9-10 giây trong suốt thời gian gián đoạn WAN",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (cloud vẫn khỏe, không có fail rate)",
+   "Incident kéo dài từ t=1155s đến t=2985s (tổng thời gian 1830 giây)"
+  ],
+  "impact": "WAN bị đứt hoàn toàn trong 1830 giây, khiến dữ liệu từ các fog gateway không thể gửi lên cloud và phải tích lũy vào hàng đợi store-and-forward (đạt tối đa 1313.35 batch). Tuy nhiên, kiến trúc store-and-forward đã hoạt động đúng thiết kế giúp không bị mất mát dữ liệu, và tự động xả hàng đợi thành công sau khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến giữa khu vực Fog và Cloud",
+   "Kiểm tra trạng thái cấu hình mạng (tc/netem hoặc rule tường lửa) gây ngắt kết nối MQTT uplink",
+   "Theo dõi log của các fog gateway trong khoảng t=1140s đến t=2790s để xác định nguyên nhân mất kết nối tầng vật lý hoặc liên kết mạng"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1155-145\n\n## 1. Tóm tắt\nIncident **INC-1155-145** được kích hoạt lúc `t = 1155s` ở mức độ **CRITICAL** do hệ thống ghi nhận hàng đợi store-and-forward (`queue_depth`) tăng cao kết hợp với độ trễ flush (`flush_latency_ms`) đạt ngưỡng timeout của WAN. Sự cố kéo dài đến `t = 2985s` (tổng thời gian 1830 giây) trước khi hệ thống tự động hồi phục hoàn toàn sau khi WAN thông suốt trở lại. Nguyên nhân gốc rễ là **WAN đứt hoàn toàn (wan_outage)**.\n\n## 2. Dòng thời gian\n- **`t = 1110s - 1125s`**: Hệ thống hoạt động bình thường, `queue_depth = 0.0`, `flush_latency_ms ~ 840 ms`.\n- **`t = 1140s`**: Phát hiện độ lệch khởi phát đồng thời: `flush_latency_ms` nhảy vọt lên `8806.6 ms` và `queue_depth` bắt đầu tích lũy (`12.88 batch`).\n- **`t = 1155s`**: Controller mở incident (CRITICAL) với `queue_depth = 25.75 batch` và `flush_latency_ms = 8672.14 ms`.\n- **`t = 1155s - 2640s`**: Hàng đợi tăng đều đặn tuyến tính với tốc độ ~0.83 batch/s, đạt đỉnh `1313.35 batch` tại `t = 2640s`. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức timeout ~8500 - 9500 ms.\n- **`t = 2670s - 2790s`**: WAN hồi phục; hàng đợi được xả nhanh chóng với tốc độ ~10.5 batch/s về mức `0.0 batch`.\n- **`t = 2985s`**: Controller hạ thang và đóng incident, hệ thống trở về trạng thái **NORMAL**.\n\n## 3. Nguyên nhân gốc rễ\n**wan_outage (WAN đứt hoàn toàn)**. Bằng chứng rõ ràng là:\n1. `queue_depth` tăng tuyến tính đúng chuẩn tốc độ ~0.8-0.83 batch/s (đặc trưng của việc dữ liệu bị giữ lại cục bộ khi mất kết nối uplink hoàn toàn).\n2. `flush_latency_ms` tăng đột ngột lên sát mức timeout ~9-10 giây (`8500 - 9500 ms`) ngay từ đầu sự cố và giữ nguyên mức đó suốt thời gian gián đoạn.\n3. Các tín hiệu của cloud (`cloud_capacity`, `cloud_fail_rate`) hoàn toàn bình thường, chứng tỏ phía Cloud không gặp sự cố, vấn đề nằm hoàn toàn ở đường truyền WAN.\n\n## 4. Bằng chứng cụ thể\n- Đỉnh `queue_depth`: `1313.35 batch` (tại `t = 2640s`).\n- Đỉnh `flush_latency_ms`: `9538.95 ms` (trong sự cố dao động từ `8227.0 ms` đến `9534.7 ms`).\n- Tốc độ tích lũy hàng đợi: ~0.83 batch/s (từ 0 lên 1313.35 batch trong ~1500 giây).\n- Tốc độ xả hàng đợi: ~10.5 batch/s (từ 1300.47 batch về 0 trong 120 giây từ `t = 2670s` đến `t = 2790s`).\n- `cloud_fail_rate` duy trì ở mức `0.0` trong suốt sự cố.\n\n## 5. Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN, đường truyền cáp quang hoặc thiết bị định tuyến kết nối giữa Fog gateway và Cloud.\n2. Kiểm tra log hệ thống mạng tại thời điểm `t = 1140s` để tìm dấu hiệu mất kết nối uplink MQTT.\n3. Xác nhận cơ chế store-and-forward hoạt động hiệu quả (đã bảo toàn 100% dữ liệu không bị mất trong suốt 1830 giây đứt WAN)."
+ },
+ "base_case": "wan_outage_v5",
+ "repeat": 1
+}

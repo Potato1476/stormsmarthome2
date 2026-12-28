@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v7_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261732,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1020-300",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 31524,
+  "output_tokens": 1444,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0131
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.786,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng dần từ mức nền ~839 ms (tại t=900s) lên đỉnh điểm 20,960.43 ms (tại t=4275s) rồi duy trì ổn định ở mức ~20,000 ms.",
+   "queue_depth luôn giữ nguyên ở mức 0.0 tuyệt đối trong toàn bộ phiên đo từ t=900s đến t=5700s.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.03 - 0.07) và cloud_fail_rate luôn bằng 0.0.",
+   "Controller chuyển từ NORMAL sang DEGRADED tại t=1020s do CUSUM phát hiện drift flush_latency_ms, và lên CRITICAL tại t=3795s khi flush_latency_ms vượt ngưỡng cảnh báo."
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao liên tục (đạt đỉnh ~20.9s), gây suy thoái hiệu năng hệ thống và kích hoạt trạng thái CRITICAL của vòng điều khiển MAPE-K, nhưng không gây mất dữ liệu nhờ hàng đợi disk queue duy trì ổn định (queue_depth = 0).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền mạng WAN và các tuyến cáp/gateway biên.",
+   "Theo dõi băng thông và độ trễ kết nối mạng đến phía Cloud.",
+   "Kiểm tra cấu hình GZIP và các núm phân bố flush của controller để tối ưu hóa lưu lượng qua WAN nếu cần."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1020-300\n\n## 1. Tóm tắt\nIncident `INC-1020-300` được ghi nhận từ thời điểm `t = 1020s` và kết thúc/đóng cưỡng bức tại `t = 5760s` với đỉnh cao nhất đạt trạng thái **CRITICAL**. Nguyên nhân gốc rễ được xác định là **cloud_degradation** (Cloud suy thoái), khi độ trễ flush tăng dần liên tục trong khi các chỉ số hàng đợi và tài nguyên cloud vẫn hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **t = 900s - 1050s**: Độ trễ flush (`flush_latency_ms`) bắt đầu trôi tăng nhẹ từ mức ~911 ms lên ~1056 ms.\n- **t = 1020s**: Vòng điều khiển phát hiện drift tích lũy (`CUSUM` vượt 8.0σ) trên tín hiệu `flush_latency_ms`, chuyển mode từ **NORMAL** sang **DEGRADED**.\n- **t = 1170s**: Hệ thống chính thức ghi nhận onset lệch khỏi nền của `flush_latency_ms` (mean nền ~839.27 ms).\n- **t = 3795s**: `flush_latency_ms` vượt ngưỡng cảnh báo (`13,299.64 ms >= 5000 ms`), controller chuyển mode lên **CRITICAL**.\n- **t = 4275s**: `flush_latency_ms` đạt đỉnh cao nhất ở mức **20,960.43 ms**, sau đó duy trì ổn định quanh mức ~20,000 ms cho đến cuối phiên.\n\n## 3. Nguyên nhân gốc\n**Cloud Degradation (Cloud suy thoái)**: \n- `flush_latency_ms` tăng trôi dần đều từ ~839 ms lên đỉnh ~20,960 ms.\n- `queue_depth` luôn duy trì ở mức **0.0** tuyệt đối trong suốt thời gian xảy ra sự cố. Theo quy tắc phân biệt, queue = 0 kết hợp với flush latency tăng cao và không có hiện tượng mất kết nối WAN hoàn toàn (không đạt timeout cố định 10,000 ms đi kèm tích lũy batch) chứng tỏ WAN vẫn hoạt động bình thường, vấn đề nằm ở phía xử lý/tiếp nhận của Cloud (Cloud suy thoái).\n- `cloud_capacity` và `cloud_fail_rate` không có bất thường (capacity duy trì ở mức thấp ~0.03 - 0.07, fail rate = 0).\n\n## 4. Bằng chứng cụ thể\n- **flush_latency_ms**: Tăng từ nền `839.27 ms` (sd `72.03 ms`) lên đỉnh `20,960.43 ms` tại `t = 4275s`.\n- **queue_depth**: Duy trì phẳng ở mức `0.0` từ `t = 900s` đến `t = 5700s`.\n- **Cloud metrics**: `cloud_capacity` dao động ổn định trong khoảng `0.02 - 0.07`, `cloud_fail_rate = 0.0`.\n- **Controller Decisions**: Ghi nhận chuyển mode `DEGRADED` tại `t = 1020s` (CUSUM drift) và `CRITICAL` tại `t = 3795s` (flush latency vượt 5000ms).\n\n## 5. Khuyến nghị\n1. Kiểm tra tài nguyên tính toán và dịch vụ thu nhận dữ liệu phía Cloud (EC2/Bolt merge).\n2. Theo dõi sát sao độ trễ mạng WAN và cấu hình timeout của các tác vụ flush.\n3. Xem xét điều chỉnh các núm phân bố GZIP hoặc chu kỳ flush nếu hiện tượng cloud degradation tái diễn."
+ },
+ "base_case": "cloud_degradation_v7",
+ "repeat": 2
+}

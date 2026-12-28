@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v1_r1",
+ "scenario": "wan_outage",
+ "seed": 20261726,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1200-133",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19568,
+  "output_tokens": 1302,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.9,
+  "cost_usd": 0.0091
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tại thời điểm t_rel = 1185s, queue_depth bắt đầu tăng từ 0 lên 9.17 batch và flush_latency_ms nhảy vọt từ ~800ms lên 9431.24ms (đạt đỉnh 10745.55ms lúc t_rel = 2175s).",
+   "queue_depth tăng tuyến tính đều đặn trong suốt sự cố (đạt đỉnh 1192.12 batch lúc t_rel = 3120s), sau đó giảm nhanh chóng về 0.0 batch từ t_rel = 3255s khi WAN hồi phục.",
+   "flush_latency_ms duy trì ở mức publish timeout ~9000 - 10745ms trong suốt thời gian xảy ra sự cố và trở về bình thường (~800ms) từ t_rel = 3165s.",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất kỳ bất thường nào (cloud_fail_rate luôn bằng 0)."
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến tối đa 1192.12 batch do kết nối WAN bị gián đoạn hoàn toàn (mất kết nối WAN / wan_outage). Toàn bộ dữ liệu được lưu đệm an toàn và tự động xả thành công khi WAN hồi phục vào khoảng t_rel = 3165s - 3255s (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền vật lý WAN, thiết bị định tuyến (router) biên và cấu hình mạng giữa Fog gateway và Cloud.",
+   "Kiểm tra log mạng và quy tắc tường lửa (firewall/security group) xem có hiện tượng chặn cổng MQTT hoặc rớt gói tin diện rộng hay không.",
+   "Theo dõi cơ chế store-and-forward và tốc độ xả hàng đợi để đảm bảo không có nghẽn thứ cấp ở hạ tầng mạng sau khi khôi phục."
+  ],
+  "report_vi": "# Báo cáo sự cố: INC-1200-133\n\n## Tóm tắt\nIncident `INC-1200-133` ghi nhận trạng thái **CRITICAL** kéo dài từ `t_rel = 1200s` đến `t_rel = 3435s` do đứt kết nối WAN hoàn toàn (`wan_outage`). Sự cố gây ra tình trạng tăng tuyến tính hàng đợi store-and-forward và làm flush latency chạm ngưỡng timeout (~10s).\n\n## Dòng thời gian\n- **t_rel = 1185s**: `queue_depth` bắt đầu tăng từ 0 lên `9.17` batch, đồng thời `flush_latency_ms` nhảy vọt lên `9431.24 ms`.\n- **t_rel = 1200s**: Hệ thống chuyển từ `NORMAL` sang `CRITICAL` (queue `18.34` batch, latency `10111.13 ms`).\n- **t_rel = 1200s - 3120s**: `queue_depth` tăng tuyến tính đều đặn (tốc độ ~0.6-0.8 batch/s) và đạt đỉnh `1192.12` batch lúc `t_rel = 3120s`. `flush_latency_ms` duy trì ở mức timeout (~9000 - 10745 ms).\n- **t_rel = 3165s - 3255s**: WAN phục hồi, hàng đợi được xả sạch về `0.0` batch và `flush_latency_ms` trở về mức nền bình thường (~`739 - 788 ms`).\n- **t_rel = 3435s**: Hệ thống hoàn tất quá trình đóng incident và chuyển về trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt hoàn toàn kết nối WAN)**: Do kết nối mạng từ Fog lên Cloud bị gián đoạn hoàn toàn (thể hiện qua việc `flush_latency_ms` kẹt ở ngưỡng timeout ~10s và `queue_depth` tăng tuyến tính đều đặn). Phía Cloud hoàn toàn bình thường (`cloud_fail_rate = 0`).\n\n## Bằng chứng\n- `queue_depth` tăng từ `0` lên đỉnh `1192.12` batch trước khi xả về `0.0` tại `t_rel = 3255s`.\n- `flush_latency_ms` nhảy vọt từ nền ~`800 ms` lên dao động trong khoảng `9000 - 10745 ms` trong suốt sự cố và trở về `739 ms` khi hồi phục.\n- `cloud_fail_rate` luôn bằng `0.0` trong suốt toàn bộ thời gian sự cố.\n\n## Khuyến nghị\n1. Kiểm tra kết nối mạng WAN, thiết bị router tại các gateway biên.\n2. Kiểm tra log tường lửa và đường truyền internet tại các điểm fog.\n3. Giám sát hệ thống store-and-forward để đảm bảo cơ chế xả hàng đợi hoạt động ổn định sau sự cố."
+ },
+ "base_case": "wan_outage_v1",
+ "repeat": 1
+}

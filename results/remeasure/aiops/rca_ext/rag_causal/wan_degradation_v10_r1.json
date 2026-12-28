@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v10_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261735,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1140-234",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24816,
+  "output_tokens": 1336,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.0108
+ },
+ "n_messages": 6,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng từ t_rel=1125, đạt đỉnh 868.53 batch (tại t_rel=3255) trước khi xả về 0 lúc t_rel=3390",
+   "flush_latency_ms dao động cao bất thường trong khoảng 1.435s đến 3.637s (nền ~800ms) nhưng không chạm ngưỡng timeout 10.000ms",
+   "cloud_fail_rate giữ nguyên ở mức 0.0 suốt thời gian sự cố",
+   "Controller chuyển từ NORMAL sang DEGRADED lúc t_rel=1140, lên CRITICAL lúc t_rel=1770 và hạ dần về NORMAL lúc t_rel=3570"
+  ],
+  "impact": "Hàng đợi store-and-forward tăng đến đỉnh 868.53 batch do WAN suy thoái (không đứt hẳn), gây độ trễ flush cao (1.435s - 3.637s) nhưng dữ liệu không bị mất.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (packet loss, jitter, băng thông)",
+   "Điều chỉnh núm phân bố GZIP hoặc flush interval nếu cần thiết để giảm áp lực lên đường truyền WAN",
+   "Kiểm tra cấu hình tc/netem trên môi trường giả lập mạng WAN"
+  ],
+  "report_vi": "### Báo cáo điều tra Incident INC-1140-234\n\n#### 1. Tóm tắt\nIncident `INC-1140-234` diễn ra từ `t_rel = 1140` đến `t_rel = 3570` (tổng thời gian 2430 giây). Hệ thống ghi nhận trạng thái cao nhất là `CRITICAL`. Nguyên nhân gốc của sự cố là **WAN degradation** (mạng WAN bị suy thoái, băng thông/chất lượng giảm nhưng chưa đứt hẳn).\n\n#### 2. Dòng thời gian sự cố\n- **t_rel = 1125**: Tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi ngưỡng nền.\n- **t_rel = 1140**: Controller chuyển trạng thái từ `NORMAL` sang `DEGRADED` (`queue_depth` = 11.98 batch, `flush_latency_ms` = 3132.83 ms).\n- **t_rel = 1770**: Controller nâng mức cảnh báo lên `CRITICAL` do `queue_depth` đạt 263.55 batch (vượt ngưỡng WARN 30).\n- **t_rel = 3255**: `queue_depth` đạt đỉnh tối đa là **868.53 batch**, trong khi `flush_latency_ms` dao động trong khoảng **1.435s đến 3.637s**.\n- **t_rel = 3390**: Hàng đợi (`queue_depth`) được xả sạch về `0.0 batch`.\n- **t_rel = 3570**: Controller hạ toàn bộ cảnh báo và đưa hệ thống trở lại trạng thái `NORMAL`.\n\n#### 3. Nguyên nhân gốc\n- **WAN degradation**: Phân tích các tín hiệu cho thấy `queue_depth` tăng đều đặn (không tăng nhanh tuyến tính ~0.8/s như WAN outage, và `flush_latency_ms` dao động trong khoảng 1.4s - 3.6s, thấp hơn nhiều so với timeout 10.000ms của WAN outage). `cloud_fail_rate` giữ nguyên ở mức `0.0`, chứng tỏ kết nối cloud vẫn hoạt động nhưng đường truyền WAN gặp vấn đề suy giảm hiệu năng (băng thông/độ trễ), khiến việc flush chậm hơn tốc độ sinh dữ liệu và gây tích tụ hàng đợi.\n\n#### 4. Bằng chứng cụ thể\n- `queue_depth` tăng từ 0 lên đỉnh **868.53 batch** tại `t_rel = 3255` trước khi xả về `0.0` tại `t_rel = 3390`.\n- `flush_latency_ms` dao động bất thường ở mức cao (từ **1.435s** đến **3.637s**, so với nền bình thường là ~800ms).\n- `cloud_fail_rate` duy trì ở mức **0.0** trong suốt toàn bộ sự cố.\n- Controller ghi nhận các mốc chuyển trạng thái: `DEGRADED` tại `t_rel = 1140` và `CRITICAL` tại `t_rel = 1770`.\n\n#### 5. Khuyến nghị cho người vận hành\n- Kiểm tra hạ tầng mạng WAN (độ trễ, tỉ lệ mất gói tin, băng thông giữa gateway biên và cloud).\n- Kiểm tra các thiết lập điều khiển lưu lượng (`tc/netem`) nếu đây là môi trường thử nghiệm.\n- Xem xét tinh chỉnh các núm phân bố (như tăng mức nén GZIP hoặc điều chỉnh tần suất flush) để thích ứng tốt hơn với điều kiện đường truyền WAN bị suy giảm."
+ },
+ "base_case": "wan_degradation_v10",
+ "repeat": 1
+}

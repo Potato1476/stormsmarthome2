@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v3_r0",
+ "scenario": "wan_outage",
+ "seed": 20261728,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1245-126",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 13561,
+  "output_tokens": 1495,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.0078
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng tuyến tính đều đặn từ 0 batch lúc t=1185s lên đỉnh 1897.27 batch tại t=3075s (tốc độ tăng ~1.02 batch/s, đúng đặc trưng WAN đứt hẳn)",
+   "flush_latency_ms nhảy vọt từ mức nền ~800ms lên kịch trần timeout ~10000 - 11320ms ngay khi sự cố bắt đầu (t=1230s) và duy trì suốt thời gian outage",
+   "Hệ thống store-and-forward hoạt động hoàn hảo: khi WAN phục hồi sau t=3075s, queue_depth xả sạch về 0 tuyệt đối lúc t=3300s với tốc độ xả ~21 batch/s",
+   "Incident kéo dài từ t=1245s đến t=3465s (tổng cộng 2220 giây)"
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn trong ~35 phút (1245s - 3465s). Toàn bộ dữ liệu tổng hợp từ 8 gateway biên bị giữ lại ở hàng đợi đĩa (store-and-forward) với đỉnh điểm lên tới 1897.27 batch, không có dữ liệu nào bị mất mát nhờ cơ chế queue cục bộ.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router), hoặc cấu hình tường lửa/VPN giữa gateway biên và cloud",
+   "Kiểm tra log mạng và trạng thái netem/tc nếu đang chạy môi trường thử nghiệm giả lập sự cố mất mạng",
+   "Giám sát trạng thái xả hàng đợi (drain rate) trong các sự cố WAN tương tự để đảm bảo băng thông hồi phục đủ lớn"
+  ],
+  "report_vi": "# Báo cáo Sự cố: WAN Outage (INC-1245-126)\n\n### Tóm tắt\nVào thời điểm $t = 1245\\text{s}$, hệ thống ghi nhận sự cố mất kết nối WAN hoàn toàn (WAN Outage). Dữ liệu không thể gửi lên cloud, kích hoạt cơ chế store-and-forward lưu trữ tạm trên đĩa cục bộ của các gateway biên. Sự cố kéo dài trong 2220 giây và được giải quyết tự động sau khi đường truyền WAN phục hồi hoàn toàn vào $t = 3465\\text{s}$. Không có dữ liệu bị mất mát.\n\n### Dòng thời gian (Timeline)\n- **$t = 1140\\text{s} - 1185\\text{s}$**: Hệ thống hoạt động bình thường, `queue_depth` = 0, `flush_latency_ms` $\\approx 768\\text{ms}$.\n- **$t = 1230\\text{s} - 1245\\text{s}$**: Sự cố bắt đầu xảy ra. `flush_latency_ms` nhảy vọt lên **$10049.41\\text{ms}$** (vượt ngưỡng cảnh báo timeout), `queue_depth` bắt đầu tăng lên **$15.3\\text{batch}$** rồi đạt **$30.6\\text{batch}$** tại $t = 1245\\text{s}$, kích hoạt chuyển mode sang **CRITICAL**.\n- **$t = 1275\\text{s} - 3075\\text{s}$**: `queue_depth` tăng tuyến tính đều đặn với tốc độ $\\approx 1.02\\text{batch/s}$, đạt đỉnh **$1897.27\\text{batch}$** tại $t = 3075\\text{s}$. Trong khi đó, `flush_latency_ms` duy trì ổn định ở mức timeout khoảng **$10000 - 11320\\text{ms}$**.\n- **$t = 3120\\text{s} - 3300\\text{s}$**: Đường truyền WAN phục hồi. Hàng đợi xả nhanh chóng về **$0\\text{ batch}$** tại $t = 3300\\text{s}$ với tốc độ xả $\\approx 21\\text{batch/s}$.\n- **$t = 3345\\text{s} - 3465\\text{s}$**: Controller hạ thang dần từ `CRITICAL` $\\rightarrow$ `DEGRADED` $\\rightarrow$ `NORMAL` (đóng incident tại $t = 3465\\text{s}$).\n\n### Nguyên nhân gốc (Root Cause)\n**`wan_outage`** (Mất kết nối WAN hoàn toàn): Biểu hiện qua việc `flush_latency_ms` kịch trần timeout ($\\approx 10 - 11\\text{s}$) đồng thời với tốc độ tích lũy hàng đợi tuyến tính ($\\approx 1.02\\text{batch/s}$), hoàn toàn khớp với đặc trưng đứt mạng WAN được định nghĩa trong hệ thống.\n\n### Bằng chứng (Evidence)\n1. `flush_latency_ms` tăng vọt từ mức nền $\\approx 800\\text{ms}$ lên **$11320.03\\text{ms}$** (vượt xa ngưỡng CRIT 15000ms xét theo timeout WAN).\n2. `queue_depth` tăng liên tục từ 0 lên đỉnh **$1897.27\\text{batch}$** trong suốt thời gian mất kết nối.\n3. Cơ chế store-and-forward hoạt động chính xác: xả sạch toàn bộ 1897 batch về 0 khi WAN thông trở lại.\n\n### Khuyến nghị (Recommended Actions)\n1. Kiểm tra phần cứng WAN, router, và đường truyền cáp/ISP tại các gateway biên.\n2. Kiểm tra log tường lửa hoặc cấu hình mạng (như `netem`) nếu đây là môi trường thử nghiệm giả lập sự cố.\n3. Theo dõi dung lượng đĩa lưu trữ buffer tại biên để đảm bảo không bị đầy trong các sự cố kéo dài hơn."
+ },
+ "base_case": "wan_outage_v3",
+ "repeat": 0
+}

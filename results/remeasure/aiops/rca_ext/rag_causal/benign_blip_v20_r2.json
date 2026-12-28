@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v20_r2",
+ "scenario": "benign_blip",
+ "seed": 20261745,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2235-448",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 23613,
+  "output_tokens": 1438,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.3,
+  "cost_usd": 0.0107
+ },
+ "n_messages": 6,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.889,
+ "grounded_numbers_checked": 18,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2235-448 occurred from t_rel = 2235 to 2805 s (duration 570 s).",
+   "queue_depth experienced two isolated transient spikes reaching exactly 13.33 at t_rel = 2220 s and t_rel = 2475 s, while remaining at 0.0 for the rest of the window.",
+   "flush_latency_ms remained stable around normal baseline (mean ~768.69 ms), oscillating between 535.82 ms and 1019.04 ms without approaching warning thresholds (>= 5000 ms).",
+   "cloud_capacity remained extremely low and stable around 0.03 - 0.07 (baseline ~0.05), well below warning threshold (0.60).",
+   "cloud_fail_rate stayed at 0.0 throughout.",
+   "The CUSUM detector triggered a false positive WARNING due to accumulated drift, shifting the mode to DEGRADED without any actual hardware, WAN, or cloud failure."
+  ],
+  "impact": "Không có ảnh hưởng thực tế đến hệ thống; hệ thống vận hành bình thường hoàn toàn (queue_depth thực tế = 0 phần lớn thời gian, chỉ có 2 spike nhỏ tự hồi phục tức thì). Chỉ số phụ tải cloud và độ trễ flush không hề suy giảm hay tăng cao.",
+  "recommended_actions": [
+   "Không cần can thiệp xử lý phần cứng hay mạng vì đây là sự cố giả (false positive / no_incident).",
+   "Xem xét điều chỉnh ngưỡng nhạy cảm của detector CUSUM hoặc hệ số trôi tích lũy đối với queue_depth để tránh các cảnh báo nhầm tương tự khi hệ thống ổn định."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2235-448\n\n## Tóm tắt\nIncident **INC-2235-448** được ghi nhận từ thời điểm $t_{rel} = 2235$ s đến $t_{rel} = 2805$ s (tổng thời gian 570 giây) với trạng thái đỉnh là `DEGRADED`. Qua phân tích chi tiết dữ liệu thời gian thực và baseline của hệ thống, đây là một **sự cố giả (false positive / no incident)** do bộ phát hiện CUSUM kích hoạt nhầm dựa trên tích lũy drift giả định trong khi các tín hiệu vận hành thực tế hoàn toàn bình thường.\n\n## Dòng thời gian\n- **$t_{rel} = 2220$ s**: Ghi nhận một nhịp spike nhỏ lẻ của `queue_depth` đạt $13.33$.\n- **$t_{rel} = 2235$ s**: CUSUM phát hiện drift tích lũy vượt $8.0\\sigma$, kích hoạt cảnh báo `WARNING` trên tín hiệu `queue_depth` và chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **$t_{rel} = 2475$ s**: Ghi nhận thêm một nhịp spike nhỏ lẻ của `queue_depth` đạt $13.33$.\n- **$t_{rel} = 2805$ s**: Hết thời gian đánh giá, vòng điều khiển hạ thang và đưa hệ thống trở lại trạng thái `NORMAL`.\n\n## Nguyên nhân gốc\n**`no_incident` (Không có sự cố thực tế)**: Hệ thống mạng WAN, Cloud và các gateway biên hoàn toàn ổn định. Các chỉ số vận hành không hề vi phạm các ngưỡng cảnh báo thực tế (queue depth thực tế = 0 phần lớn thời gian, latency và capacity ở mức nền bình thường). Sự chuyển mode `DEGRADED` hoàn toàn là do độ nhạy của thuật toán CUSUM gây ra false positive.\n\n## Bằng chứng cụ thể\n- **`queue_depth`**: Giá trị phần lớn thời gian là $0.0$ (trùng với baseline mean $0.0006$), chỉ có hai lần chạm nhẹ mức $13.33$ (ở $2220$ s và $2475$ s), hoàn toàn nằm dưới ngưỡng cảnh báo `WARN` ($30$) và `CRIT` ($300$).\n- **`flush_latency_ms`**: Dao động bình thường quanh giá trị trung bình baseline là $768.69$ ms (thấp nhất $535.82$ ms, cao nhất $1019.04$ ms), không có hiện tượng tăng vọt hay chạm ngưỡng `WARN` ($5000$ ms).\n- **`cloud_capacity`**: Dao động ổn định trong khoảng $0.03 - 0.07$ (rất gần baseline mean $0.049$), cách xa ngưỡng cảnh báo $0.60$.\n- **`cloud_fail_rate`**: Duy trì tuyệt đối ở mức $0.0$.\n- **Quyết định controller**: Chuyển mode `DEGRADED` tại $t_{rel} = 2235$ s hoàn toàn dựa trên cảnh báo CUSUM của tín hiệu `queue_depth` ($z = -0.33$, drift vượt $8.0\\sigma$) dù giá trị đo thực tế là $0.0$.\n\n## Khuyến nghị\n1. **Vận hành**: Không cần thực hiện bất kỳ hành động can thiệp phần cứng, mạng hay khởi động lại nào vì hệ thống không gặp sự cố.\n2. **Cấu hình hệ thống**: Xem xét tinh chỉnh lại trọng số hoặc độ nhạy của detector CUSUM đối với tín hiệu `queue_depth` nhằm hạn chế hiện tượng báo động giả (false positive) khi các giá trị đo thực tế đang ở mức 0 tuyệt đối."
+ },
+ "base_case": "benign_blip_v20",
+ "repeat": 2
+}

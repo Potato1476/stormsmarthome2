@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v24_r2",
+ "scenario": "wan_degradation",
+ "seed": 20261749,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1200-277",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19102,
+  "output_tokens": 1485,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.8,
+  "cost_usd": 0.0094
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.938,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng liên tục từ 0.0 batch lên đỉnh 619.04 batch (vượt ngưỡng cảnh báo CRITICAL >= 300 batch) từ t=1185s đến t=2745s",
+   "flush_latency_ms tăng lên mức trung bình dao động 1,5s - 3,6s (đỉnh 3642.27 ms) trong khi nền bình thường là ~815 ms, không đạt mức timeout 10s củawan outage hoàn toàn",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường (cloud_capacity duy trì ~0.048, fail_rate = 0)",
+   "Hệ thống tự động xả queue thành công về 0.0 batch tại t=2835s và latencies phục hồi về mức nền ~800ms, incident đóng lúc t=3030s"
+  ],
+  "impact": "Hàng đợi store-and-forward tại các gateway biên tăng tích lũy đạt đỉnh 619.04 batch do kết nối WAN bị suy thoái (tốc độ truyền dữ liệu chậm hơn tốc độ sinh dữ liệu, flush latency tăng dao động lên mức 1.5s - 3.6s), tuy nhiên không bị mất dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (băng thông, độ trễ mạng, cấu hình tc/netem nếu chạy môi trường giả lập).",
+   "Theo dõi tải mạng WAN và các thiết bị định tuyến trung gian.",
+   "Không cần can thiệp Cloud EC2 hay container restart vì phía Cloud hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Sự cố: INC-1200-277\n\n## 1. Tóm tắt\nSự cố **INC-1200-277** ghi nhận hệ thống chuyển sang trạng thái **CRITICAL** do hàng đợi store-and-forward (`queue_depth`) tại các gateway biên tăng cao bất thường (đỉnh điểm đạt **619.04 batch**) đi kèm với hiện tượng suy thoái đường truyền WAN (`flush_latency_ms` dao động trong khoảng **1.5s - 3.6s**, đỉnh **3642.27 ms**). Sự cố kéo dài từ $t = 1200\\text{s}$ đến $t = 3030\\text{s}$ trước khi tự hồi phục hoàn toàn khi kết nối WAN ổn định trở lại.\n\n## 2. Dòng thời gian (Timeline)\n- **$t = 1185\\text{s} - 1200\\text{s}$**: `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi nền ($z = 6.3$ và $z = 4.5$). Controller ghi nhận sự kiện chuyển từ `NORMAL` sang `DEGRADED`.\n- **$t = 1845\\text{s}$**: `queue_depth` đạt **262.8 batch** (vượt ngưỡng cảnh báo `GUARD` >= 30 batch), hệ thống leo thang từ `DEGRADED` lên `CRITICAL`.\n- **$t = 2745\\text{s}$**: `queue_depth` đạt đỉnh tối đa **619.04 batch**, `flush_latency_ms` đạt **2253.67 ms**.\n- **$t = 2835\\text{s}$**: Hàng đợi `queue_depth` xả hoàn toàn về **0.0 batch**, `flush_latency_ms` trở về mức nền ~800 ms.\n- **$t = 3030\\text{s}$**: Hệ thống hạ thang hoàn toàn về trạng thái `NORMAL`, đóng incident.\n\n## 3. Nguyên nhân gốc (Root Cause)\n- **WAN Degradation (WAN suy thoái)**: Đường truyền mạng WAN bị nghẽn/suy giảm băng thông. Tốc độ xả batch của gateway chậm hơn tốc độ sinh dữ liệu mới, dẫn đến việc tích lũy hàng đợi (`queue_depth` tăng tuyến tính lên ~619 batch). \n- *Phân biệt*: Không phải `wan_outage` (vì flush latency không chạm ngưỡng timeout 10.000 ms và queue không tăng với tốc độ ~0.8 batch/s liên tục trong kịch bản đứt hẳn; đồng thời không phải `cloud_degradation` vì các chỉ số capacity và fail rate của cloud hoàn toàn ổn định).\n\n## 4. Bằng chứng (Evidence)\n- `queue_depth`: Tăng từ mức nền `1.21` lên đỉnh **619.04 batch** (vượt xa ngưỡng CRITICAL 300 batch).\n- `flush_latency_ms`: Tăng từ mức nền trung bình **815.6 ms** lên dao động từ **1,500 ms đến 3,642.27 ms** (chưa đạt mức timeout đứt WAN hoàn toàn ~10,000 ms).\n- `cloud_capacity` & `cloud_fail_rate`: Giữ nguyên ở mức nền lần lượt là ~**0.048** và **0.0** (không có lỗi phía Cloud).\n- Quyết định controller (`read_decisions`): Ghi nhận các mốc chuyển trạng thái chính xác theo quy tắc hysteresis của MAPE-K.\n\n## 5. Khuyến nghị (Recommended Actions)\n1. **Kiểm tra đường truyền WAN**: Kiểm tra chất lượng cáp, thiết bị định tuyến, băng thông mạng hoặc cấu hình giả lập mạng (như `tc/netem`) giữa các gateway biên và cloud.\n2. **Giám sát QoS**: Cân nhắc điều chỉnh chính sách ưu tiên gói tin QoS cho luồng MQTT flush trên WAN nếu hiện tượng suy thoái lặp lại.\n3. **Không cần can thiệp Cloud**: Xác nhận phía Cloud hoàn toàn khỏe mạnh, không cần restart container hoặc scale-up tài nguyên Cloud."
+ },
+ "base_case": "wan_degradation_v24",
+ "repeat": 2
+}

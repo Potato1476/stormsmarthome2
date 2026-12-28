@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v13_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261738,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1035-243",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19864,
+  "output_tokens": 1327,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.9,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.929,
+ "grounded_numbers_checked": 14,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn từ 0.0 batch tại thời điểm t=990s lên đỉnh 673.30 batch tại t=3330s (tốc độ tích lũy ~0.29 batch/s)",
+   "flush_latency_ms dao động ở mức cao bất thường (1,700 ms đến 3,396 ms, đỉnh 3,396.29 ms tại t=1350s so với baseline trung bình ~807.6 ms) nhưng không đạt mức timeout 10,000 ms của WAN đứt hẳn",
+   "cloud_capacity và cloud_fail_rate hoàn toàn ổn định không có bất thường (no_onset)",
+   "Hệ thống tự hồi phục và xả hết hàng đợi về 0.0 batch từ t=3420s sau khi sự cố suy thoái WAN kết thúc"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tăng tối đa lên 673.30 batch và flush_latency_ms tăng cao kéo dài trong suốt 2,580 giây (từ t=1035s đến t=3615s), chuyển trạng thái hệ thống từ NORMAL sang DEGRADED rồi CRITICAL, nhưng không làm mất dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN (băng thông, độ trễ mạng, cấu hình tc/netem trên gateway biên)",
+   "Theo dõi dung lượng và kết nối mạng giữa fog gateway và cloud endpoint",
+   "Kiểm tra log GZIP và các núm phân bố flush (nếu cần tăng tốc độ xả hàng đợi khi mạng phục hồi)"
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-1035-243\n\n## Tóm tắt\nSự cố `INC-1035-243` bắt đầu lúc `t=1035s` và được giải quyết hoàn toàn lúc `t=3615s` (tổng thời gian 2,580 giây). Hệ thống chuyển từ `NORMAL` sang `DEGRADED` rồi lên `CRITICAL` do đường truyền WAN gặp hiện tượng suy thoái (wan_degradation), làm chậm quá trình flush dữ liệu lên cloud và tích lũy hàng đợi store-and-forward biên.\n\n## Dòng thời gian\n- **t = 990s - 1020s**: Các tín hiệu `queue_depth` và `flush_latency_ms` bắt đầu lệch khỏi nền (`onset_rel = 1020s`).\n- **t = 1035s**: Controller ghi nhận cảnh báo WARNING, chuyển mode từ `NORMAL` sang `DEGRADED` (queue_depth = 8.63 batch, flush_latency_ms = 1997.89 ms).\n- **t = 1950s**: Hàng đợi vượt ngưỡng cảnh báo sâu, chuyển mode lên `CRITICAL` (queue_depth đạt 271.91 batch).\n- **t = 3330s**: Đỉnh hàng đợi `queue_depth` đạt `673.30 batch`, `flush_latency_ms` đạt đỉnh `3396.29 ms`.\n- **t = 3420s - 3615s**: Đường truyền WAN phục hồi, hàng đợi được xả sạch về `0.0 batch`, controller hạ thang trạng thái về `DEGRADED` rồi `NORMAL` lúc `t = 3615s`.\n\n## Nguyên nhân gốc\n**wan_degradation (WAN suy thoái)**: Mạng WAN bị suy giảm chất lượng truyền dẫn nhưng chưa đứt hẳn (flush latency dao động từ 1,700 ms đến 3,396 ms, thấp hơn nhiều mức timeout 10,000 ms của đứt WAN hoàn toàn, đồng thời cloud capacity và cloud fail rate hoàn toàn bình thường). Do băng thông/chất lượng WAN giảm, tốc độ flush không theo kịp tốc độ sinh dữ liệu, dẫn đến hàng đợi store-and-forward tích lũy dần lên đến 673.30 batch.\n\n## Bằng chứng\n- `queue_depth`: Tăng tuyến tính từ `0.0 batch` (t=990s) lên đỉnh `673.30 batch` (t=3330s) trước khi xả về `0.0 batch` (t=3420s).\n- `flush_latency_ms`: Dao động ở mức cao (1,700 ms - 3,396 ms, đỉnh `3396.29 ms` tại t=1350s), cao hơn đáng kể so với baseline trung bình `807.64 ms`.\n- `cloud_capacity` & `cloud_fail_rate`: Không có bất thường (`no_onset`), loại trừ nguyên nhân từ phía Cloud.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN giữa gateway biên và cloud (packet loss, độ trễ mạng, hoặc nghẽn băng thông tuyến cục bộ).\n2. Kiểm tra cấu hình `tc/netem` trên các gateway biên nếu đang chạy môi trường thử nghiệm giả lập.\n3. Theo dõi hiệu quả xả hàng đợi của các núm phân bố (flush multiplier) khi mạng biến động."
+ },
+ "base_case": "wan_degradation_v13",
+ "repeat": 1
+}

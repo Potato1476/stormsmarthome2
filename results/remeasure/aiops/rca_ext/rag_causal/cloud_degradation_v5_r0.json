@@ -1,0 +1,47 @@
+{
+ "case": "cloud_degradation_v5_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261730,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-900-292",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24768,
+  "output_tokens": 1414,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.9,
+  "cost_usd": 0.011
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 12,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng trôi từ nền ~812.5 ms bắt đầu từ t=960s và leo thang dần đạt đỉnh 20981.7 ms tại t=3525s",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 batch trong toàn bộ thời gian đo từ t=0 đến t=4950s",
+   "cloud_capacity dao động ổn định ở mức thấp quanh 0.03 - 0.09 (nền ~0.048)",
+   "Controller chuyển trạng thái từ NORMAL sang DEGRADED tại t=900s và lên CRITICAL tại t=2820s do flush_latency vượt ngưỡng cảnh báo"
+  ],
+  "impact": "flush_latency tăng cao liên tục từ dưới 1s lên tới hơn 20s, ảnh hưởng đến độ trễ đồng bộ dữ liệu lên cloud nhưng không gây mất dữ liệu hay nghẽn hàng đợi (store-and-forward queue_depth = 0)",
+  "recommended_actions": [
+   "Kiểm tra hiệu năng tài nguyên EC2/Bolt merge phía Cloud hoặc đường truyền WAN kết nối đến Cloud",
+   "Theo dõi xu hướng trôi của flush_latency_ms để đánh giá mức độ suy thoái của dịch vụ cloud",
+   "Tinh chỉnh các núm phân bố cửa sổ hoặc mức nén GZIP nếu cần tối ưu hóa băng thông WAN"
+  ],
+  "report_vi": "# Báo cáo điều tra Incident INC-900-292\n\n## Tóm tắt\nIncident INC-900-292 ghi nhận tình trạng `flush_latency_ms` tăng trôi liên tục từ mức nền ~812.5 ms lên tới đỉnh điểm hơn 20.9 giây, khiến hệ thống chuyển từ trạng thái `NORMAL` sang `DEGRADED` (tại $t=900\\text{s}$) và `CRITICAL` (tại $t=2820\\text{s}$). Tuy nhiên, `queue_depth` luôn duy trì ở mức 0.0 và `cloud_capacity` ổn định ở mức thấp (~0.05). Điều này chứng minh WAN hoàn toàn thông suốt và Cloud đang bị suy thoái hiệu năng xử lý (Cloud Degradation).\n\n## Dòng thời gian\n- **$t = 0\\text{s} - 900\\text{s}$**: Hệ thống ở trạng thái bình thường (`NORMAL`), `flush_latency_ms` dao động ổn định quanh nền ~800 ms, `queue_depth` = 0.\n- **$t = 900\\text{s}$**: Controller ghi nhận drift tích lũy của `flush_latency_ms` và chuyển mode sang `DEGRADED`.\n- **$t = 960\\text{s}$**: Phát hiện khởi phát (`onset`) của `flush_latency_ms` bắt đầu lệch khỏi nền.\n- **$t = 1200\\text{s} - 2800\\text{s}$**: `flush_latency_ms` tiếp tục leo thang từ ~1.4s lên đến ~13s.\n- **$t = 2820\\text{s}$**: `flush_latency_ms` đạt 13,130.8 ms, vượt ngưỡng cảnh báo $\\ge 5000\\text{ ms}$, kích hoạt chuyển sang mode `CRITICAL`.\n- **$t = 3525\\text{s}$**: `flush_latency_ms` đạt đỉnh 20,981.7 ms và duy trì ở mức cao cho đến hết phiên đo.\n\n## Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái Cloud)**: Do `queue_depth` giữ nguyên ở mức 0 tuyệt đối trong suốt sự cố (chứng tỏ kết nối WAN không hề bị đứt và dữ liệu được đẩy lên liên tục không bị nghẽn ở hàng đợi biên), kết hợp với việc `flush_latency_ms` trôi tăng dần đều trong thời gian dài, nguyên nhân đích thực là do tài nguyên hoặc dịch vụ phía Cloud (Bolt merge) bị suy giảm hiệu năng xử lý.\n\n## Bằng chứng\n1. `flush_latency_ms`: Tăng từ nền ~812.5 ms (sd = 74.9) bắt đầu từ $t=960\\text{s}$, leo thang liên tục và đạt đỉnh `20981.7 ms` tại $t=3525\\text{s}$.\n2. `queue_depth`: Giữ nguyên tuyệt đối ở mức `0.0 batch` từ $t=0\\text{s}$ đến $t=4950\\text{s}$ (không có hiện tượng rớt mạng hay tích tụ batch).\n3. `cloud_capacity`: Duy trì ổn định ở mức thấp (dao động từ `0.03` đến `0.09`, trung bình nền ~`0.048`).\n4. `read_decisions`: Ghi nhận chuyển mode `DEGRADED` tại $t=900\\text{s}$ (`flush_latency_ms = 1008.3 ms`) và `CRITICAL` tại $t=2820\\text{s}$ (`flush_latency_ms = 13130.8 ms`).\n\n## Khuyến nghị\n1. Kiểm tra tải CPU/Memory của các node Cloud EC2 hoặc dịch vụ Bolt merge.\n2. Kiểm tra log phía Cloud để phát hiện các điểm nghẽn xử lý dữ liệu đến (merge/ingest bottleneck).\n3. Theo dõi sát sao các chỉ số trôi của `flush_latency_ms` trong các chu kỳ vận hành tiếp theo."
+ },
+ "base_case": "cloud_degradation_v5",
+ "repeat": 0
+}

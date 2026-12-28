@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v11_r0",
+ "scenario": "benign_blip",
+ "seed": 20261736,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2430-404",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 25933,
+  "output_tokens": 1329,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.4,
+  "cost_usd": 0.0111
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.933,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth duy trì hoàn toàn bằng 0 (ngoại trừ một điểm bất thường đơn lẻ 24.83 batch tại t=2415s, ngay sau đó về lại 0, giá trị trung bình baseline là 0.06)",
+   "flush_latency_ms dao động ổn định quanh mức nền 705.5 ms đến 942.39 ms (baseline mean = 789.81 ms, không có hiện tượng trôi tăng dần hay chạm ngưỡng timeout 10000 ms)",
+   "cloud_capacity duy trì ổn định từ 0.02 đến 0.08 (baseline mean = 0.047, rất thấp so với ngưỡng cảnh báo 0.60)",
+   "cloud_fail_rate hoàn toàn bằng 0.0 xuyên suốt sự cố",
+   "CUSUM trigger cảnh báo WARNING do drift tích luỹ vượt 8.0σ của queue_depth dù giá trị thực tế không tăng"
+  ],
+  "impact": "Không có gián đoạn dịch vụ thực tế; hệ thống duy trì hoạt động bình thường, controller tạm thời chuyển sang mode DEGRADED do CUSUM báo giả (false positive) trước khi tự hồi phục về NORMAL tại t=2880s.",
+  "recommended_actions": [
+   "Kiểm tra lại độ nhạy và tham số drift tích luỹ của detector CUSUM đối với tín hiệu queue_depth để hạn chế các cảnh báo giả (false positive) khi queue thực tế bằng 0.",
+   "Không cần can thiệp hạ tầng phần cứng WAN hay Cloud vì các chỉ số vận hành đều ở mức bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2430-404\n\n## 1. Tóm tắt\nIncident `INC-2430-404` được ghi nhận từ giây thứ `2430` đến giây thứ `2880` với đỉnh mode là `DEGRADED`. Tuy nhiên, qua kiểm tra chi tiết các dữ liệu vận hành thời gian thực, đây là một trường hợp **Cảnh báo giả (False Positive)** do thuật toán phát hiện CUSUM gây ra. Không có sự cố thực tế nào xảy ra trên hạ tầng WAN hoặc Cloud.\n\n## 2. Dòng thời gian\n- **t = 2415s**: Ghi nhận một điểm dữ liệu `queue_depth` nhọn nhẹ đạt `24.83 batch` trước khi nhanh chóng sụt về `0.0`.\n- **t = 2430s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM kích hoạt cảnh báo WARNING trên `queue_depth` với chi tiết *\"drift tích luỹ vượt 8.0σ\"* (mặc dù giá trị thực tế là `0.0`).\n- **t = 2430s - 2865s**: Toàn bộ các tín hiệu vận hành duy trì ổn định ở mức bình thường.\n- **t = 2880s**: Hết thời gian hysteresis, controller tự động hạ thang và chuyển mode trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**No Incident (Không có sự cố thực tế / Cảnh báo giả CUSUM)**: Thuật toán CUSUM trên tín hiệu `queue_depth` đã tích luỹ nhiễu hoặc sai số thống kê nhỏ dẫn đến vượt ngưỡng cảnh báo `8.0σ`, kích hoạt chuyển mode `DEGRADED` giả tạo trong khi hệ thống hoạt động hoàn toàn bình thường.\n\n## 4. Bằng chứng\n- **queue_depth**: Duy trì tuyệt đối ở mức `0.0` trong suốt incident (ngoại trừ gai nhiễu `24.83` tại t=2415s, trong khi baseline mean là `0.06`).\n- **flush_latency_ms**: Dao động ổn định trong khoảng từ `622.72 ms` đến `942.39 ms`, bám sát giá trị nền baseline (`789.81 ms`), hoàn toàn không có hiện tượng tăng vọt hay chạm ngưỡng timeout `10000 ms`.\n- **cloud_capacity**: Duy trì rất thấp, dao động từ `0.02` đến `0.08` (baseline mean là `0.047`, ngưỡng cảnh báo là `0.60`).\n- **cloud_fail_rate**: Bằng `0.0` xuyên suốt thời gian đo.\n- **Controller Decisions**: Ghi nhận sự kiện chuyển mode `NORMAL -> DEGRADED` tại t=2430s chỉ dựa trên cảnh báo CUSUM của `queue_depth` và tự hồi phục về `NORMAL` tại t=2880s.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh và kiểm tra lại tham số cấu hình của CUSUM detector đối với tín hiệu `queue_depth` để tránh hiện tượng kích hoạt cảnh báo giả khi các giá trị queue thực tế bằng 0.\n2. Không cần thực hiện bất kỳ hành động can thiệp phần cứng hay mạng nào đối với WAN/Cloud."
+ },
+ "base_case": "benign_blip_v11",
+ "repeat": 0
+}

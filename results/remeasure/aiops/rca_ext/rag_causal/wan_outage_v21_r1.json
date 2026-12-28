@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v21_r1",
+ "scenario": "wan_outage",
+ "seed": 20261746,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1110-193",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19689,
+  "output_tokens": 1521,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.875,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Tín hiệu queue_depth bắt đầu tăng tuyến tính từ 0.0 batch tại t_rel=1065 lên đỉnh 763.04 batch tại t_rel=2445 (tốc độ tăng ~0.55 batch/s), sau đó xả về 0.0 batch tại t_rel=2535.",
+   "Tín hiệu flush_latency_ms nhảy vọt từ mức nền ~800 ms lên ~10,225 ms ở t_rel=1095 và duy trì ổn định ở mức publish timeout ~9,000–10,200 ms trong suốt thời gian xảy ra sự cố trước khi hồi phục về ~816 ms ở t_rel=2475.",
+   "Các tín hiệu cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (giữ nguyên ở mức nền lần lượt là ~0.05 và 0.0)."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy lên tới 763.04 batch dữ liệu do không thể đẩy lên cloud trong suốt thời gian WAN bị ngắt kết nối hoàn toàn (từ t_rel=1095 đến t_rel=2475); tuy nhiên toàn bộ dữ liệu được lưu trữ an toàn trên đĩa và được xả thành công về 0 sau khi đường truyền hồi phục (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra hạ tầng mạng WAN, đường cáp quang, hoặc thiết bị định tuyến giữa gateway biên (fog) và Cloud.",
+   "Kiểm tra cấu hình netem / tc trên môi trường giả lập nếu đây là bài toán test sự cố đứt mạng WAN.",
+   "Theo dõi lại biểu đồ queue_depth và flush_latency_ms sau khi mạng phục hồi để đảm bảo tốc độ xả queue ổn định (~10.5 batch/s)."
+  ],
+  "report_vi": "# Báo cáo Sự cố Incident INC-1110-193\n\n## Tóm tắt\nIncident **INC-1110-193** xảy ra trong khoảng thời gian từ `t_rel=1095` đến `t_rel=2715` (tổng thời gian ~1620 giây). Hệ thống ghi nhận trạng thái đỉnh là `CRITICAL` với lượng queue tích lũy lên đến **763.04 batch** và độ trễ flush kẹt ở mức timeout **10,500.67 ms**. Nguyên nhân gốc rễ được xác định là **WAN đứt hẳn (wan_outage)**.\n\n## Dòng thời gian\n- **`t_rel = 1065`**: `queue_depth` bắt đầu rời mốc 0.0 batch.\n- **`t_rel = 1095`**: Cả `queue_depth` (bắt đầu tăng) và `flush_latency_ms` đồng thời lệch khỏi nền, `flush_latency_ms` nhảy vọt lên **10,225.19 ms**.\n- **`t_rel = 1110`**: Controller ghi nhận sự cố, chuyển mode sang `CRITICAL`.\n- **`t_rel = 1110 – 2445`**: `queue_depth` tăng tuyến tính đều đặn từ mức thấp lên đỉnh **763.04 batch** tại `t_rel=2445`, trong khi `flush_latency_ms` duy trì liên tục ở mức publish timeout (~9,000 – 10,200 ms).\n- **`t_rel = 2475`**: `flush_latency_ms` đột ngột sụt giảm về lại mức nền bình thường (**715.53 ms**), cho thấy WAN đã kết nối trở lại.\n- **`t_rel = 2535`**: `queue_depth` xả hoàn toàn về **0.0 batch** (tốc độ xả nhanh, không mất dữ liệu).\n- **`t_rel = 2715`**: Controller hạ thang trạng thái về `NORMAL`, đóng incident hoàn toàn.\n\n## Nguyên nhân gốc\n**WAN đứt hẳn (`wan_outage`)**: \n- Đặc điểm nhận diện khớp hoàn toàn với tài liệu kỹ thuật: `queue_depth` tăng liên tục tuyến tính từ 0 lên tới 763.04 batch (tốc độ tăng ~0.55 batch/s), đồng thời `flush_latency_ms` kẹt cứng ở ngưỡng publish timeout (~10,000 ms).\n- Các chỉ số phía Cloud hoàn toàn ổn định (`cloud_capacity` duy trì ở nền ~0.05, `cloud_fail_rate` = 0.0), khẳng định lỗi hoàn toàn nằm ở đường truyền WAN giữa biên và Cloud chứ không phải do Cloud suy thoái.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng từ `0.0` batch lên đỉnh `763.044` batch tại `t_rel=2445` và xả sạch về `0.0` batch tại `t_rel=2535`.\n2. **Flush Latency**: Nhảy vọt từ mức nền `816.59 ms` lên `10,225.19 ms` ở `t_rel=1095` và duy trì quanh mức `9,000 – 10,200 ms` trong suốt thời gian đứt mạng.\n3. **Cloud Metrics**: `cloud_capacity` (mean ~0.05) và `cloud_fail_rate` (0.0) hoàn toàn không có biến động, loại trừ khả năng quá tải phía Cloud.\n\n## Khuyến nghị\n1. Kiểm tra tình trạng kết nối vật lý, thiết bị định tuyến (router/gateway), hoặc đường truyền cáp WAN kết nối từ các gateway biên lên Cloud.\n2. Kiểm tra cấu hình mạng (ví dụ: luật `tc netem` nếu chạy trong môi trường lab giả lập sự cố cắt mạng).\n3. Đảm bảo cơ chế store-and-forward tiếp tục hoạt động ổn định và theo dõi sát sao thời điểm xả hàng đợi queue sau các sự cố WAN tương tự."
+ },
+ "base_case": "wan_outage_v21",
+ "repeat": 1
+}

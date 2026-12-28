@@ -1,0 +1,46 @@
+{
+ "case": "wan_degradation_v17_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261742,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-735-243",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 10858,
+  "output_tokens": 1156,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.2,
+  "cost_usd": 0.0061
+ },
+ "n_messages": 4,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều đặn tuyến tính từ 4.89 batch (tại t=735s) lên đỉnh 284.06 batch (tại t=2445s), tỷ lệ tăng xấp xỉ 0.16 batch/s (giảm sút dòng dữ liệu/flush không thành công nhưng mạng vẫn còn truyền được một phần hoặc nghẽn vừa), rồi sụt về 0 ngay lập tức khi hồi phục tại t=2475s.",
+   "flush_latency_ms dao động liên tục trong khoảng 1494 ms đến 3281.14 ms (cao hơn đáng kể so với mức nền ~801 ms) nhưng không đạt ngưỡng publish timeout 10000 ms.",
+   "Incident kéo dài từ t=735s đến t=2685s với peak_mode đạt CRITICAL."
+  ],
+  "impact": "Store-and-forward queue tích lũy lên tới 284.06 batch do kết nối WAN suy thoái (không đứt hẳn nhưng băng thông/độ trễ kém), làm chậm quá trình flush dữ liệu lên cloud nhưng không làm mất dữ liệu nhờ cơ chế store-and-forward.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN và các thiết bị mạng trung gian (tc/netem).",
+   "Theo dõi cấu hình núm phân bố GZIP và flush frequency trên các gateway biên.",
+   "Kiểm tra tải trên các gateway fog biên xem có hiện tượng nghẽn cục bộ không."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-735-243\n\n## 1. Tóm tắt\nIncident `INC-735-243` được hệ thống MAPE-K phát hiện lúc `t=735s` và kéo dài đến `t=2685s` với mức độ nghiêm trọng đạt đỉnh `CRITICAL`. Nguyên nhân gốc được xác định là **WAN suy thoái (wan_degradation)**.\n\n## 2. Dòng thời gian\n- **t = 735s**: Incident bắt đầu mở. `queue_depth` ghi nhận `4.89 batch` (z = 6.33), `flush_latency_ms` đạt `2991.24 ms` (z = 3.49).\n- **t = 735s - 2445s**: `queue_depth` tăng liên tục tuyến tính từ `4.89 batch` lên đỉnh `284.06 batch`. Trong khi đó, `flush_latency_ms` dao động cao bất thường từ `1494.33 ms` đến `3281.14 ms` (so với mức nền `801.73 ms`).\n- **t = 2475s**: Hàng đợi `queue_depth` sụt giảm đột ngột về `0.0 batch`, đánh dấu sự kiện xả hàng đợi (`drain`) thành công khi đường truyền hồi phục.\n- **t = 2685s**: Incident được đóng hoàn toàn.\n\n## 3. Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: Đường truyền WAN gặp sự cố suy giảm chất lượng (băng thông hẹp, độ trễ cao dao động 1,5s - 3,3s) nhưng không đứt hoàn toàn (flush latency không đạt mức timeout 10000 ms). Điều này khiến các gateway biên không thể flush kịp dữ liệu theo thời gian thực, dẫn đến việc dữ liệu phải dồn vào hàng đợi store-and-forward đạt đỉnh `284.06 batch`.\n\n## 4. Bằng chứng\n- `queue_depth` tăng tuyến tính từ `4.89 batch` (t=735s) lên đỉnh `284.06 batch` (t=2445s) và xả sạch về `0.0 batch` tại `t=2475s`.\n- `flush_latency_ms` dao động trong khoảng `1494.33 ms` đến `3281.14 ms`, cao hơn rõ rệt so với baseline trung bình (`801.73 ms`) nhưng không chạm mốc timeout đứt mạng hoàn toàn (`10000 ms`).\n\n## 5. Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN, cáp mạng và các thiết bị trung gian (`tc/netem`).\n2. Tinh chỉnh các núm phân bố flush (tăng hệ số flush hoặc nén GZIP) nếu hiện tượng nghẽn WAN nhẹ tiếp tục tái diễn.\n3. Giám sát tài nguyên mạng tại các gateway biên."
+ },
+ "base_case": "wan_degradation_v17",
+ "repeat": 0
+}

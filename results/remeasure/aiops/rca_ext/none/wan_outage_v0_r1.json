@@ -1,0 +1,49 @@
+{
+ "case": "wan_outage_v0_r1",
+ "scenario": "wan_outage",
+ "seed": 20261725,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-1155-118",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 26129,
+  "output_tokens": 1473,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 14.2,
+  "cost_usd": 0.0115
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.85,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1155-118 bắt đầu tại t_rel = 1155 s và kết thúc hồi phục tại t_rel = 2685 s (tổng thời gian gián đoạn ~1530 s).",
+   "queue_depth tăng đều đặn từ 0 lên đỉnh điểm 814.42 batch (tốc độ tích lũy ~0.53 batch/s), vượt xa ngưỡng CRIT (>= 300).",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~9225.99 ms đến 10527.65 ms (vượt ngưỡng CRIT >= 15000 / WARN >= 5000), trong khi baseline nền chỉ ở mức ~794.83 ms.",
+   "cloud_capacity duy trì ổn định ở mức thấp ~0.05 và cloud_fail_rate = 0.0 suốt thời gian sự cố, loại trừ nguyên nhân từ phía Cloud.",
+   "Sau t_rel = 2385 s, khi kết nối WAN phục hồi, hàng đợi được xả nhanh về 0 và flush_latency_ms trở về mức bình thường ~750-800 ms."
+  ],
+  "impact": "Mất kết nối WAN hoàn toàn (mất liên lạc Fog-Cloud) trong 25 phút. Dữ liệu từ 8 gateway biên được lưu trữ an toàn trong hàng đợi đĩa (Store-and-forward hoạt động đúng thiết kế, không mất mát dữ liệu), sau đó tự động xả toàn bộ khi WAN hồi phục.",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, cáp quang hoặc thiết bị định tuyến (router) biên kết nối giữa Fog và Cloud.",
+   "Kiểm tra cấu hình tường lửa (firewall) hoặc chính sách định routing có chặn port MQTT/TCP đến Cloud hay không.",
+   "Sử dụng công cụ tc/netem để kiểm tra độ trễ và mất gói tin trên interface mạng WAN.",
+   "Theo dõi nhật ký hệ thống của các gateway biên xem có hiện tượng rớt kết nối MQTT liên tục không."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (INC-1155-118)\n\n## 1. Tóm tắt\nIncident **INC-1155-118** xảy ra từ giây thứ `1155` đến `2685` (tổng cộng `1530` giây). Hệ thống ghi nhận trạng thái đỉnh **CRITICAL** do mất kết nối WAN hoàn toàn giữa các gateway biên (Fog) và Cloud. Cơ chế Store-and-forward đã hoạt động chính xác, lưu trữ toàn bộ dữ liệu vào hàng đợi đĩa và tự động xả sạch sau khi WAN khôi phục, đảm bảo **0% mất dữ liệu**.\n\n## 2. Dòng thời gian\n- **t = 1155 s**: Hệ thống phát hiện sự cố (chuyển từ NORMAL sang CRITICAL). `queue_depth` tăng lên `19.16` batch (z = 6.33), `flush_latency_ms` chạm mốc `9226.0` ms (vượt ngưỡng cảnh báo).\n- **t = 1155 – 2385 s**: WAN đứt hoàn toàn. `queue_depth` tăng tuyến tính liên tục từ `19.16` batch lên đỉnh `814.42` batch. `flush_latency_ms` duy trì ở mức timeout ~`9000 – 10527` ms.\n- **t = 2385 – 2505 s**: WAN hồi phục. Hàng đợi đĩa xả dữ liệu nhanh chóng (`804.83` -> `656.92` -> `341.92` -> `0.0` batch).\n- **t = 2685 s**: Controller hạ mức cảnh báo về **NORMAL**, kết thúc sự cố hoàn toàn.\n\n## 3. Nguyên nhân gốc\n- **WAN Outage (WAN đứt hẳn)**: Bằng chứng rõ ràng từ việc `queue_depth` tăng đều đặn trong khi `flush_latency_ms` kẹt ở mức timeout (~10s). Phía Cloud hoàn toàn bình thường (`cloud_capacity` ổn định ở mức ~`0.05`, `cloud_fail_rate` = `0.0`), khẳng định sự cố nằm hoàn toàn ở đường truyền WAN giữa biên và đám mây.\n\n## 4. Bằng chứng số liệu\n- **Queue Depth**: Tăng từ `0.0` batch lên đỉnh `814.42` batch (vượt xa ngưỡng CRIT >= 300).\n- **Flush Latency**: Nhảy vọt lên mức timeout trung bình ~`9225.99` ms đến `10527.65` ms (vượt rào WARN >= 5000 ms), trong khi baseline nền chỉ là `794.83` ms.\n- **Cloud Metrics**: `cloud_capacity` dao động quanh `0.03` – `0.07` (bình thường ~`0.05`), `cloud_fail_rate` giữ nguyên ở mức `0.0` suốt sự cố.\n\n## 5. Khuyến nghị\n1. Kiểm tra vật lý đường truyền cáp quang, thiết bị modem/router WAN tại các trạm biên.\n2. Kiểm tra log của service MQTT client tại các gateway biên xem có lỗi timeout/reconnect liên tục hay không.\n3. Rà soát cấu hình tường lửa (firewall) hoặc các quy tắc QoS/routing trên mạng WAN trong khung giờ sự cố."
+ },
+ "base_case": "wan_outage_v0",
+ "repeat": 1
+}

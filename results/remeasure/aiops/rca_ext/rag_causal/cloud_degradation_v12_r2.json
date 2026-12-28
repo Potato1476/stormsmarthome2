@@ -1,0 +1,49 @@
+{
+ "case": "cloud_degradation_v12_r2",
+ "scenario": "cloud_degradation",
+ "seed": 20261737,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1245-315",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 26139,
+  "output_tokens": 1415,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.4,
+  "cost_usd": 0.0114
+ },
+ "n_messages": 6,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth giữ nguyên tuyệt đối ở mức 0.0 trong toàn bộ thời gian sự cố từ t_rel = 1005 đến t_rel = 5625",
+   "flush_latency_ms tăng trôi dần đều từ mức nền ~791.31 ms (t_rel = 1005) lên đỉnh 20,941.86 ms tại t_rel = 4965-5625 ms",
+   "cloud_capacity dao động ổn định trong ngưỡng thấp bình thường từ 0.03 đến 0.07 (mean ~0.05)",
+   "cloud_fail_rate giữ ở mức 0.0 xuyên suốt sự cố",
+   "Controller ghi nhận chuyển mode DEGRADED tại t_rel = 1245 và CRITICAL tại t_rel = 4155 do flush_latency_ms vượt các ngưỡng cảnh báo"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao dần (đạt đỉnh gần 21 giây), khiến việc đồng bộ dữ liệu tổng hợp bị chậm trễ đáng kể nhưng không gây mất mát dữ liệu nhờ hàng đợi đĩa (queue_depth = 0 do WAN vẫn sống và đẩy dữ liệu được nhưng rất chậm)",
+  "recommended_actions": [
+   "Kiểm tra tải và hiệu năng của các service nhận dữ liệu phía cloud (EC2, bolt merge)",
+   "Kiểm tra tài nguyên mạng và băng thông WAN giữa fog gateway và cloud",
+   "Xem xét điều chỉnh các núm phân bố GZIP hoặc batch flush nếu cần thiết để giảm tải flush",
+   "Theo dõi sát sao cloud_capacity và flush_latency_ms sau khi cloud được scale-up"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1245-315\n\n## 1. Tóm tắt\nIncident **INC-1245-315** bắt đầu từ $t_{rel} = 1245$ s và kết thúc cưỡng bức tại $t_{rel} = 5670$ s, với đỉnh cao nhất đạt mức **CRITICAL** (đỉnh `flush_latency_ms` đạt **20,941.86 ms**). Hệ thống ghi nhận độ trễ flush tăng trôi dần liên tục trong khi các chỉ số về nghẽn hàng đợi (`queue_depth = 0.0`) và dung lượng cloud (`cloud_capacity` dao động 0.03–0.07) hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 1005 - 1245$ s**: `flush_latency_ms` bắt đầu tăng nhẹ từ ~791.31 ms lên 1,014.45 ms. `queue_depth` duy trì ở mức 0.0.\n- **$t_{rel} = 1245$ s**: Controller phát hiện drift tích lũy của `flush_latency_ms` vượt ngưỡng $8.0\\sigma$ và chuyển mode từ **NORMAL** sang **DEGRADED**.\n- **$t_{rel} = 1470$ s**: Engine ghi nhận `flush_latency_ms` chính thức lệch khỏi nền (baseline mean ~810.86 ms).\n- **$t_{rel} = 4155$ s**: `flush_latency_ms` vượt ngưỡng cảnh báo sâu (đạt 14,625.46 ms), Controller leo thang từ **DEGRADED** lên **CRITICAL**.\n- **$t_{rel} = 4965 - 5625$ s**: `flush_latency_ms` đạt đỉnh cao nhất ~20,941.86 ms trước khi phiên đo kết thúc tại $t_{rel} = 5670$ s.\n\n## 3. Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái Cloud)**: `flush_latency_ms` tăng trôi dần đều trong khi `queue_depth` giữ bằng 0 tuyệt đối và `cloud_fail_rate` bằng 0. Theo tài liệu phân biệt, đây là dấu hiệu điển hình của việc WAN vẫn sống (không đứt hẳn, không timeout đột ngột) nhưng phía Cloud xử lý chậm dần (cloud degradation), làm thời gian flush tăng cao liên tục.\n\n## 4. Bằng chứng\n- **queue_depth**: Duy trì tuyệt đối ở mức `0.0` từ $t_{rel} = 1005$ đến $5625$ s.\n- **flush_latency_ms**: Tăng tuyến tính từ `791.31 ms` lên đỉnh `20,941.86 ms`.\n- **cloud_capacity**: Ổn định ở mức thấp (0.03 – 0.07, trung bình ~0.05).\n- **cloud_fail_rate**: Bằng `0.0` xuyên suốt incident.\n- **Controller Decisions**: Chuyển DEGRADED tại $t_{rel} = 1245$ s và CRITICAL tại $t_{rel} = 4155$ s do `flush_latency_ms` tăng cao.\n\n## 5. Khuyến nghị\n1. Kiểm tra hiệu năng và tài nguyên CPU/IO của các service nhận dữ liệu và bolt merge phía Cloud.\n2. Cân nhắc scale-up tài nguyên Cloud nếu tải xử lý dữ liệu thông minh tăng cao.\n3. Tạm thời tinh chỉnh cấu hình GZIP hoặc batch flush (núm phân bố) nếu cần tối ưu hóa gói tin gửi lên Cloud trong lúc Cloud đang suy thoái."
+ },
+ "base_case": "cloud_degradation_v12",
+ "repeat": 2
+}

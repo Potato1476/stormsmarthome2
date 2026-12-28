@@ -1,0 +1,48 @@
+{
+ "case": "wan_outage_v22_r0",
+ "scenario": "wan_outage",
+ "seed": 20261747,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-990-183",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 19721,
+  "output_tokens": 1300,
+  "n_calls": 6,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.0,
+  "cost_usd": 0.0092
+ },
+ "n_messages": 6,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.8,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-990-183 diễn ra từ giây t=990 đến t=2385 (khoảng 23 phút 45 giây).",
+   "queue_depth tăng liên tục tuyến tính từ 0.0 batch lên đỉnh 696.64 batch tại t=2100 với tốc độ ~0.61 batch/s (tổng xấp xỉ 705.8 batch ở đỉnh), đúng đặc trưng WAN đứt hẳn.",
+   "flush_latency_ms nhảy vọt từ mức nền ~849.7 ms lên ~9880.2 ms tại t=990 và duy trì ổn định quanh ~10000-11228 ms trong suốt sự cố (đạt publish timeout ~10s).",
+   "cloud_fail_rate duy trì ở mức 0.0 fail/s xuyên suốt, xác nhận lỗi kết nối thuần túy ở tầng mạng (WAN), không phải do phía Cloud.",
+   "Hệ thống store-and-forward hoạt động hoàn hảo: xả hàng đợi sạch về 0.0 batch tại t=2190 sau khi kết nối WAN phục hồi."
+  ],
+  "impact": "Mất kết nối truyền dữ liệu từ gateway biên lên cloud trong gần 24 phút. Toàn bộ dữ liệu sinh ra trong thời gian sự cố được lưu trữ an toàn trong hàng đợi đĩa local (Store-and-Forward) và được xả thành công hoàn toàn sau khi WAN hồi phục (không mất dữ liệu).",
+  "recommended_actions": [
+   "Kiểm tra đường truyền WAN, thiết bị định tuyến (router) biên và cấu hình netem/tc tại các gateway.",
+   "Kiểm tra kết nối mạng vật lý hoặc nhà cung cấp dịch vụ mạng (ISP) giữa khu vực fog và cloud.",
+   "Giám sát log MQTT client trên gateway biên để phát hiện nguyên nhân mất kết nối TCP/MQTT cụ thể."
+  ],
+  "report_vi": "# Báo cáo Sự cố INC-990-183\n\n## Tóm tắt\nSự cố **INC-990-183** xảy ra trong hệ thống Fog–Cloud, kéo dài từ giây thứ **990** đến giây thứ **2385** (tổng cộng khoảng 23 phút 45 giây). Nguyên nhân gốc rễ là **WAN đứt hẳn**, khiến các gateway biên không thể flush dữ liệu lên cloud, dẫn đến hàng đợi store-and-forward tăng tuyến tính. Nhờ cơ chế Store-and-Forward, toàn bộ dữ liệu được giữ lại an toàn trên đĩa và được xả thành công sau khi mạng hồi phục (không mất dữ liệu).\n\n## Dòng thời gian\n- **t = 990 s**: Hệ thống phát hiện bất thường, kích hoạt mức **CRITICAL**. `flush_latency_ms` nhảy vọt lên `9880.24 ms` và `queue_depth` bắt đầu tăng (`18.33 batch`).\n- **t = 990 s – 2100 s**: `queue_depth` tăng liên tục từ `0.0 batch` lên đỉnh `696.64 batch` (tốc độ ~0.61 batch/s), trong khi `flush_latency_ms` kẹt ở ngưỡng publish timeout ~10-11 giây.\n- **t = 2130 s – 2190 s**: Kết nối WAN phục hồi, hàng đợi được xả nhanh chóng và về mức `0.0 batch` tại t = 2190 s.\n- **t = 2385 s**: Controller hạ mức cảnh báo từ DEGRADED về **NORMAL**, kết thúc hoàn toàn incident.\n\n## Nguyên nhân gốc\n**WAN đứt hẳn (wan_outage)**. Bằng chứng rõ ràng từ việc `flush_latency_ms` đạt ngưỡng publish timeout (~10,000 ms đến 11,228.43 ms) và `queue_depth` tăng đều đặn theo thời gian, trong khi `cloud_fail_rate` vẫn giữ nguyên bằng `0.0` (chứng tỏ phía Cloud hoàn toàn bình thường, không có lỗi xử lý tuple).\n\n## Bằng chứng\n- `flush_latency_ms` tăng từ nền ~849.73 ms lên `9880.24 ms` (t=990) và dao động ở mức timeout ~10-11 giây suốt sự cố.\n- `queue_depth` tăng tuyến tính từ `0.0` lên đỉnh `696.64 batch` (t=2100) trước khi xả sạch về `0.0 batch` (t=2190).\n- `cloud_fail_rate` = `0.0` trong toàn bộ thời gian diễn ra sự cố.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng WAN, thiết bị định tuyến (router) tại các trạm biên fog.\n2. Kiểm tra log kết nối mạng/MQTT trên gateway biên để tìm dấu hiệu rớt mạng TCP.\n3. Kiểm tra trạng thái mạng của nhà cung cấp dịch vụ Internet (ISP)."
+ },
+ "base_case": "wan_outage_v22",
+ "repeat": 0
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v19_r0",
+ "scenario": "wan_degradation",
+ "seed": 20261744,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-900-260",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 19395,
+  "output_tokens": 1404,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 6.8,
+  "cost_usd": 0.0093
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 21,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth bắt đầu tăng tuyến tính từ t_rel=885 từ mức 0 lên đỉnh 702.21 batch tại t_rel=3015 (tốc độ tăng trung bình ~0.32 batch/s), sau đó giảm mạnh và về 0 tại t_rel=3150.",
+   "flush_latency_ms tăng vượt ngưỡng nền (mean ~802 ms) lên dao động trong khoảng 1400 ms đến 3526 ms (đạt đỉnh 3526.15 ms lúc t_rel=1485) trong suốt thời gian diễn ra sự cố trước khi phục hồi về mức nền ~700-900 ms từ t_rel=3060.",
+   "Controller ghi nhận chuyển trạng thái sang DEGRADED lúc t_rel=900 và leo thang lên CRITICAL lúc t_rel=1695 (queue_depth đạt 266.35 batch), sau đó hạ thang về NORMAL lúc t_rel=3315.",
+   "cloud_capacity và cloud_fail_rate hoàn toàn không có bất thường (capacity duy trì ổn định quanh nền ~0.05, fail_rate = 0)."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway tích lũy đến 702.21 batch do kết nối WAN bị suy thoái (tăng độ trễ flush từ nền ~800 ms lên 1.5s - 3.5s), gây chậm trễ trong việc truyền dữ liệu lên cloud nhưng không làm mất dữ liệu (hàng đợi đã xả hết về 0 sau khi sự cố kết thúc).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên và cloud (packet loss, jitter, băng thông).",
+   "Theo dõi log của các network interface và thiết bị định tuyến trung gian.",
+   "Đánh giá lại cấu hình núm phân bố flush/GZIP trên controller nếu tình trạng suy thoái WAN lặp lại."
+  ],
+  "report_vi": "# Báo cáo Chẩn đoán Incident INC-900-260\n\n## Tóm tắt\nIncident `INC-900-260` bắt đầu lúc `t_rel=885` và được hệ thống MAPE-K ghi nhận, leo thang lên mức đỉnh `CRITICAL` trước khi hồi phục hoàn toàn và đóng lúc `t_rel=3315`. Nguyên nhân gốc của sự cố là **WAN suy thoái (wan_degradation)**.\n\n## Dòng thời gian\n- **t_rel = 885**: `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi ngưỡng nền.\n- **t_rel = 900**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` (do `queue_depth` = 9.69 batch và `flush_latency_ms` = 2660.63 ms).\n- **t_rel = 1695**: Controller leo thang lên `CRITICAL` khi `queue_depth` đạt 266.35 batch.\n- **t_rel = 3015**: `queue_depth` đạt đỉnh cao nhất là 702.21 batch, sau đó bắt đầu xả hàng đợi nhanh chóng.\n- **t_rel = 3150**: Hàng đợi (`queue_depth`) giảm hoàn về 0.\n- **t_rel = 3315**: Controller hạ thang về `NORMAL`, kết thúc incident.\n\n## Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: \n- Khác với đứt kết nối hoàn toàn (`wan_outage` với queue tăng nhanh ~0.8/s và timeout cố định ~10s), sự cố này thể hiện qua việc `flush_latency_ms` tăng bất thường (dao động từ ~1.4s đến đỉnh 3.53s) nhưng kết nối vẫn duy trì truyền dữ liệu được với tốc độ chậm. \n- Điều này khiến dữ liệu tích lũy dần trong hàng đợi store-and-forward (tổng đỉnh 702.21 batch) thay vì tăng tuyến tính dốc đứng.\n- `cloud_capacity` (dao động quanh nền ~0.05) và `cloud_fail_rate` (= 0) hoàn toàn bình thường, xác nhận rằng phía cloud không gặp sự cố quá tải hay lỗi xử lý.\n\n## Bằng chứng\n1. **Queue Depth**: Tăng từ nền 0 lên đỉnh `702.205` batch tại `t_rel=3015` và xả sạch về 0 tại `t_rel=3150`.\n2. **Flush Latency**: Tăng từ mức nền `801.69 ms` lên dao động mạnh trong khoảng `1400 ms` đến `3526.15 ms` (đỉnh tại `t_rel=1485`).\n3. **Controller Decisions**: Chuyển sang `DEGRADED` tại `t_rel=900` và `CRITICAL` tại `t_rel=1695`.\n4. **Cloud Metrics**: `cloud_capacity` trung bình ~0.05, không có onset bất thường; `cloud_fail_rate` = 0.\n\n## Khuyến nghị\n1. Kiểm tra chất lượng đường truyền WAN (băng thông, độ trễ, packet loss) giữa fog gateway và cloud.\n2. Kiểm tra các thiết bị mạng trung gian hoặc cấu hình QoS/Traffic Shaping gây nghẽn đường truyền WAN.\n3. Xem xét điều chỉnh chiến lược xả hàng đợi hoặc núm phân bố nếu hiện tượng suy thoái WAN tiếp diễn."
+ },
+ "base_case": "wan_degradation_v19",
+ "repeat": 0
+}

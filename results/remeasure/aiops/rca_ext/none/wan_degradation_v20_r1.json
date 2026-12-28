@@ -1,0 +1,48 @@
+{
+ "case": "wan_degradation_v20_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261745,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-975-253",
+ "context": "none",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 24735,
+  "output_tokens": 1565,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.6,
+  "cost_usd": 0.0113
+ },
+ "n_messages": 7,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.7,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đều từ 0 lên đỉnh 187.46 batch từ giây 960 đến 2100 (tốc độ tăng trung bình ~0.16 batch/s, phản ánh mạng WAN bị suy thoái hoặc nghẽn băng thông một phần)",
+   "flush_latency_ms dao động cao bất thường trong khoảng 1,400 ms đến 3,338 ms (đỉnh 3,338.9 ms tại peak, cao hơn nhiều so với nền bình thường ~821.9 ms) nhưng không đạt mức timeout 10,000 ms của WAN đứt hoàn toàn",
+   "cloud_capacity ổn định ở mức thấp (~0.03 đến 0.07, trung bình nền ~0.047) và cloud_fail_rate duy trì bằng 0, loại trừ nguyên nhân từ phía cloud",
+   "Hệ thống tự động chuyển sang mode DEGRADED tại t=975 giây và hồi phục về NORMAL tại t=2280 giây khi queue_depth xả hết về 0 và flush_latency trở về mức nền ~728-900 ms"
+  ],
+  "impact": "Hàng đợi store-and-forward tích lũy tối đa 187.46 batch dữ liệu do tốc độ gửi lên cloud bị chậm lại bởi đường truyền WAN suy thoái. Không có dữ liệu bị mất (0% data loss).",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN giữa các gateway biên (fog) và cloud (độ trễ mạng, packet loss, băng thông)",
+   "Kiểm tra cấu hình QoS hoặc các rule shaping lưu lượng trên tuyến kết nối WAN",
+   "Theo dõi các núm phân bố của controller (flush multipliers, GZIP compression) để đảm bảo tối ưu hóa lưu lượng khi WAN suy thoái",
+   "Giám sát thiết bị mạng trung gian (router/switch biên)"
+  ],
+  "report_vi": "# Báo cáo Sự cố (Incident Report: INC-975-253)\n\n## Tóm tắt\nIncident **INC-975-253** xảy ra trong khoảng thời gian từ $t = 975\\text{s}$ đến $t = 2280\\text{s}$ (tổng thời gian 1305 giây). Hệ thống chuyển sang trạng thái **DEGRADED** do đường truyền mạng WAN bị suy thoái, dẫn đến hiện tượng nghẽn hàng đợi store-and-forward và độ trễ flush tăng cao. Sau khi sự cố chấm dứt, hàng đợi đã được xả toàn bộ và hệ thống tự động hồi phục về trạng thái **NORMAL**.\n\n## Dòng thời gian (Timeline)\n- **$t = 900\\text{s} - 930\\text{s}$**: Hệ thống hoạt động bình thường (`queue_depth` = 0.0, `flush_latency_ms` $\\approx 683 - 707\\text{ms}$).\n- **$t = 975\\text{s}$**: Controller phát hiện bất thường (`queue_depth` tăng lên 4.87 batch, z=6.3; `flush_latency` tăng lên 2812.8 ms) và chuyển mode từ **NORMAL** sang **DEGRADED**.\n- **$t = 960\\text{s} - 2100\\text{s}$**: `queue_depth` tăng tuyến tính từ 2.43 batch lên đỉnh **187.46 batch** (tại $t = 2100\\text{s}$). `flush_latency_ms` dao động liên tục trong khoảng $1400\\text{ms}$ đến $3338.9\\text{ms}$.\n- **$t = 2130\\text{s}$**: Đường truyền hồi phục; `queue_depth` giảm đột ngột về 0.0 và `flush_latency_ms` trở về mức nền (~812 ms).\n- **$t = 2280\\text{s}$**: Đủ điều kiện hạ thang, hệ thống chuyển về mode **NORMAL** và đóng incident.\n\n## Nguyên nhân gốc (Root Cause)\n- **wan_degradation** (WAN suy thoái): Đường truyền WAN gặp sự cố suy giảm chất lượng (băng thông bị bóp hoặc độ trễ tăng cao), khiến việc gửi dữ liệu lên cloud chậm hơn tốc độ sinh dữ liệu tại biên, dẫn đến tích lũy hàng đợi và tăng độ trễ flush. Không phải WAN đứt hoàn toàn (vì flush latency không chạm mốc timeout 10,000 ms) và không phải lỗi phía cloud (vì `cloud_fail_rate` = 0 và `cloud_capacity` ổn định ở mức ~0.04 - 0.07).\n\n## Bằng chứng (Evidence)\n- `queue_depth`: Tăng từ 0 lên đỉnh **187.4607 batch** (so với baseline mean $\\approx 0.005$).\n- `flush_latency_ms`: Đạt đỉnh **3338.93 ms** trong thời gian sự cố (so với baseline mean $\\approx 821.95\\text{ms}$).\n- `cloud_capacity`: Duy trì ổn định ở mức nền trung bình $\\approx 0.047$.\n- `cloud_fail_rate`: Bằng **0.0** tuyệt đối trong suốt thời gian xảy ra incident.\n- Nhật ký controller ghi nhận sự kiện chuyển mode tại $t = 975\\text{s}$ và hồi phục tại $t = 2280\\text{s}$.\n\n## Khuyến nghị (Recommended Actions)\n1. Kiểm tra chất lượng đường truyền WAN (độ trễ, jitter, tỷ lệ mất gói tin) giữa các gateway biên và Cloud.\n2. Kiểm tra các thiết bị mạng trung gian (router, switch biên) hoặc cấu hình QoS/rate-limiting trên đường truyền.\n3. Theo dõi cấu hình các núm phân bố của controller (như hệ số flush hoặc mức nén GZIP) để đảm bảo thích ứng tốt hơn khi WAN suy thoái."
+ },
+ "base_case": "wan_degradation_v20",
+ "repeat": 1
+}

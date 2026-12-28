@@ -1,0 +1,48 @@
+{
+ "case": "benign_blip_v18_r2",
+ "scenario": "benign_blip",
+ "seed": 20261743,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-1170-441",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 30754,
+  "output_tokens": 1514,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.3,
+  "cost_usd": 0.013
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.9,
+ "grounded_numbers_checked": 20,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-1170-441 ghi nhận trạng thái DEGRADED từ t_rel=1170 đến t_rel=1800 (kéo dài 630 giây).",
+   "Tín hiệu queue_depth xuất hiện 2 điểm gai nhỏ (13.98 batch tại t_rel=1155 và t_rel=1485), các thời điểm khác hoàn toàn bằng 0.0 (baseline mean = 0.003, variance = 0.048).",
+   "Tín hiệu flush_latency_ms dao động bình thường quanh nền (mean ~789 ms, đỉnh cao nhất đạt 1062.01 ms tại t_rel=1665, nằm hoàn toàn dưới ngưỡng cảnh báo WARN >= 5000 ms).",
+   "Tín hiệu cloud_capacity duy trì ổn định ở mức ~0.04 - 0.07 (xa ngưỡng cảnh báo 0.60) và cloud_fail_rate luôn bằng 0.0.",
+   "Bảng bằng chứng khởi phát ghi nhận no_onset cho tất cả các tín hiệu, cho thấy không có sự cố thực sự về hạ tầng WAN hay Cloud mà chỉ là các biến động ngắn hạn (blip) kích hoạt nhầm bộ phát hiện CUSUM."
+  ],
+  "impact": "Hệ thống tự động chuyển mode từ NORMAL sang DEGRADED trong 630 giây nhưng không gây gián đoạn dịch vụ, không mất dữ liệu (queue_depth nhanh chóng xả về 0) và không ảnh hưởng đến người dùng cuối.",
+  "recommended_actions": [
+   "Giữ nguyên cấu hình hệ thống hiện tại do không có sự cố hạ tầng thực tế.",
+   "Kiểm tra lại độ nhạy của bộ phát hiện CUSUM và ngưỡng drift tích lũy (8.0σ) để giảm thiểu hiện tượng kích hoạt nhầm (false positive) do các gai nhiễu nhỏ.",
+   "Theo dõi thêm các mét thông số hệ thống fog-cloud qua các chu kỳ tiếp theo.",
+   "Không cần can thiệp phần cứng hay khởi động lại container vì các chỉ số WAN và Cloud hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố (Incident INC-1170-441)\n\n## 1. Tóm tắt\nIncident **INC-1170-441** được hệ thống tự động ghi nhận và chuyển mode sang `DEGRADED` vào lúc `t_rel = 1170` và tự động hồi phục về `NORMAL` vào lúc `t_rel = 1800` (tổng thời gian kéo dài 630 giây). Qua phân tích chi tiết dữ liệu thời gian thực, đây là một cảnh báo giả (false positive) do các biến động nhỏ (blip) kích hoạt nhầm bộ phát hiện CUSUM, không có sự cố hạ tầng thực tế xảy ra.\n\n## 2. Dòng thời gian\n- **t_rel = 1155**: `queue_depth` ghi nhận một gai nhỏ đạt `13.98` batch.\n- **t_rel = 1170**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` dựa trên cảnh báo CUSUM (`drift tích luỹ vượt 8.0σ`).\n- **t_rel = 1485**: `queue_depth` ghi nhận thêm một gai nhỏ đạt `13.98` batch, sau đó lập tức về `0.0`.\n- **t_rel = 1665**: `flush_latency_ms` đạt đỉnh `1062.01` ms (vẫn nằm trong biên độ hoạt động bình thường).\n- **t_rel = 1800**: Controller hạ thang, chuyển trạng thái hệ thống trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **no_incident**: Không có sự cố WAN (`wan_outage`/`wan_degradation`) hay Cloud (`cloud_degradation`). Các chỉ số về độ trễ flush, capacity và fail rate hoàn toàn nằm trong giới hạn thiết kế và bám sát baseline đã học. Cảnh báo được kích hoạt do độ nhạy của thuật toán CUSUM trước các dao động nhiễu nhỏ (blip).\n\n## 4. Bằng chứng\n- **queue_depth**: Hầu hết thời gian bằng `0.0` tuyệt đối (khớp với baseline mean `0.003`), chỉ xuất hiện 2 điểm gai ngắn hạn `13.98` batch tại `t_rel=1155` và `1485` rồi lập tức tiêu biến.\n- **flush_latency_ms**: Dao động ổn định quanh mức nền `~789` ms, đỉnh cao nhất đạt `1062.01` ms tại `t_rel=1665`, thấp hơn rất nhiều so với ngưỡng cảnh báo WARN (`>= 5000` ms).\n- **cloud_capacity**: Duy trì ở mức thấp `0.04 - 0.07` (rất xa ngưỡng `0.60`).\n- **cloud_fail_rate**: Giữ nguyên ở mức `0.0` tuyệt đối trong suốt thời gian ghi nhận.\n- **Khởi phát**: Bảng kiểm tra khởi phát ghi nhận `no_onset` cho tất cả các tín hiệu, chứng tỏ không có xu hướng suy giảm hệ thống.\n\n## 5. Khuyến nghị\n1. **Giữ nguyên trạng thái**: Không cần thực hiện thao tác can thiệp phần cứng hay khởi động lại dịch vụ.\n2. **Tinh chỉnh CUSUM**: Xem xét điều chỉnh ngưỡng drift tích lũy (`8.0σ`) hoặc độ nhạy của bộ phát hiện CUSUM để tránh các báo động giả tương tự trong tương lai.\n3. **Giám sát tiếp diễn**: Tiếp tục theo dõi các biểu đồ metric qua các chu kỳ đo tiếp theo."
+ },
+ "base_case": "benign_blip_v18",
+ "repeat": 2
+}

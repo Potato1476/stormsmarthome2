@@ -1,0 +1,47 @@
+{
+ "case": "benign_blip_v15_r1",
+ "scenario": "benign_blip",
+ "seed": 20261740,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2370-426",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 28129,
+  "output_tokens": 1378,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0119
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2370-426 kéo dài từ t_rel=2370 đến t_rel=3075 (705 giây).",
+   "queue_depth chỉ xuất hiện 2 điểm spike nhỏ ở mức 15.98 batch (tại t_rel=2355 và t_rel=2760), trong khi các thời điểm khác hoàn toàn bằng 0.0 (baseline mean = 0.0051).",
+   "flush_latency_ms dao động bình thường quanh nền (~769 ms), dao động trong khoảng [617.98, 973.32] ms, không có hiện tượng tăng vọt hay chạm ngưỡng timeout.",
+   "cloud_capacity duy trì ổn định ở mức nền thấp [0.03, 0.07] (baseline mean = 0.054).",
+   "cloud_fail_rate hoàn toàn bằng 0.0 xuyên suốt sự cố.",
+   "Bộ phát hiện CUSUM kích hoạt cảnh báo giả (false positive) do drift tích lũy vượt 8.0σ của queue_depth trong khi các tín hiệu thực tế hoàn toàn bình thường hoặc chỉ có chớp nhoáng không đáng kể."
+  ],
+  "impact": "Không ảnh hưởng thực tế đến hệ thống; đây là một cảnh báo giả (false positive) của bộ phát hiện CUSUM do dao động thống kê nhỏ, hệ thống vận hành hoàn toàn bình thường ở mode NORMAL (chỉ đổi mode tạm thời sang DEGRADED rồi tự hồi phục).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh độ nhạy của bộ phát hiện CUSUM đối với tín hiệu queue_depth để tránh các cảnh báo giả (false positive) khi queue_depth ở mức gần 0 tuyệt đối.",
+   "Giữ nguyên cấu hình hệ thống hiện tại vì không có sự cố hạ tầng WAN hay Cloud nào xảy ra."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2370-426\n\n## 1. Tóm tắt\nIncident **INC-2370-426** được ghi nhận bắt đầu từ thời điểm tương đối $t_{rel} = 2370$ s và tự đóng vào $t_{rel} = 3075$ s (tổng thời gian 705 giây), đạt đỉnh ở mức mode **DEGRADED**. Tuy nhiên, qua phân tích chi tiết các số liệu vận hành từ hệ thống, đây là một **cảnh báo giả (false positive)** do bộ phát hiện CUSUM kích hoạt nhầm khi queue_depth tích lũy drift vượt ngưỡng $8.0\\sigma$, trong khi các chỉ số cốt lõi hoàn toàn bình thường.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 2355$ s**: Ghi nhận một điểm spike ngắn hạn của `queue_depth` đạt $15.98$ batch.\n- **$t_{rel} = 2370$ s**: Controller chuyển mode từ `NORMAL` sang `DEGRADED` do CUSUM báo cáo drift tích lũy vượt $8.0\\sigma$ (`queue_depth` tại thời điểm mở incident là $0.0$, $z = -0.33$).\n- **$t_{rel} = 2760$ s**: Ghi nhận thêm một điểm spike ngắn hạn tương tự của `queue_depth` ở mức $15.98$ batch.\n- **$t_{rel} = 3075$ s**: Incident kết thúc, controller hạ thang và chuyển mode trở lại `NORMAL`.\n\n## 3. Nguyên nhân gốc\n- **Không có sự cố thực tế (No Incident / False Positive)**: Các tín hiệu WAN, Cloud và Store-and-forward đều hoạt động bình thường. Bộ phát hiện CUSUM đã nhạy cảm quá mức với các biến động thống kê nhỏ quanh mức 0 của hàng đợi.\n\n## 4. Bằng chứng\n- **queue_depth**: Hầu hết thời gian bằng tuyệt đối $0.0$ (baseline mean = $0.0051$), ngoại trừ 2 điểm spike nhỏ đạt $15.98$ batch tại $t_{rel} = 2355$ và $2760$ s, không duy trì tuyến tính như sự cố đứt WAN ($0.8$ batch/s).\n- **flush_latency_ms**: Duy trì ổn định quanh nền khoảng $769$ ms (dao động trong khoảng $[617.98, 973.32]$ ms), không có hiện tượng tăng trôi hay chạm ngưỡng timeout ($10000$ ms).\n- **cloud_capacity**: Ổn định ở mức thấp, dao động từ $0.03$ đến $0.07$ (baseline mean = $0.054$).\n- **cloud_fail_rate**: Bằng $0.0$ xuyên suốt thời gian diễn ra incident.\n\n## 5. Khuyến nghị\n1. **Tinh chỉnh CUSUM**: Điều chỉnh ngưỡng nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` để loại bỏ các cảnh báo giả do biến động nhỏ gần 0.\n2. **Vận hành**: Không cần can thiệp phần cứng hay mạng vì hệ thống hoàn toàn khỏe mạnh."
+ },
+ "base_case": "benign_blip_v15",
+ "repeat": 1
+}

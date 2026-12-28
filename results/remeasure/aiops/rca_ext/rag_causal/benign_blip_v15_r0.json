@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v15_r0",
+ "scenario": "benign_blip",
+ "seed": 20261740,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2370-425",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 30491,
+  "output_tokens": 1415,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.7,
+  "cost_usd": 0.0127
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth đạt giá trị 15.98 tại thời điểm t=2355 và t=2760, nhưng ở tất cả các mốc thời gian còn lại trong khoảng [2205, 3195], queue_depth hoàn toàn bằng 0.0 hoặc quanh mức trung bình 0.0051 (mean baseline)",
+   "flush_latency_ms dao động bình thường quanh nền (mean ~769 ms, dao động từ 617 ms đến 973 ms), không có hiện tượng tăng vọt hay trôi dần",
+   "cloud_capacity ổn định ở mức rất thấp (~0.04 - 0.07, tương đương nền 0.054)",
+   "cloud_fail_rate duy trì tuyệt đối ở mức 0.0 trong toàn bộ phiên đo",
+   "Cusum trigger giả do drift tích lũy ngắn hạn đạt 8.0σ tại t=2370 với giá trị queue_depth thực tế là 0.0 (hoặc sự xuất hiện spike nhỏ 15.98 đơn lẻ tự hồi phục ngay lập tức), kích hoạt nhầm mode DEGRADED rồi tự đóng tại t=3075"
+  ],
+  "impact": "Hệ thống chuyển nhầm sang mode DEGRADED từ t=2370 đến t=3075 (kéo dài 705 giây) do nhiễu thống kê CUSUM, không gây gián đoạn dịch vụ thực tế hay mất dữ liệu (0% lỗi cloud, latencies bình thường).",
+  "recommended_actions": [
+   "Kiểm tra và tinh chỉnh độ nhạy của thuật toán CUSUM detector trên tín hiệu queue_depth để tránh kích hoạt giả (false positive) khi có biến động nhỏ hoặc spike đơn lẻ.",
+   "Không cần can thiệp hạ tầng phần cứng WAN hay Cloud vì các chỉ số vận hành hoàn toàn bình thường."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-2370-425\n\n## Tóm tắt\nIncident **INC-2370-425** được ghi nhận mở lúc $t=2870$ ($2370$s) và đóng lúc $t=3075$s, với peak mode đạt `DEGRADED`. Tuy nhiên, việc điều tra toàn diện các tín hiệu vận hành cho thấy đây là một **báo động giả (false positive)** do thuật toán CUSUM kích hoạt nhầm dựa trên drift tích lũy. Không có sự cố thực tế nào xảy ra với WAN hay Cloud.\n\n## Dòng thời gian\n- **$t = 2355$s**: Xuất hiện một spike `queue_depth` nhỏ đạt `15.98`, sau đó lập tức trở về `0.0` ở mốc $t = 2370$s.\n- **$t = 2370$s**: Controller ghi nhận sự kiện mở incident (chuyển từ `NORMAL` sang `DEGRADED`) do CUSUM báo cáo drift tích lũy vượt `8.0σ` ở tín hiệu `queue_depth` (giá trị thực tế lúc đó là `0.0`).\n- **$t = 2355 - 3060$s**: Các tín hiệu vận hành (`flush_latency_ms`, `cloud_capacity`, `cloud_fail_rate`, `queue_depth`) duy trì ổn định quanh giá trị nền bình thường.\n- **$t = 3075$s**: Controller tự động đóng incident, chuyển mode trở lại `NORMAL`.\n\n## Nguyên nhân gốc\n**`no_incident`** (Báo động giả do CUSUM sensitivity / nhiễu thống kê ngắn hạn). Hệ thống hoàn toàn khỏe mạnh, không có hiện tượng mất kết nối WAN hay suy thoái Cloud.\n\n## Bằng chứng\n1. **`queue_depth`**: Ngoại trừ 2 điểm spike đơn lẻ đạt `15.98` tại $t=2355$ và $t=2760$, toàn bộ các thời điểm còn lại trong khoảng $[2205, 3195]$s đều bằng `0.0`, khớp hoàn toàn với baseline mean `0.0051`.\n2. **`flush_latency_ms`**: Dao động ổn định trong khoảng $[617.98, 973.32]$ ms, bám sát mức nền mean `769.02` ms.\n3. **`cloud_capacity`**: Ổn định ở mức rất thấp $[0.03, 0.07]$, sát với baseline mean `0.054`.\n4. **`cloud_fail_rate`**: Duy trì tuyệt đối ở mức `0.0` trong toàn bộ thời gian đo.\n5. **Controller Decisions**: Nhật ký ghi nhận chuyển mode `DEGRADED` tại $t=2370$ chỉ dựa trên cảnh báo CUSUM `queue_depth` (`z = -0.33`, giá trị `0.0`) và tự phục hồi về `NORMAL` tại $t=3075$.\n\n## Khuyến nghị\n- Tinh chỉnh ngưỡng hoặc tham số nhạy của thuật toán CUSUM trên tín hiệu `queue_depth` để tránh các hiện tượng báo động giả do dao động ngẫu nhiên nhỏ.\n- Không cần thực hiện thao tác can thiệp phần cứng hoặc thay đổi cấu hình phân bố (4 núm) vì hệ thống hoạt động ổn định."
+ },
+ "base_case": "benign_blip_v15",
+ "repeat": 0
+}

@@ -1,0 +1,47 @@
+{
+ "case": "wan_degradation_v2_r1",
+ "scenario": "wan_degradation",
+ "seed": 20261727,
+ "label": "wan_degradation",
+ "vary": true,
+ "incident_id": "INC-1260-210",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_degradation_s0",
+  "wan_degradation_s1",
+  "wan_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 18992,
+  "output_tokens": 1534,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.1,
+  "cost_usd": 0.0095
+ },
+ "n_messages": 5,
+ "predicted": "wan_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.923,
+ "grounded_numbers_checked": 13,
+ "diagnosis": {
+  "root_cause": "wan_degradation",
+  "confidence": "high",
+  "evidence": [
+   "Queue depth tăng từ 0 lên đỉnh 411.15 batch tại t=2940s, sau đó giảm về 0 lúc t=3030s",
+   "Flush latency dao động ở mức cao bất thường (1.6s đến 4.4s) từ t=1275s đến t=2940s trước khi hồi phục về mức nền ~800ms",
+   "Không có lỗi cloud fail rate hoặc cloud capacity bất thường trong suốt thời gian diễn ra incident",
+   "Controller ghi nhận chuyển mode sang CRITICAL tại t=2385s khi queue depth đạt 275.29 batch và kết thúc hồi phục hoàn toàn (về NORMAL) tại t=3195s"
+  ],
+  "impact": "Hàng đợi store-and-forward tại gateway biên tăng đến tối đa 411.15 batch do WAN bị suy thoái (wan_degradation), làm độ trễ flush tăng cao dao động từ 1.6s đến 4.4s trước khi mạng hồi phục hoàn toàn và xả hàng đợi sạch sẽ lúc t=3030s mà không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra chất lượng đường truyền WAN, băng thông và độ trễ mạng giữa gateway biên và cloud",
+   "Kiểm tra thiết bị mạng trung gian, router hoặc cấu hình QoS/traffic shaping (ví dụ tc/netem)",
+   "Theo dõi các thông số phân bố flush/GZIP trên gateway biên nếu tình trạng nghẽn mạng tái diễn"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1260-210\n\n## 1. Tóm tắt\nIncident **INC-1260-210** bắt đầu từ thời điểm $t = 1260\\text{s}$ và được giải quyết hoàn toàn vào $t = 3195\\text{s}$ (tổng thời gian kéo dài 1935 giây). Hệ thống đạt đỉnh mode **CRITICAL**. Nguyên nhân gốc rễ là **WAN suy thoái (`wan_degradation`)**, dẫn đến việc dữ liệu tích tụ trong hàng đợi store-and-forward biên và độ trễ flush tăng cao dao động bất thường trước khi đường truyền phục hồi hoàn toàn.\n\n## 2. Dòng thời gian\n- **$t = 1245\\text{s}$**: Các tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi ngưỡng nền.\n- **$t = 1260\\text{s}$**: Controller kích hoạt chuyển mode từ `NORMAL` sang `DEGRADED` do `queue_depth` tăng lên $7.15\\text{ batch}$ ($z = 6.33$) và `flush_latency_ms` đạt $4378.55\\text{ ms}$ ($z = 4.42$).\n- **$t = 1275\\text{s} - 2940\\text{s}$**: `queue_depth` tăng đều đặn từ $10.73\\text{ batch}$ lên đỉnh $411.15\\text{ batch}$ tại $t = 2940\\text{s}$. Trong khi đó, `flush_latency_ms` dao động liên tục ở mức cao từ $1682.08\\text{ ms}$ đến $4405.97\\text{ ms}$ (không kẹt hẳn ở timeout $10\\text{s}$, chứng tỏ WAN vẫn truyền được dữ liệu nhưng bị nghẽn/suy thoái).\n- **$t = 2385\\text{s}$**: Controller leo thang lên mode `CRITICAL` khi `queue_depth` đạt $275.29\\text{ batch}$ (vượt ngưỡng cảnh báo $\\ge 30$).\n- **$t = 2985\\text{s} - 3030\\text{s}$**: `queue_depth` giảm mạnh xuống $96.15\\text{ batch}$ và chính thức về $0.0\\text{ batch}$ tại $t = 3030\\text{s}$. `flush_latency_ms` đồng thời hồi phục về mức nền $\\sim 824.88\\text{ ms}$.\n- **$t = 3195\\text{s}$**: Controller hạ thang và đóng incident, đưa hệ thống trở lại trạng thái `NORMAL`.\n\n## 3. Nguyên nhân gốc\n**WAN suy thoái (`wan_degradation`)**: Đường truyền WAN giữa gateway biên và cloud bị nghẽn/suy giảm chất lượng (độ trễ cao, băng thông hạn chế nhưng chưa đứt hoàn toàn). Điều này khiến các gói tin flush không thể gửi đi ngay lập tức, dẫn đến việc store-and-forward phải tích lũy batch trên đĩa cục bộ (đạt đỉnh **$411.15\\text{ batch}$**). Khi WAN phục hồi, dữ liệu được xả sạch thành công, bảo toàn 100% dữ liệu không bị mất mát.\n\n## 4. Bằng chứng\n- `queue_depth` tăng từ mức nền gần $0$ lên đỉnh **$411.15\\text{ batch}$** tại $t = 2940\\text{s}$ và xả về $0$ lúc $t = 3030\\text{s}$.\n- `flush_latency_ms` dao động trong khoảng từ **$1682.08\\text{ ms}$ đến $4405.97\\text{ ms}$** trong suốt thời gian sự cố (khác với WAN đứt hẳn vốn sẽ đẩy latency lên mức timeout cố định $\\sim 10000\\text{ ms}$).\n- Các chỉ số phía cloud hoàn toàn ổn định (`cloud_fail_rate` duy trì ở mức $0$, không có dấu hiệu suy thoái từ phía cloud).\n\n## 5. Khuyến nghị\n- Kiểm tra chất lượng đường truyền WAN, băng thông và hiện tượng nghẽn mạng giữa gateway biên và cloud.\n- Kiểm tra thiết bị mạng trung gian, router hoặc cấu hình QoS/traffic shaping (ví dụ `tc/netem`).\n- Theo dõi các thông số phân bố flush/GZIP trên gateway biên nếu tình trạng nghẽn mạng tái diễn."
+ },
+ "base_case": "wan_degradation_v2",
+ "repeat": 1
+}

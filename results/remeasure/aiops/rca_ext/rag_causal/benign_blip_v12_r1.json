@@ -1,0 +1,46 @@
+{
+ "case": "benign_blip_v12_r1",
+ "scenario": "benign_blip",
+ "seed": 20261737,
+ "label": "no_incident",
+ "vary": true,
+ "incident_id": "INC-2490-413",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "benign_blip_s0",
+  "benign_blip_s1"
+ ],
+ "usage": {
+  "input_tokens": 27155,
+  "output_tokens": 1451,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 8.5,
+  "cost_usd": 0.0118
+ },
+ "n_messages": 7,
+ "predicted": "no_incident",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.895,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "no_incident",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-2490-413 ghi nhận peak_mode là DEGRADED từ t_rel=2490 đến t_rel=3060 (kéo dài 570 giây).",
+   "Tín hiệu queue_depth chỉ xuất hiện 2 điểm gai duy nhất đạt 25.83 batch (tại t_rel=2475 và t_rel=2730), trong khi các thời điểm khác hoàn toàn bằng 0.0 (baseline mean = 0.0074).",
+   "Tín hiệu flush_latency_ms dao động ổn định trong khoảng 563.72 ms đến 917.05 ms (trung bình xoay quanh nền 805.7 ms), hoàn toàn không có dấu hiệu tăng cao hay chạm ngưỡng timeout/suy thoái.",
+   "Tín hiệu cloud_capacity duy trì ổn định ở mức nền rất thấp (0.03 đến 0.07, so với baseline mean = 0.049) và cloud_fail_rate luôn bằng 0.0 xuyên suốt sự cố.",
+   "Cơ chế phát hiện kích hoạt dựa trên CUSUM (drift tích lũy vượt 8.0σ của queue_depth), đây là hiện tượng nhiễu thống kê ngắn hạn (false positive / transient micro-spike) chứ không phải sự cố hạ tầng thực tế."
+  ],
+  "impact": "Hệ thống không bị ảnh hưởng thực tế; không có gián đoạn dịch vụ, không mất dữ liệu, gateway và cloud hoạt động bình thường xuyên suốt thời gian diễn ra incident.",
+  "recommended_actions": [
+   "Kiểm tra lại cấu hình ngưỡng nhạy cảm và tham số CUSUM của detector để giảm thiểu hiện tượng báo giả (false positive) do các biến động nhỏ thoáng qua.",
+   "Không cần thực hiện can thiệp hạ tầng hay thay đổi phân bố núm (flush/GZIP) vì đây là sự cố giả (no_incident)."
+  ],
+  "report_vi": "# Báo cáo điều tra sự cố: INC-2490-413\n\n## 1. Tóm tắt\nIncident **INC-2490-413** ghi nhận trạng thái đỉnh **DEGRADED** từ thời điểm $t_{rel} = 2490$ s đến $t_{rel} = 3060$ s (tổng thời gian 570 giây). Tuy nhiên, sau khi kiểm tra toàn diện các chuỗi thời gian tín hiệu vận hành và baseline, hệ thống **không ghi nhận bất kỳ bất thường hạ tầng thực tế nào**. Đây là một cảnh báo giả (false positive) do CUSUM phát hiện drift tích lũy thoáng qua của hàng đợi.\n\n## 2. Dòng thời gian\n- **$t_{rel} = 2400 \\rightarrow 2475$ s**: Các tín hiệu vận hành ổn định. `queue_depth` = 0.0, `flush_latency_ms` duy trì quanh nền ~724–819 ms.\n- **$t_{rel} = 2475$ s**: Xuất hiện một gai đơn lẻ `queue_depth` = 25.83 batch.\n- **$t_{rel} = 2490$ s**: Controller kích hoạt chuyển mode sang **DEGRADED** do CUSUM báo cáo drift tích lũy vượt $8.0\\sigma$ trên `queue_depth`.\n- **$t_{rel} = 2730$ s**: Xuất hiện thêm một gai `queue_depth` = 25.83 batch thứ hai.\n- **$t_{rel} = 3060$ s**: Incident được đóng và hệ thống tự động hồi phục về mode **NORMAL**.\n\n## 3. Nguyên nhân gốc\n- **no_incident** (Cảnh báo giả / Biến động thống kê ngắn hạn). \n- Các tín hiệu cốt lõi như độ trễ flush (`flush_latency_ms`), dung lực mây (`cloud_capacity`), và tỷ lệ lỗi (`cloud_fail_rate`) đều hoàn toàn bình thường, chứng tỏ WAN và Cloud không hề suy thoái hay gián đoạn.\n\n## 4. Bằng chứng cụ thể\n- **Queue Depth**: Ngoại trừ 2 điểm gai giá trị 25.83 batch tại $t=2475$ và $t=2730$, toàn bộ các mẫu còn lại trong và ngoài incident đều có `queue_depth` = 0.0 (so với baseline mean = 0.0074).\n- **Flush Latency**: Dao động ổn định từ 563.72 ms đến 917.05 ms, hoàn toàn nằm trong dải vận hành bình thường (baseline mean = 805.71 ms), không có dấu hiệu nghẽn WAN hoặc timeout (~10,000 ms).\n- **Cloud Metrics**: `cloud_capacity` dao động ổn định trong khoảng [0.03, 0.07] (baseline mean = 0.049) và `cloud_fail_rate` giữ nguyên mức 0.0 tuyệt đối.\n- **Controller Decision**: Quyết định chuyển mode chỉ dựa trên tín hiệu drift CUSUM đơn lẻ mà không được củng cố bởi sự suy giảm hiệu năng thực tế từ các tín hiệu khác.\n\n## 5. Khuyến nghị\n1. Tinh chỉnh lại ngưỡng nhạy cảm và thuật toán CUSUM của detector để tránh kích hoạt cảnh báo giả đối với các biến động vi mô thoáng qua.\n2. Không cần thực hiện thao tác can thiệp hạ tầng hay thay đổi núm phân bố."
+ },
+ "base_case": "benign_blip_v12",
+ "repeat": 1
+}

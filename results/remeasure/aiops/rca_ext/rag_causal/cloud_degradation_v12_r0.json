@@ -1,0 +1,46 @@
+{
+ "case": "cloud_degradation_v12_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261737,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1245-313",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 14062,
+  "output_tokens": 1219,
+  "n_calls": 4,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 5.6,
+  "cost_usd": 0.0073
+ },
+ "n_messages": 4,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.857,
+ "grounded_numbers_checked": 7,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "flush_latency_ms tăng từ mức nền ~800 ms (baseline mean ~810.86 ms) trôi dần liên tục bắt đầu từ t = 1470s và đạt đỉnh 20941.86 ms",
+   "queue_depth duy trì ở mức tuyệt đối 0.0 trong suốt toàn bộ sự kiện (từ t = 1005s đến t = 5625s)",
+   "cloud_capacity và cloud_fail_rate không có bất kỳ bất thường hay onset nào"
+  ],
+  "impact": "Độ trễ flush lên cloud tăng cao liên tục (đỉnh ~20.9 giây), gây ảnh hưởng đến hiệu năng hệ thống và kích hoạt mode CRITICAL nhưng không làm mất dữ liệu hay gây đứt WAN (queue depth vẫn giữ nguyên ở mức 0).",
+  "recommended_actions": [
+   "Kiểm tra tải và hiệu năng xử lý của các bolt merge phía Cloud (AWS EC2 / Cloud infrastructure).",
+   "Kiểm tra các chỉ số tài nguyên (CPU, I/O, network) của hệ thống Cloud receiving endpoint.",
+   "Theo dõi sát sao diễn biến flush_latency_ms và cấu hình lại ngưỡng cảnh báo CUSUM/EWMA nếu cần thiết cho môi trường thực tế."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident INC-1245-313\n\n## 1. Tóm tắt\nIncident **INC-1245-313** được ghi nhận bắt đầu từ thời điểm `t = 1245s`, đạt đỉnh chế độ `CRITICAL` với `flush_latency_ms` tối đa lên tới **20941.86 ms** và được đóng cưỡng bức tại `t = 5670s`. Qua phân tích dữ liệu telemetry, nguyên nhân gốc rễ của sự cố là **cloud_degradation** (suy thoái hiệu năng phía cloud).\n\n## 2. Dòng thời gian sự kiện\n- **t = 1245s**: Incident chính thức mở (`flush_latency_ms` đạt ~1014.45 ms, z = 1.27, CUSUM ghi nhận drift tích luỹ vượt 8.0σ).\n- **t = 1470s**: Thuật toán phát hiện xác định mốc khởi phát (`onset`) chính thức của `flush_latency_ms` (vượt ngưỡng nền với mean ~810.86 ms, sd ~93.79 ms).\n- **t = 1470s - 4900s**: `flush_latency_ms` trôi tăng dần đều từ ~1.2s lên ngưỡng ~20s.\n- **t = 4900s - 5625s**: `flush_latency_ms` duy trì ở mức đỉnh plateau ~19,000 - 20,677 ms.\n- **t = 5670s**: Phiên đo kết thúc và đóng incident cưỡng bức.\n\n## 3. Nguyên nhân gốc\n- **Cloud Degradation (Suy thoái Cloud)**: Phân biệt rõ ràng với hiện tượng đứt WAN (`wan_outage` hay `wan_degradation`), trường hợp này `queue_depth` luôn duy trì ở mức **0.0** tuyệt đối trong toàn bộ tiến trình sự cố. Điều này chứng minh kết nối WAN từ gateway biên lên cloud vẫn hoàn toàn thông suốt, không có gói tin nào bị nghẽn hay phải dồn vào hàng đợi đĩa store-and-forward.\n- Độ trễ flush (`flush_latency_ms`) trôi tăng dần từ mức nền ~800 ms lên đỉnh ~20.9s, kết hợp với các chỉ số `cloud_capacity` và `cloud_fail_rate` ổn định, cho thấy thành phần xử lý merge phía Cloud đang bị quá tải hoặc suy giảm năng lực xử lý (cloud degradation).\n\n## 4. Bằng chứng cụ thể\n- **Flush Latency**: Nền chuẩn `mean = 810.86 ms`, `sd = 93.79 ms`. Bắt đầu leo thang từ `t = 1470s` và đạt đỉnh `20941.86 ms`.\n- **Queue Depth**: Giữ nguyên `0.0` xuyên suốt các mốc thời gian từ `t = 1005s` đến `t = 5625s`.\n- **Cloud Metrics**: Không ghi nhận onset hay bất thường ở `cloud_capacity` và `cloud_fail_rate`.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra tài nguyên và hiệu năng của các dịch vụ/bolt merge phía Cloud (EC2 instances, container resource limits).\n2. Kiểm tra hạ tầng mạng kết nối vào Cloud endpoint xem có hiện tượng nghẽn băng thông trung gian hay không.\n3. Xem xét điều chỉnh lại các ngưỡng timeout hoặc tinh chỉnh scale-out cho tầng nhận dữ liệu trên Cloud nếu hiện tượng này lặp lại."
+ },
+ "base_case": "cloud_degradation_v12",
+ "repeat": 0
+}

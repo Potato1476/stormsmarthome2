@@ -1,0 +1,46 @@
+{
+ "case": "wan_outage_v14_r1",
+ "scenario": "wan_outage",
+ "seed": 20261739,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-900-172",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 20508,
+  "output_tokens": 1423,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.4,
+  "cost_usd": 0.0097
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 15,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Độ sâu hàng đợi (queue_depth) tăng đều đặn từ 0.0 batch lúc t_rel=870 lên đỉnh 1553.35 batch lúc t_rel=2640 (tốc độ tích lũy tuyến tính khoảng 0.87 batch/s), sau đó giảm về 0.0 batch lúc t_rel=2820.",
+   "Độ trễ flush (flush_latency_ms) nhảy vọt lên mức publish timeout xấp xỉ 8337.4 ms - 10414.4 ms (nền bình thường khoảng 836.5 ms) trong suốt thời gian xảy ra sự cố từ t_rel=900 đến t_rel=2640, và trở lại bình thường từ t_rel=2670.",
+   "Incident được mở tại t_rel=900 (với mode CRITICAL) và đóng hoàn toàn về NORMAL tại t_rel=3000 sau khi WAN phục hồi và hàng đợi được xả sạch."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy tới 1553.35 batch do gián đoạn kết nối WAN, các lần flush lên cloud gặp timeout khoảng 8300-10000 ms, nhưng toàn bộ dữ liệu được lưu trữ an toàn không bị mất mát và được xả thành công sau khi kết nối WAN phục hồi ở thời điểm t_rel=2670.",
+  "recommended_actions": [
+   "Kiểm tra trạng thái đường truyền WAN, thiết bị định tuyến và cáp mạng tại các gateway biên.",
+   "Kiểm tra cấu hình netem / tc nếu sự cố mô phỏng trong môi trường thử nghiệm.",
+   "Theo dõi lại chỉ số queue_depth và flush_latency_ms để đảm bảo hệ thống duy trì ổn định sau khi xả hàng đợi thành công."
+  ],
+  "report_vi": "# Báo cáo Điều tra Sự cố INC-900-172\n\n## Tóm tắt\nIncident **INC-900-172** bắt đầu từ thời điểm **t_rel = 900s** và được đóng hoàn toàn lúc **t_rel = 3000s** với mức đỉnh là **CRITICAL**. Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc các gateway biên không thể gửi dữ liệu lên cloud, kích hoạt cơ chế store-and-forward. Dữ liệu được lưu trữ an toàn trong hàng đợi và tự động xả thành công sau khi kết nối WAN hồi phục.\n\n## Dòng thời gian\n- **t_rel = 870s**: Các chỉ số hoạt động bình thường (`queue_depth` = 0.0, `flush_latency_ms` = 806.5 ms).\n- **t_rel = 885s - 900s**: Hệ thống phát hiện bất thường, chuyển mode sang **CRITICAL** do `queue_depth` tăng lên 26.11 batch và `flush_latency_ms` chạm mốc 8337.4 ms.\n- **t_rel = 900s - 2640s**: Hàng đợi `queue_depth` tăng tuyến tính đều đặn từ 26.11 batch lên mức đỉnh **1553.35 batch** (tốc độ tích lũy ~0.87 batch/s), trong khi `flush_latency_ms` dao động liên tục ở mức timeout từ 8300 ms đến 10414 ms.\n- **t_rel = 2670s**: Kết nối WAN hồi phục; `flush_latency_ms` giảm mạnh về mức bình thường (818.6 ms) và cơ chế xả hàng đợi kích hoạt với tốc độ cao (~10.5 batch/s).\n- **t_rel = 2820s**: `queue_depth` giảm hoàn toàn về **0.0 batch**.\n- **t_rel = 3000s**: Controller hạ thang trạng thái qua **DEGRADED** và chính thức đóng incident về trạng thái **NORMAL**.\n\n## Nguyên nhân gốc\n**WAN Outage (Mất kết nối WAN hoàn toàn)**: Biểu thị qua việc `queue_depth` tăng tuyến tính ổn định (~0.87 batch/s) kết hợp với `flush_latency_ms` kẹt ở ngưỡng timeout (~8300 - 10414 ms). Không có hiện tượng mất dữ liệu nhờ cơ chế store-and-forward hoạt động chính xác.\n\n## Bằng chứng\n- `queue_depth` tăng từ 0.0 batch (t_rel=870) lên đỉnh **1553.35 batch** (t_rel=2640) trước khi xả về 0.0 batch (t_rel=2820).\n- `flush_latency_ms` tăng vọt từ nền bình thường **836.5 ms** lên ngưỡng timeout **8337.4 ms đến 10414.4 ms** trong suốt thời gian xảy ra sự cố.\n- Nhật ký quyết định controller ghi nhận chuyển từ `NORMAL` sang `CRITICAL` tại `t_rel=900` và trở lại `NORMAL` tại `t_rel=3000`.\n\n## Khuyến nghị\n1. Kiểm tra tình trạng đường truyền WAN, thiết bị mạng và cáp kết nối tại các gateway biên.\n2. Kiểm tra cấu hình công cụ giả lập mạng (`tc / netem`) nếu đây là bài tập hoặc thử nghiệm trong môi trường giả lập.\n3. Giám sát các biểu đồ `queue_depth` và `flush_latency_ms` để đảm bảo hệ thống hoạt động ổn định sau khi xả hàng đợi."
+ },
+ "base_case": "wan_outage_v14",
+ "repeat": 1
+}

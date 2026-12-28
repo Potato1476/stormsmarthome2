@@ -1,0 +1,49 @@
+{
+ "case": "cloud_degradation_v8_r0",
+ "scenario": "cloud_degradation",
+ "seed": 20261733,
+ "label": "cloud_degradation",
+ "vary": true,
+ "incident_id": "INC-1395-291",
+ "context": "none",
+ "rag_excluded": [
+  "cloud_degradation_s0",
+  "cloud_degradation_s1",
+  "cloud_degradation_s2"
+ ],
+ "usage": {
+  "input_tokens": 21606,
+  "output_tokens": 1572,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 9.1,
+  "cost_usd": 0.0104
+ },
+ "n_messages": 7,
+ "predicted": "cloud_degradation",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 16,
+ "diagnosis": {
+  "root_cause": "cloud_degradation",
+  "confidence": "high",
+  "evidence": [
+   "incident INC-1395-291 mở tại t = 1395 s do flush_latency_ms tăng từ mức nền ~979.9 ms lên 1097.3 ms (z = 1.45, CUSUM drift tích lũy vượt 8.0σ) và chuyển sang DEGRADED",
+   "tại t = 3375 s, hệ thống leo thang lên CRITICAL do flush_latency_ms đạt 13533.9 ms (vượt ngưỡng cảnh báo WARN >= 5000 ms), đạt đỉnh 20986.1 ms",
+   "trong suốt toàn bộ incident, queue_depth giữ nguyên ở mức 0.0 tuyệt đối, chứng tỏ WAN vẫn hoạt động bình thường và không có hiện tượng mất kết nối hay store-and-forward",
+   "cloud_capacity duy trì ổn định ở mức thấp (~0.03 - 0.06, bình thường ~0.05), loại trừ quá tải ở cloud bolt merge",
+   "hiện tượng flush_latency_ms tăng dần từ từ trong khi queue_depth = 0 đặc trưng cho hiện tượng cloud degradation (hệ thống cloud phía thu nhận dữ liệu suy thoái hiệu năng xử lý)"
+  ],
+  "impact": "Thời gian flush dữ liệu lên cloud bị chậm trễ nghiêm trọng (đỉnh điểm đạt ~20986 ms so với mức nền ~800-979 ms), làm chậm trễ quá trình cập nhật dữ liệu real-time lên cloud nhưng không gây mất dữ liệu (nhờ queue_depth = 0 và WAN sống)",
+  "recommended_actions": [
+   "Kiểm tra tài nguyên EC2 / container xử lý merge phía Cloud (CPU, I/O, memory)",
+   "Kiểm tra băng thông và độ trễ mạng nội bộ phía Cloud hoặc dịch vụ tiếp nhận MQTT/GZIP",
+   "Theo dõi sát các chỉ số cloud_capacity và flush_latency_ms sau khi khởi động lại hoặc scale-out dịch vụ cloud",
+   "Xem xét điều chỉnh ngưỡng cảnh báo flush_latency_ms hoặc cấu hình GZIP / flush intervals nếu cloud suy thoái định kỳ"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-1395-291\n\n## Tóm tắt\nIncident **INC-1395-291** được phát hiện và mở lúc **t = 1395 s** ở mức `DEGRADED`, sau đó leo thang lên `CRITICAL` lúc **t = 3375 s** và kéo dài đến cuối phiên đo (**t = 6555 s**). Nguyên nhân gốc rễ là **Cloud Degradation (Cloud suy thoái)**.\n\n## Dòng thời gian\n- **t = 1395 s**: Hệ thống phát hiện bất thường `flush_latency_ms` đạt `1097.3 ms` (CUSUM drift vượt 8.0σ, z = 1.45), chuyển mode từ `NORMAL` sang `DEGRADED`.\n- **t = 1680 s - 3330 s**: `flush_latency_ms` tăng trôi dần đều từ `1655.5 ms` lên `13064.9 ms`.\n- **t = 3375 s**: `flush_latency_ms` đạt `13533.9 ms` (vượt ngưỡng WARN >= 5000 ms), hệ thống chuyển mode lên `CRITICAL`.\n- **t = 3630 s - 6555 s**: `flush_latency_ms` đạt đỉnh `20986.1 ms` và dao động ổn định ở ngưỡng cao quanh `19000 - 20900 ms`. Phiên đo kết thúc và incident bị đóng cưỡng bức.\n\n## Nguyên nhân gốc\n**Cloud Degradation (Suy thoái dịch vụ Cloud)**. \n- Phân biệt: `queue_depth` luôn duy trì ở mức **0.0 tuyệt đối** trong toàn bộ thời gian sự cố, khẳng định kết nối WAN hoàn toàn bình thường (không có hiện tượng đứt WAN hay store-and-forward).\n- `cloud_capacity` dao động ổn định ở mức thấp từ **0.03 đến 0.06** (tương đương mức nền ~0.05), loại trừ khả năng quá tải tính toán cục bộ của bolt merge.\n- Hiện tượng `flush_latency_ms` trôi tăng dần đều trong khi `queue_depth = 0` là dấu hiệu điển hình của việc tầng tiếp nhận/xử lý phía Cloud bị suy thoái hiệu năng (Cloud degradation).\n\n## Bằng chứng số liệu\n1. **flush_latency_ms**: Tăng từ mức nền `~979.9 ms` (t = 1305 s) lên `1097.3 ms` khi mở incident, leo lên `13533.9 ms` tại thời điểm chuyển CRITICAL, và đạt đỉnh `20986.1 ms`.\n2. **queue_depth**: Duy trì phẳng ở `0.0` trong toàn bộ 70 điểm đo từ t = 1380 s đến t = 6555 s.\n3. **cloud_capacity**: Duy trì ổn định quanh `0.03 - 0.06` (mean chuẩn ~0.05).\n4. **Quyết định controller**: Chuyển `DEGRADED` tại t = 1395 s (CUSUM drift vượt 8.0σ) và chuyển `CRITICAL` tại t = 3375 s (Guard: 13533.9 ms >= 5000 ms).\n\n## Khuyến nghị\n1. Kiểm tra tài nguyên hạ tầng Cloud (CPU, Disk I/O, Network của các EC2 instance / container chạy service nhận dữ liệu).\n2. Kiểm tra log của service tiếp nhận MQTT / giải nén GZIP phía Cloud xem có hiện tượng nghẽn cổ chai hoặc lock thread hay không.\n3. Xem xét scale-out dịch vụ ingest/merge phía Cloud nếu tải tăng cao hoặc tối ưu hóa xử lý bản tin batch."
+ },
+ "base_case": "cloud_degradation_v8",
+ "repeat": 0
+}

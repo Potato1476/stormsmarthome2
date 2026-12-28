@@ -1,0 +1,49 @@
+{
+ "case": "wan_outage_v2_r2",
+ "scenario": "wan_outage",
+ "seed": 20261727,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-705-136",
+ "context": "rag_causal",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 23716,
+  "output_tokens": 1222,
+  "n_calls": 7,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 10.8,
+  "cost_usd": 0.0102
+ },
+ "n_messages": 7,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 1.0,
+ "grounded_numbers_checked": 10,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "queue_depth tăng đồng thời với flush_latency_ms tại t_rel = 690",
+   "queue_depth tăng tuyến tính ~1.01 batch/s (từ 0 lên đỉnh 2441.78 batch)",
+   "flush_latency_ms nhảy vọt lên mức publish timeout ~10,474 ms (nền ~775 ms)",
+   "cloud_capacity duy trì ổn định ở mức nền thấp (~0.05)",
+   "cloud_fail_rate = 0 trong suốt sự cố",
+   "Incident kéo dài từ t_rel = 705 đến t_rel = 3525"
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy lớn (đạt đỉnh 2441.78 batch) do không thể flush dữ liệu lên cloud trong suốt thời gian gián đoạn WAN. Tuy nhiên, kiến trúc store-and-forward đảm bảo không mất dữ liệu.",
+  "recommended_actions": [
+   "Kiểm tra kết nối WAN và thiết bị mạng biên giữa Fog và Cloud",
+   "Kiểm tra đường truyền internet, cáp quang hoặc rule firewall/tc-netem gây nghẽn mạng",
+   "Theo dõi khả năng tự động xả hàng đợi (drain) sau khi WAN hồi phục"
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-705-136\n\n## 1. Tóm tắt\nIncident **INC-705-136** xảy ra từ thời điểm `t_rel = 705` đến `t_rel = 3525` (tổng thời gian 2820 giây), hệ thống chuyển sang trạng thái **CRITICAL**. Nguyên nhân gốc rễ là sự cố **đứt hoàn toàn kết nối WAN (wan_outage)** giữa các gateway biên (Fog) và Cloud.\n\n## 2. Dòng thời gian sự cố\n- **`t_rel = 690`**: Hai tín hiệu `queue_depth` và `flush_latency_ms` đồng thời lệch khỏi nền (bắt đầu tăng vọt).\n- **`t_rel = 705`**: Controller phát hiện vi phạm ngưỡng và nâng mode từ **NORMAL** lên **CRITICAL** (với `queue_depth` = 30.33 batch và `flush_latency_ms` = 9494.17 ms).\n- **`t_rel = 3405`**: Controller hạ thang từ **CRITICAL** xuống **DEGRADED**.\n- **`t_rel = 3525`**: Incident được giải quyết hoàn toàn, hệ thống trở về trạng thái **NORMAL** sau khi hàng đợi được xả xong.\n\n## 3. Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: Các gói tin flush dữ liệu lên cloud không thể truyền đi, dẫn đến timeout (`flush_latency_ms` ~10,000 ms). Dữ liệu được lưu trữ tạm thời trong hàng đợi store-and-forward ở biên, làm `queue_depth` tăng tuyến tính. Phía Cloud hoàn toàn bình thường (`cloud_capacity` duy trì ở mức thấp ~0.05 và `cloud_fail_rate` = 0).\n\n## 4. Bằng chứng cụ thể\n- **Khởi phát (`t_rel = 690`)**: `queue_depth` tăng từ 0.0 lên 15.17 batch; `flush_latency_ms` tăng vọt từ mức nền (mean = 775.34 ms, sd = 99.43 ms) lên **10,142.82 ms**.\n- **Đỉnh điểm (`peaks`)**: `queue_depth` đạt đỉnh **2441.78 batch**, trong khi `flush_latency_ms` đạt đỉnh **11,474.28 ms** (nằm trong ngưỡng timeout của WAN).\n- **Trạng thái Cloud**: `cloud_capacity` dao động ổn định quanh mức nền (~0.05) và `cloud_fail_rate` giữ nguyên ở mức **0.0** trong suốt incident.\n\n## 5. Khuyến nghị cho người vận hành\n1. Kiểm tra vật lý đường truyền WAN, cáp mạng kết nối từ gateway biên tới internet/cloud.\n2. Kiểm tra các quy tắc định tuyến (routing), firewall hoặc cấu hình `tc/netem` có thể gây ra việc chặn gói tin hoàn toàn.\n3. Giám sát tiến trình xả hàng đợi (drain queue) sau khi kết nối WAN phục hồi để đảm bảo hệ thống ổn định trở lại."
+ },
+ "base_case": "wan_outage_v2",
+ "repeat": 2
+}

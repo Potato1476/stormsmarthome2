@@ -1,0 +1,47 @@
+{
+ "case": "wan_outage_v20_r0",
+ "scenario": "wan_outage",
+ "seed": 20261745,
+ "label": "wan_outage",
+ "vary": true,
+ "incident_id": "INC-660-177",
+ "context": "none",
+ "rag_excluded": [
+  "wan_outage_s0",
+  "wan_outage_s1",
+  "wan_outage_s2"
+ ],
+ "usage": {
+  "input_tokens": 14553,
+  "output_tokens": 1319,
+  "n_calls": 5,
+  "model": "gemini-3.5-flash-lite",
+  "wall_sec": 7.5,
+  "cost_usd": 0.0077
+ },
+ "n_messages": 5,
+ "predicted": "wan_outage",
+ "confidence": "high",
+ "correct": true,
+ "grounding_ratio": 0.947,
+ "grounded_numbers_checked": 19,
+ "diagnosis": {
+  "root_cause": "wan_outage",
+  "confidence": "high",
+  "evidence": [
+   "Incident INC-660-177 bắt đầu lúc t=660s và được giải quyết lúc t=2835s (kéo dài khoảng 2175 giây).",
+   "queue_depth tăng tuyến tính từ 0 batch lên đỉnh điểm 1240.27 batch (tại t=2490s), tốc độ tăng xấp xỉ ~0.66 batch/s, sau đó xả sạch về 0 batch lúc t=2670s.",
+   "flush_latency_ms nhảy vọt từ mức nền ~800ms lên ngưỡng publish timeout ~9000-10000ms (đỉnh cao nhất 10325.23ms) và duy trì suốt thời gian sự cố trước khi hồi phục về ~760ms lúc t=2535s.",
+   "Controller chuyển sang mode CRITICAL lúc t=660s và dao động qua lại DEGRADED/CRITICAL trước khi hạ thang và đóng incident lúc t=2835s."
+  ],
+  "impact": "Hàng đợi store-and-forward trên gateway biên tích lũy tới 1240.27 batch do kết nối WAN bị gián đoạn hoàn toàn (publish timeout ~10s). Tuy nhiên, cơ chế store-and-forward hoạt động chính xác, đảm bảo không mất dữ liệu IoT; sau khi WAN phục hồi, hàng đợi được xả sạch.",
+  "recommended_actions": [
+   "Kiểm tra kết nối đường truyền WAN giữa gateway biên và cloud (cáp quang, modem/router, nhà mạng ISP).",
+   "Kiểm tra trạng thái dịch vụ mạng và tường lửa (firewall/security groups) có chặn cổng MQTT hoặc gây rớt gói tin hay không.",
+   "Kiểm tra cấu hình QoS và băng thông đường lên (uplink)."
+  ],
+  "report_vi": "# Báo cáo Điều tra Incident: INC-660-177\n\n## Tóm tắt\nIncident **INC-660-177** xảy ra trên hệ thống Fog-Cloud vào lúc **t = 660s** và kết thúc lúc **t = 2835s** (tổng thời gian kéo dài 2175 giây). Nguyên nhân gốc rễ là **mất kết nối WAN hoàn toàn (wan_outage)**, dẫn đến việc các gateway biên không thể gửi dữ liệu lên cloud, kích hoạt cơ chế store-and-forward. Hệ thống tự động phục hồi hoàn toàn sau khi đường truyền WAN thông suốt trở lại.\n\n## Dòng thời gian\n- **t = 510s - 600s**: Hệ thống hoạt động bình thường, `queue_depth` = 0.0 batch, `flush_latency_ms` dao động quanh mức nền ~700–780 ms.\n- **t = 660s**: Phát hiện bất thường, `queue_depth` tăng lên 19.69 batch (z = 6.33), `flush_latency_ms` chạm mức 8954.34 ms. Controller chuyển mode sang **CRITICAL**.\n- **t = 660s - 2490s**: WAN đứt hoàn toàn. `flush_latency_ms` duy trì ở mức timeout ~9000–10325 ms. `queue_depth` tích lũy tăng đều đặn từ ~9.84 batch lên đỉnh điểm **1240.27 batch** tại t = 2490s.\n- **t = 2535s**: WAN phục hồi. `flush_latency_ms` giảm đột ngột về mức bình thường 759.27 ms. `queue_depth` được xả nhanh chóng và về 0.0 batch từ t = 2670s.\n- **t = 2835s**: Controller hạ thang trạng thái về **NORMAL**, đóng incident.\n\n## Nguyên nhân gốc\n**WAN Outage (Đứt WAN hoàn toàn)**: Các triệu chứng hoàn toàn khớp với đặc trưng WAN đứt: `queue_depth` tăng tuyến tính đều đặn trong suốt thời gian sự cố và `flush_latency_ms` kẹt cứng ở ngưỡng timeout (~10,000 ms).\n\n## Bằng chứng\n- **Độ sâu hàng đợi (`queue_depth`)**: Tăng từ 0.0 lên đỉnh **1240.27 batch** (vượt xa ngưỡng CRITICAL 300).\n- **Độ trễ flush (`flush_latency_ms`)**: Nhảy vọt từ mức nền ~800 ms lên ngưỡng timeout **10325.23 ms** trong suốt thời gian xảy ra sự cố.\n- **Hành vi Controller**: Chuyển trạng thái sang `CRITICAL` ngay tại thời điểm phát hiện (t = 660s) và duy trì cho đến khi sự cố được khắc phục hoàn toàn tại t = 2835s.\n\n## Khuyến nghị\n1. Kiểm tra hạ tầng mạng WAN (router, thiết bị mạng tại biên, nhà cung cấp dịch vụ viễn thông).\n2. Kiểm tra cấu hình timeout và cơ chếhealth-check của kết nối MQTT qua WAN.\n3. Giám sát biểu đồ `queue_depth` và `flush_latency_ms` để phát hiện nhanh các đợt gián đoạn đường truyền tương tự."
+ },
+ "base_case": "wan_outage_v20",
+ "repeat": 0
+}
