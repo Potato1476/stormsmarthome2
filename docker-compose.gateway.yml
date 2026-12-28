@@ -14,7 +14,7 @@
 #
 # Trước khi chạy:
 #   1. Đã `terraform apply` xong, có CLOUD_PUBLIC_IP.
-#   2. Tạo .env.gateway:  cp .env.gateway.example .env.gateway
+#   2. Tạo .env.gateway theo mục Configuration trong README.md
 #      rồi điền CLOUD_PUBLIC_IP = IP public của EC2 Cloud.
 #   3. Sửa IP Cloud trong fog-monitoring/prometheus/prometheus.gateway.yml
 #      (xem hướng dẫn — Prometheus không tự thay biến môi trường được).

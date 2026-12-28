@@ -58,10 +58,10 @@ jobs:
       - run: shellcheck -S warning deploy/agent/*.sh
       - name: Override cloud/gateway ghép được với compose gốc
         run: |
-          cp .env.cloud.example .env.cloud; cp .env.gateway.example .env.gateway
+          export CLOUD_PUBLIC_IP=203.0.113.10 SESSION_SECRET=x LOKI_S3_BUCKET=x LOKI_BASIC_AUTH_B64=x LOKI_CLOUD_PASSWORD=x
           export IOT_DATA_API_IMAGE=x HOME_WEB_IMAGE=x FOG_CLOUD_TOPO_IMAGE=x FOG_GATEWAY_IMAGE=x FOG_AIOPS_IMAGE=x
-          docker compose -f docker-compose.cloud.yml -f deploy/cloud/compose.override.yml --env-file .env.cloud config -q
-          docker compose -f docker-compose.gateway.yml -f deploy/gateway/compose.override.yml --env-file .env.gateway \
+          docker compose -f docker-compose.cloud.yml -f deploy/cloud/compose.override.yml config -q
+          docker compose -f docker-compose.gateway.yml -f deploy/gateway/compose.override.yml \
             --profile multi --profile adaptive config -q
 
   compose-config:
@@ -71,9 +71,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate gateway compose
         run: |
-          cp .env.gateway.example .env.gateway
-          docker compose -f docker-compose.gateway.yml --env-file .env.gateway config -q
+          CLOUD_PUBLIC_IP=203.0.113.10 LOKI_CLOUD_PASSWORD=x \
+            docker compose -f docker-compose.gateway.yml config -q
       - name: Validate cloud compose
         run: |
-          cp .env.cloud.example .env.cloud
-          docker compose -f docker-compose.cloud.yml --env-file .env.cloud config -q
+          SESSION_SECRET=x LOKI_S3_BUCKET=x LOKI_BASIC_AUTH_B64=x \
+            docker compose -f docker-compose.cloud.yml config -q

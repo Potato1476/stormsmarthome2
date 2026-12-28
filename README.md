@@ -57,11 +57,11 @@ This repository is the research artifact behind the paper in [`paper/`](paper/).
 ```bash
 # 1. Cloud node (EC2)
 cd infrastructure/terraform && terraform init && terraform apply && cd -
-cp .env.cloud.example .env.cloud        # fill in secrets
+# create .env.cloud (see Configuration)
 docker compose -f docker-compose.cloud.yml --env-file .env.cloud up -d
 
 # 2. Gateways + monitoring (local machine)
-cp .env.gateway.example .env.gateway    # set CLOUD_PUBLIC_IP etc.
+# create .env.gateway (see Configuration)
 docker compose -f docker-compose.gateway.yml --env-file .env.gateway up -d
 
 # 3. Pre-flight check
@@ -69,7 +69,47 @@ bash tools/preflight.sh
 ```
 
 To use a real Raspberry Pi 3 gateway instead, run `tools/pi_bootstrap.sh` and then
-`tools/pi_deploy.sh` (they use `docker-compose.pi.yml` and `.env.pi.example`).
+`tools/pi_deploy.sh`. It generates `.env.pi` and uses `docker-compose.pi.yml`.
+
+## Configuration
+
+Both stacks read their settings from an env file passed with `--env-file`.
+Variables marked **required** must be set, or `docker compose` refuses to start.
+
+**`.env.cloud`** (cloud node)
+
+| Variable | Default / example | Meaning |
+|---|---|---|
+| `MYSQL_ROOT_PASSWORD`, `MYSQL_USER`, `MYSQL_PASSWORD` | — | MySQL credentials |
+| `MYSQL_DATABASE` | `iotdata_fog` | Database name |
+| `FLUSH_INTERVAL_SEC` | `60` | Aggregation window expected from gateways |
+| `ALERT_DEVICE_MAX_W`, `ALERT_HOUSE_MAX_W` | `3500`, `20000` | Power ceilings for web-side alerts (W) |
+| `ALERT_COOLDOWN_SEC`, `ALERT_WINDOW_MIN` | `60`, `5` | Alert cooldown and look-back window |
+| `SESSION_SECRET` | **required** | Random string for web sessions |
+| `GEMINI_API_KEY` | empty | Optional, for the assistant feature of the web UI |
+| `OTEL_ENABLED`, `OTEL_SAMPLE_RATIO` | `true`, `0.05` | Tracing on/off and sampling ratio |
+| `LOKI_S3_BUCKET` | **required** | S3 bucket for long-term logs |
+| `AWS_REGION` | `ap-southeast-2` | AWS region |
+| `LOKI_BASIC_AUTH_B64` | **required** | Base64 `user:password` for the Loki gateway |
+
+**`.env.gateway`** (gateways + monitoring)
+
+| Variable | Default / example | Meaning |
+|---|---|---|
+| `CLOUD_PUBLIC_IP` | **required** | Public IP of the cloud node |
+| `CLOUD_MQTT_PORT` | `1883` | Cloud MQTT port |
+| `FLUSH_INTERVAL_SEC` | `60` | Aggregation window (s) |
+| `GATEWAY_WINDOWS` | `1,5,10,15,20,30` | Forecast windows (min) |
+| `JAVA_OPTS` | `-Xmx384m -XX:+UseSerialGC -Djava.awt.headless=true` | JVM options for each gateway |
+| `SLACK_WEBHOOK_URL` | empty | Edge alert webhook (alerts are disabled if empty) |
+| `ALERT_ENABLED` | `true` | Edge anomaly detector on/off |
+| `ALERT_HARD_CEILING_W` | `3500` | Hard power ceiling (W) |
+| `ALERT_Z_THRESHOLD`, `ALERT_EWMA_ALPHA`, `ALERT_WARMUP` | `4.5`, `0.3`, `20` | EWMA z-score detector parameters |
+| `ALERT_COOLDOWN_SEC`, `ALERT_MIN_INTERVAL_MS` | `60`, `1000` | Alert rate limiting |
+| `ADAPTIVE_FLUSH_ENABLED` | `true` | Let the AIOps engine adapt the flush interval |
+| `OTEL_ENABLED`, `OTEL_SAMPLE_RATIO` | `true`, `0.05` | Tracing on/off and sampling ratio |
+| `LOKI_CLOUD_USER` | `alloy-edge` | User for shipping logs to the cloud Loki |
+| `LOKI_CLOUD_PASSWORD` | **required** | Password for that user |
 
 ## Reproducing the experiments
 
@@ -93,8 +133,7 @@ Use `tools/agg_runs.py` to aggregate repeated runs (mean ± 95% CI). Use
 
 ## Notes
 
-* Real secrets go in the `.env.*` files, which are git-ignored. Only the `*.example`
-  templates are committed.
+* `.env.*` files hold real secrets and are git-ignored. No env file is committed.
 * `cloud/webapp/**/cred.json` holds the default credentials for the MySQL container on the
   internal Docker network. Change them before you expose the database.
 * Code comments and some per-experiment reports (`results/**/BAO_CAO_*.md`) are written in

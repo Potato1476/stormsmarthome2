@@ -1,7 +1,7 @@
 # Maven build output
 **/target/
 
-# Env files thật (chứa IP/credentials) — chỉ commit các file *.example
+# Env files thật (chứa IP/credentials) — không commit; danh sách biến ở README.md
 .env.cloud
 .env.gateway
 .env.demo

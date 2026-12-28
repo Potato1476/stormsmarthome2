@@ -71,13 +71,26 @@ scp -q docker-compose.pi.yml "$PI:~/$REMOTE_DIR/"
 scp -q fog-gateway/mqtt/mosquitto.conf "$PI:~/$REMOTE_DIR/fog-gateway/mqtt/"
 scp -q fog-gateway/config/alert-routes.json "$PI:~/$REMOTE_DIR/fog-gateway/config/"
 
-# .env.pi sinh từ .env.pi.example + override
+# .env.pi sinh trực tiếp (mặc định giống mục Configuration trong README.md)
 SLACK=$(grep -E '^SLACK_WEBHOOK_URL=' .env.gateway 2>/dev/null | cut -d= -f2- || true)
 TMP_ENV=$(mktemp)
-sed -e "s|^CLOUD_PUBLIC_IP=.*|CLOUD_PUBLIC_IP=$CLOUD_IP|" \
-    -e "s|^HOUSE_IDS=.*|HOUSE_IDS=${HOUSE_IDS:-0,1,2,3,4}|" \
-    -e "s|^SLACK_WEBHOOK_URL=.*|SLACK_WEBHOOK_URL=$SLACK|" \
-    .env.pi.example > "$TMP_ENV"
+cat > "$TMP_ENV" <<ENV
+CLOUD_PUBLIC_IP=$CLOUD_IP
+CLOUD_MQTT_PORT=1883
+GATEWAY_ID=gw-pi
+HOUSE_IDS=${HOUSE_IDS:-0,1,2,3,4}
+FLUSH_INTERVAL_SEC=60
+GATEWAY_WINDOWS=1,5,10,15,20,30
+JAVA_OPTS=-Xmx384m -XX:+UseSerialGC -Djava.awt.headless=true
+SLACK_WEBHOOK_URL=$SLACK
+ALERT_ENABLED=true
+ALERT_HARD_CEILING_W=2500
+ALERT_Z_THRESHOLD=3.0
+ALERT_EWMA_ALPHA=0.3
+ALERT_WARMUP=20
+ALERT_COOLDOWN_SEC=60
+ALERT_MIN_INTERVAL_MS=1000
+ENV
 scp -q "$TMP_ENV" "$PI:~/$REMOTE_DIR/.env.pi"
 rm -f "$TMP_ENV"
 

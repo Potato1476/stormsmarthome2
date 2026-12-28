@@ -27,7 +27,7 @@ echo "[set-ip] CLOUD_PUBLIC_IP = $IP"
 
 # ── 1) .env.gateway ──────────────────────────────────────────────────────────
 ENV_FILE="$REPO_ROOT/.env.gateway"
-[[ -f "$ENV_FILE" ]] || cp "$REPO_ROOT/.env.gateway.example" "$ENV_FILE"
+[[ -f "$ENV_FILE" ]] || touch "$ENV_FILE"
 if grep -q '^CLOUD_PUBLIC_IP=' "$ENV_FILE"; then
   sed -i.bak "s/^CLOUD_PUBLIC_IP=.*/CLOUD_PUBLIC_IP=$IP/" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
 else

@@ -22,9 +22,8 @@ BOLD='\033[1m'
 
 # Kiểm tra file cấu hình
 if [[ ! -f "$ENV_FILE" ]]; then
-    echo -e "${YELLOW}[ALERT] Không thấy file $ENV_FILE. Đang copy từ ví dụ...${NC}"
-    cp .env.gateway.example "$ENV_FILE"
-    echo -e "${YELLOW}[ALERT] Đã tạo file $ENV_FILE. Hãy cập nhật SLACK_WEBHOOK_URL vào file này trước khi tiếp tục!${NC}"
+    echo -e "${YELLOW}[ALERT] Không thấy file $ENV_FILE. Tạo file này theo mục Configuration trong README.md (cần SLACK_WEBHOOK_URL).${NC}"
+    exit 1
 fi
 
 # Đọc Slack Webhook URL từ file .env.gateway
